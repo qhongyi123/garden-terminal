@@ -3,6 +3,6 @@
   "name": "进入花园",
   "version": "1.0.0",
   "info": "核心主力 APP：进入花园（酒馆内容实时搬运工——读取 SillyTavern 上下文、直接发送消息并同步接收酒馆回复）",
-  "css": ["garden-chat.css", "plot-ui.css", "app-dock.css"],
-  "js": ["rewrite-lib.js", "opening-loader.js", "plot-renderer.js", "app-dock.js", "main.js"]
+  "css": ["garden-chat.css", "plot-ui.css", "app-dock.css", "combat-ui.css"],
+  "js": ["rewrite-lib.js", "opening-loader.js", "plot-renderer.js", "app-dock.js", "combat-engine.js", "combat-ui.js", "main.js"]
 }

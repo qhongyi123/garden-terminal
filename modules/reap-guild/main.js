@@ -40,7 +40,7 @@
         '<header class="ef-stub-hdr"><div class="ef-stub-title"><span>🌾</span><span>割麦委托</span><span class="ef-stub-tag">REAP GUILD</span></div><button type="button" class="ef-stub-back" id="rg-back">← 返回主界面</button></header>' +
         '<main class="ef-stub-body"><div class="ef-stub-card"><div class="ef-stub-ico">🌾</div><div class="ef-stub-name">割麦委托 APP</div><div class="ef-stub-desc">割麦小屋高薪兼职与短期外勤委托大厅，支持赏金筛选、接单评价与花园币担保结算（空壳已就绪，待开发）。</div><span class="ef-stub-pill">开发中 · 待填充内容</span></div></main>' +
       '</div>';
-    portalEl.addEventListener('click', (e) => { if (e.target === portalEl) closeBack(); });
+    portalEl.addEventListener('click', (e) => { if (e.target === portalEl && (!window.LPHudBehavior || window.LPHudBehavior.isBackdropExitEnabled())) closeBack(); });
     const b = portalEl.querySelector('#rg-back'); if (b) b.onclick = closeBack;
     document.body.appendChild(portalEl);
     setFocus(true);

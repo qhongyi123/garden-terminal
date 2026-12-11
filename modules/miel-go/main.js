@@ -40,7 +40,7 @@
         '<header class="ef-stub-hdr"><div class="ef-stub-title"><span>🍱</span><span>蜜露速递</span><span class="ef-stub-tag">MIELGO</span></div><button type="button" class="ef-stub-back" id="mg-back">← 返回主界面</button></header>' +
         '<main class="ef-stub-body"><div class="ef-stub-card"><div class="ef-stub-ico">🍱</div><div class="ef-stub-name">蜜露速递 APP</div><div class="ef-stub-desc">直连蜜露之馆一层平价食堂与三层高档餐厅，支持红烧肉余量提醒、花冠层外卖点单与花园币结算（空壳已就绪，待开发）。</div><span class="ef-stub-pill">开发中 · 待填充内容</span></div></main>' +
       '</div>';
-    portalEl.addEventListener('click', (e) => { if (e.target === portalEl) closeBack(); });
+    portalEl.addEventListener('click', (e) => { if (e.target === portalEl && (!window.LPHudBehavior || window.LPHudBehavior.isBackdropExitEnabled())) closeBack(); });
     const b = portalEl.querySelector('#mg-back'); if (b) b.onclick = closeBack;
     document.body.appendChild(portalEl);
     setFocus(true);

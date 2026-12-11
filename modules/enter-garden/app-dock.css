@@ -1,7 +1,7 @@
 /* Floating Multi-Window App Dock & Draggable Pinnable Windows inside Enter Garden Chat */
 .eg-app-dock {
   position: fixed;
-  left: 16px;
+  left: 14px;
   top: 50%;
   transform: translateY(-50%);
   z-index: 22;
@@ -9,25 +9,103 @@
   flex-direction: column;
   gap: 6px;
   padding: 8px 6px;
-  max-height: calc(100vh - 48px);
-  overflow-y: auto;
-  scrollbar-width: none;
-  background: rgba(15, 28, 22, 0.78);
+  max-height: calc(100vh - 32px);
+  overflow: hidden;
+  background: rgba(15, 28, 22, 0.8);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(16, 224, 143, 0.3);
+  border: 1px solid rgba(16, 224, 143, 0.32);
   border-radius: 18px;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+  transition: left 180ms ease, padding 180ms ease, border-radius 180ms ease;
 }
-.eg-app-dock::-webkit-scrollbar { display: none; }
-.eg-dock-title {
+.eg-app-dock.is-collapsed {
+  left: 0;
+  padding: 8px 6px 8px 5px;
+  border-left: 0;
+  border-radius: 0 14px 14px 0;
+  gap: 0;
+}
+.eg-dock-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid rgba(16, 224, 143, 0.22);
+  background: transparent;
+  color: #7bf0b2;
   font-size: 10px;
   font-weight: 800;
-  color: #7bf0b2;
-  text-align: center;
   letter-spacing: 0.08em;
-  padding: 2px 0 4px;
-  border-bottom: 1px solid rgba(16, 224, 143, 0.2);
+  padding: 2px 4px 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 140ms ease, background 140ms ease;
+}
+.eg-dock-toggle:hover {
+  color: #ffffff;
+}
+.eg-dock-toggle-arr {
+  font-size: 11px;
+  line-height: 1;
+}
+.eg-app-dock.is-collapsed .eg-dock-toggle {
+  flex-direction: column;
+  gap: 4px;
+  border-bottom: 0;
+  padding: 2px 2px;
+}
+.eg-app-dock.is-collapsed .eg-dock-toggle-lbl {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  letter-spacing: 0.08em;
+  font-size: 9.5px;
+}
+.eg-dock-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  min-height: 0;
+}
+.eg-dock-list::-webkit-scrollbar { display: none; }
+.eg-app-dock.is-collapsed .eg-dock-list {
+  display: none;
+}
+
+@media (max-width: 960px), (max-height: 540px) {
+  .eg-app-dock {
+    left: 8px;
+    padding: 6px 5px;
+    max-height: calc(100vh - 20px);
+    border-radius: 14px;
+  }
+  .eg-app-dock.is-collapsed {
+    left: 0;
+    padding: 7px 5px 7px 4px;
+  }
+  .eg-dock-btn {
+    padding: 5px 6px;
+    min-width: 50px;
+    font-size: 10px;
+  }
+  .eg-dock-ico {
+    width: 19px;
+    height: 19px;
+  }
+  .eg-dock-ico svg {
+    width: 17px;
+    height: 17px;
+  }
+  .eg-float-win {
+    width: calc(100vw - 20px);
+    height: min(84vh, 600px);
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+  }
 }
 .eg-dock-btn {
   display: flex;

@@ -74,7 +74,7 @@
     shellHostEl.style.display = 'contents';
     portalEl.appendChild(shellHostEl);
     portalEl.addEventListener('click', (e) => {
-      if (e.target === portalEl) closeWithTransition();
+      if (e.target === portalEl && (!window.LPHudBehavior || window.LPHudBehavior.isBackdropExitEnabled())) closeWithTransition();
     });
 
     document.body.appendChild(portalEl);

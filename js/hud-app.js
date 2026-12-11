@@ -26,10 +26,68 @@
     toastTimer = setTimeout(() => el.classList.remove('lp-show'), 1900);
   }
 
-  function applyScale() {
-    const scale = Math.min((window.innerWidth - 20) / 1120, (window.innerHeight - 36) / 700, 1.06);
-    document.documentElement.style.setProperty('--hud-scale', String(Math.max(0.32, Number(scale.toFixed(4)))));
+  const LAYOUT_MODE_KEY = 'garden_hud_layout_mode_v1';
+  let layoutModePref = 'auto';
+  try {
+    const savedLayout = localStorage.getItem(LAYOUT_MODE_KEY);
+    if (savedLayout === 'landscape' || savedLayout === 'portrait' || savedLayout === 'auto') {
+      layoutModePref = savedLayout;
+    }
+  } catch (_) {}
+
+  function getEffectiveLayout() {
+    if (layoutModePref === 'landscape' || layoutModePref === 'portrait') return layoutModePref;
+    return window.innerWidth >= window.innerHeight ? 'landscape' : 'portrait';
   }
+
+  function applyScale() {
+    const eff = getEffectiveLayout();
+    const isPortrait = eff === 'portrait';
+    const baseW = isPortrait ? 440 : 1120;
+    const baseH = isPortrait ? 820 : 700;
+    const padX = isPortrait ? 10 : 16;
+    const padY = isPortrait ? 14 : 20;
+    const scale = Math.min((window.innerWidth - padX) / baseW, (window.innerHeight - padY) / baseH, 1.06);
+    document.documentElement.style.setProperty('--hud-scale', String(Math.max(0.28, Number(scale.toFixed(4)))));
+  }
+
+  function applyLayoutMode(silent) {
+    const eff = getEffectiveLayout();
+    document.documentElement.setAttribute('data-hud-layout', eff);
+    const switcher = byId('ef-layout-switcher');
+    if (switcher) {
+      switcher.querySelectorAll('[data-layout-mode]').forEach((btn) => {
+        btn.classList.toggle('is-active', btn.getAttribute('data-layout-mode') === eff);
+      });
+    }
+    if (eff === 'portrait') {
+      const rig = byId('ef-hud-rig');
+      if (rig) rig.style.transform = 'scale(var(--hud-scale))';
+    }
+    applyScale();
+    if (!silent) {
+      try {
+        window.dispatchEvent(new CustomEvent('garden-hud-layout-changed', { detail: { layout: eff, mode: layoutModePref } }));
+      } catch (_) {}
+    }
+  }
+
+  function setLayoutMode(mode, notifyToast) {
+    layoutModePref = (mode === 'landscape' || mode === 'portrait') ? mode : 'auto';
+    try { localStorage.setItem(LAYOUT_MODE_KEY, layoutModePref); } catch (_) {}
+    applyLayoutMode(false);
+    if (notifyToast) {
+      const eff = getEffectiveLayout();
+      showToast(eff === 'portrait' ? 'LAYOUT // 已切换为竖屏模式' : 'LAYOUT // 已切换为横屏模式');
+    }
+  }
+
+  window.LPHudLayout = {
+    getMode: () => layoutModePref,
+    getEffectiveLayout,
+    setMode: (mode) => setLayoutMode(mode, true),
+    toggle: () => setLayoutMode(getEffectiveLayout() === 'portrait' ? 'landscape' : 'portrait', true)
+  };
 
   function applyWallpaper(cssBg) {
     const stage = byId('ef-stage');
@@ -436,22 +494,26 @@
 
     const meta = sec === 'home'
       ? { kicker: 'GHUD / HOME', title: '主界面', code: 'HOME' }
-      : (nextMod
-        ? ((typeof nextMod.getMeta === 'function' ? nextMod.getMeta(match.subRoute) : null) || {
-          kicker: nextMod.kicker || ('GHUD / ' + String(nextMod.id).toUpperCase()),
-          title: nextMod.title || nextMod.name || String(nextMod.id).toUpperCase(),
-          code: nextMod.code || 'MOD-01'
-        })
-        : (LEFT_NAV.find((n) => n.id === sec) || {
-          kicker: 'GHUD / ' + String(sec).toUpperCase(),
-          title: sec === 'logs' ? 'CONSOLE LOGS' : String(sec).toUpperCase(),
-          code: 'MOD-00'
-        }));
+      : (sec === 'settings'
+        ? { kicker: 'GHUD / SETTINGS', title: '设置', code: 'SET-00' }
+        : (nextMod
+          ? ((typeof nextMod.getMeta === 'function' ? nextMod.getMeta(match.subRoute) : null) || {
+            kicker: nextMod.kicker || ('GHUD / ' + String(nextMod.id).toUpperCase()),
+            title: nextMod.title || nextMod.name || String(nextMod.id).toUpperCase(),
+            code: nextMod.code || 'MOD-01'
+          })
+          : (LEFT_NAV.find((n) => n.id === sec) || {
+            kicker: 'GHUD / ' + String(sec).toUpperCase(),
+            title: sec === 'logs' ? 'CONSOLE LOGS' : String(sec).toUpperCase(),
+            code: 'MOD-00'
+          })));
 
     byId('ef-panel-kicker').textContent = meta.kicker;
     byId('ef-panel-title').textContent = meta.title;
     byId('ef-panel-code').textContent = meta.code;
     renderLeftNav();
+    const settingsBtn = byId('ef-settings-btn');
+    if (settingsBtn) settingsBtn.classList.toggle('is-active', sec === 'settings');
     const arcLBtn = byId('ef-arc-left');
     const arcRBtn = byId('ef-arc-right');
     if (arcLBtn) arcLBtn.classList.toggle('is-active', Boolean(nextMod && nextMod.wedgeSlot === 'left'));
@@ -492,6 +554,7 @@
     if (sec === 'mode') views.renderMode(body, ctx);
     else if (sec === 'preset') views.renderPreset(body, ctx);
     else if (sec === 'system') views.renderSystem(body, ctx);
+    else if (sec === 'settings' && typeof views.renderSettings === 'function') views.renderSettings(body, ctx);
     else if (sec === 'display') views.renderDisplay(body, ctx);
     else if (sec === 'prompts' || sec === 'logs') views.renderPrompts(body, ctx, sec);
     else views.renderMode(body, ctx);
@@ -659,8 +722,18 @@
       else setAccent('garden-emerald');
     } catch (_) { setAccent('garden-emerald'); }
 
-    applyScale();
-    window.addEventListener('resize', applyScale);
+    applyLayoutMode(true);
+    window.addEventListener('resize', () => applyLayoutMode(false), { passive: true });
+    window.addEventListener('orientationchange', () => applyLayoutMode(false), { passive: true });
+    const layoutSwitcher = byId('ef-layout-switcher');
+    if (layoutSwitcher) {
+      layoutSwitcher.querySelectorAll('[data-layout-mode]').forEach((btn) => {
+        btn.onclick = () => {
+          const target = btn.getAttribute('data-layout-mode');
+          if (target === 'landscape' || target === 'portrait') setLayoutMode(target, true);
+        };
+      });
+    }
     byId('ef-right-wheel').addEventListener('scroll', updateRightWheelSlant, { passive: true });
     try {
       const savedFace = localStorage.getItem('ef_hud_clock_face');
@@ -691,7 +764,7 @@
     document.body.classList.toggle('is-standalone', !bridge.isFramed() && initRes.mode === 'standalone');
 
     window.addEventListener('mousemove', (e) => {
-      if (!uiPrefs.parallax || parallaxLocked || prefersReducedMotion()) return;
+      if (!uiPrefs.parallax || parallaxLocked || prefersReducedMotion() || getEffectiveLayout() === 'portrait') return;
       pxTarget.x = Math.max(-1, Math.min(1, (e.clientX / window.innerWidth - 0.5) * 2));
       pxTarget.y = Math.max(-1, Math.min(1, (e.clientY / window.innerHeight - 0.5) * 2));
       scheduleParallax();
@@ -733,6 +806,13 @@
     rotateGardenQuips(false);
     scheduleQuipRotation();
     byId('ef-power-btn').onclick = () => closeHud(false);
+    const settingsBtn = byId('ef-settings-btn');
+    if (settingsBtn) {
+      settingsBtn.onclick = () => openSection(activeSection === 'settings' ? 'home' : 'settings');
+    }
+    if (window.LPHudBehavior && typeof window.LPHudBehavior.syncFooterHint === 'function') {
+      window.LPHudBehavior.syncFooterHint();
+    }
     const idCard = document.querySelector('.ef-id-card');
     if (idCard) {
       idCard.style.cursor = 'pointer';
@@ -744,7 +824,7 @@
       };
     }
     const isValidRoute = (r) => {
-      if (!r || r === 'home' || r === 'logs') return true;
+      if (!r || r === 'home' || r === 'logs' || r === 'settings') return true;
       if (LEFT_NAV.some((n) => n.id === r)) return true;
       return Boolean(modules && modules.resolveRoute(r));
     };
@@ -760,7 +840,11 @@
     }
 
     byId('ef-reopen-pill').onclick = () => { applyEntryRoute(); playOpenTransition(); };
-    byId('ef-stage').addEventListener('click', (e) => { if (e.target === byId('ef-stage')) closeHud(false); });
+    byId('ef-stage').addEventListener('click', (e) => {
+      if (e.target === byId('ef-stage') && (!window.LPHudBehavior || window.LPHudBehavior.isBackdropExitEnabled())) {
+        closeHud(false);
+      }
+    });
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && switcherLib && switcherLib.isOpen && switcherLib.isOpen()) {

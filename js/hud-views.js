@@ -5,6 +5,28 @@
     return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  const MODEL_CACHE_KEY = 'garden_hud_fetched_models_v1';
+
+  function loadCachedModels(provider, apiUrl) {
+    try {
+      const all = JSON.parse(localStorage.getItem(MODEL_CACHE_KEY) || '{}');
+      const key = String(provider || '') + '|' + String(apiUrl || '').trim();
+      const arr = all && Array.isArray(all[key]) ? all[key] : [];
+      return arr.filter((m) => typeof m === 'string' && m.trim());
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveCachedModels(provider, apiUrl, list) {
+    try {
+      const all = JSON.parse(localStorage.getItem(MODEL_CACHE_KEY) || '{}') || {};
+      const key = String(provider || '') + '|' + String(apiUrl || '').trim();
+      all[key] = list.slice(0, 300);
+      localStorage.setItem(MODEL_CACHE_KEY, JSON.stringify(all));
+    } catch (_) {}
+  }
+
   function renderSystem(body, ctx) {
     const s = ctx.snapshot.settings || {};
     const cfg = s.apiConfig || {};
@@ -13,7 +35,42 @@
     let hostInfo = null;
     let hostErr = '';
 
+    const draft = {
+      provider: cfg.provider || 'openai',
+      apiUrl: cfg.apiUrl || '',
+      apiKey: cfg.apiKey || '',
+      model: cfg.model || '',
+      lightModel: routing.lightModel || ''
+    };
+    let fetchedModels = loadCachedModels(draft.provider, draft.apiUrl);
+    let manualMainModel = fetchedModels.length === 0;
+    let manualLightModel = fetchedModels.length === 0;
+
     const byId = (id) => document.getElementById(id);
+
+    function syncDraftFromDom() {
+      if (byId('v-prov')) draft.provider = byId('v-prov').value;
+      if (byId('v-url')) draft.apiUrl = byId('v-url').value.trim();
+      if (byId('v-key')) draft.apiKey = byId('v-key').value.trim();
+      if (byId('v-model-sel')) draft.model = byId('v-model-sel').value.trim();
+      else if (byId('v-model')) draft.model = byId('v-model').value.trim();
+      if (byId('v-light-model-sel')) draft.lightModel = byId('v-light-model-sel').value.trim();
+      else if (byId('v-light-model')) draft.lightModel = byId('v-light-model').value.trim();
+    }
+
+    function buildModelOptions(list, currentVal, allowEmpty) {
+      const opts = [];
+      if (allowEmpty) {
+        opts.push('<option value=""' + (!currentVal ? ' selected' : '') + '>留空（共用主力）</option>');
+      }
+      if (currentVal && list.indexOf(currentVal) === -1) {
+        opts.push('<option value="' + esc(currentVal) + '" selected>' + esc(currentVal) + '（当前）</option>');
+      }
+      list.forEach((m) => {
+        opts.push('<option value="' + esc(m) + '"' + (m === currentVal ? ' selected' : '') + '>' + esc(m) + '</option>');
+      });
+      return opts.join('');
+    }
 
     async function loadHostStatus(repaint) {
       hostErr = '';
@@ -51,14 +108,27 @@
         '<div class="ef-bar-row" data-tag="ST-03"><span class="ef-bar-lbl">连接状态</span><span style="font-size:12px;display:inline-flex;align-items:center">' + stReadyHtml + '</span></div>'
       ];
 
+      const hasFetched = fetchedModels.length > 0;
+      const mainModelCtrl = (hasFetched && !manualMainModel)
+        ? ('<select class="ef-dark-sel" id="v-model-sel" style="min-width:112px;max-width:144px">' + buildModelOptions(fetchedModels, draft.model, false) + '</select>' +
+           '<button type="button" class="ef-act-btn" id="v-model-mode" title="切换手动输入" style="padding:4px 7px">✎</button>')
+        : ('<input class="ef-dark-in" id="v-model" style="min-width:106px;max-width:132px" value="' + esc(draft.model) + '">' +
+           (hasFetched ? '<button type="button" class="ef-act-btn" id="v-model-mode" title="从已拉取模型中选择" style="padding:4px 7px">▾</button>' : ''));
+
+      const lightModelCtrl = (hasFetched && !manualLightModel)
+        ? ('<div style="display:flex;gap:5px;align-items:center"><select class="ef-dark-sel" id="v-light-model-sel" style="min-width:122px;max-width:166px">' + buildModelOptions(fetchedModels, draft.lightModel, true) + '</select>' +
+           '<button type="button" class="ef-act-btn" id="v-light-mode" title="切换手动输入" style="padding:4px 7px">✎</button></div>')
+        : ('<div style="display:flex;gap:5px;align-items:center"><input class="ef-dark-in" id="v-light-model" placeholder="留空则共用主力" style="' + (hasFetched ? 'min-width:116px;max-width:160px' : '') + '" value="' + esc(draft.lightModel) + '">' +
+           (hasFetched ? '<button type="button" class="ef-act-btn" id="v-light-mode" title="从已拉取模型中选择" style="padding:4px 7px">▾</button>' : '') + '</div>');
+
       const customRows = [
         '<div class="ef-bar-row" data-tag="SYS-01"><span class="ef-bar-lbl">服务商 Provider</span><select class="ef-dark-sel" id="v-prov">' +
-          ['openai', 'deepseek', 'gemini', 'claude', 'custom'].map((p) => '<option value="' + p + '"' + (cfg.provider === p ? ' selected' : '') + '>' + p + '</option>').join('') +
+          ['openai', 'deepseek', 'gemini', 'claude', 'custom'].map((p) => '<option value="' + p + '"' + (draft.provider === p ? ' selected' : '') + '>' + p + '</option>').join('') +
         '</select></div>',
-        '<div class="ef-bar-row" data-tag="SYS-02"><span class="ef-bar-lbl">接口地址 URL</span><input class="ef-dark-in" id="v-url" value="' + esc(cfg.apiUrl || '') + '"></div>',
-        '<div class="ef-bar-row" data-tag="SYS-03"><span class="ef-bar-lbl">密钥 API Key</span><input class="ef-dark-in" id="v-key" type="password" value="' + esc(cfg.apiKey || '') + '"></div>',
-        '<div class="ef-bar-row" data-tag="SYS-04"><span class="ef-bar-lbl">主力模型 Model</span><div style="display:flex;gap:5px;align-items:center"><input class="ef-dark-in" id="v-model" style="min-width:112px;max-width:132px" value="' + esc(cfg.model || '') + '"><button type="button" class="ef-act-btn" id="v-fetch">↻ 拉取</button></div></div>',
-        '<div class="ef-bar-row" data-tag="SYS-05"><span class="ef-bar-lbl">轻量副模型（论坛/终端）</span><input class="ef-dark-in" id="v-light-model" placeholder="留空则共用主力" value="' + esc(routing.lightModel || '') + '"></div>'
+        '<div class="ef-bar-row" data-tag="SYS-02"><span class="ef-bar-lbl">接口地址 URL</span><input class="ef-dark-in" id="v-url" value="' + esc(draft.apiUrl) + '"></div>',
+        '<div class="ef-bar-row" data-tag="SYS-03"><span class="ef-bar-lbl">密钥 API Key</span><input class="ef-dark-in" id="v-key" type="password" value="' + esc(draft.apiKey) + '"></div>',
+        '<div class="ef-bar-row" data-tag="SYS-04"><span class="ef-bar-lbl">主力模型 Model</span><div style="display:flex;gap:4px;align-items:center">' + mainModelCtrl + '<button type="button" class="ef-act-btn" id="v-fetch">↻ 拉取</button></div></div>',
+        '<div class="ef-bar-row" data-tag="SYS-05"><span class="ef-bar-lbl">轻量副模型（论坛/终端）</span>' + lightModelCtrl + '</div>'
       ];
 
       body.innerHTML = [
@@ -68,13 +138,14 @@
       ].join('');
 
       byId('v-rt-follow').onclick = async () => {
+        syncDraftFromDom();
         const wasFollow = routeMode === 'follow-st';
         routeMode = 'follow-st';
         hostInfo = null;
         paint();
         await loadHostStatus(true);
         if (!wasFollow) {
-          await ctx.bridge.request('settings:save', { apiRouting: { mode: 'follow-st', lightModel: routing.lightModel || '' } });
+          await ctx.bridge.request('settings:save', { apiRouting: { mode: 'follow-st', lightModel: draft.lightModel || '' } });
           ctx.showToast('SYSTEM // 已切换为：跟随酒馆当前 API');
           await ctx.refreshSnapshot();
         }
@@ -83,24 +154,63 @@
         if (routeMode === 'custom') return;
         routeMode = 'custom';
         paint();
-        await ctx.bridge.request('settings:save', { apiRouting: { mode: 'custom', lightModel: routing.lightModel || '' } });
+        await ctx.bridge.request('settings:save', { apiRouting: { mode: 'custom', lightModel: draft.lightModel || '' } });
         ctx.showToast('SYSTEM // 已切换为：终端独立 API');
         await ctx.refreshSnapshot();
       };
 
+      if (byId('v-prov')) byId('v-prov').onchange = () => { syncDraftFromDom(); };
+      if (byId('v-url')) byId('v-url').oninput = () => { syncDraftFromDom(); };
+      if (byId('v-key')) byId('v-key').oninput = () => { syncDraftFromDom(); };
+      if (byId('v-model-sel')) byId('v-model-sel').onchange = () => { syncDraftFromDom(); };
+      if (byId('v-model')) byId('v-model').oninput = () => { syncDraftFromDom(); };
+      if (byId('v-light-model-sel')) byId('v-light-model-sel').onchange = () => { syncDraftFromDom(); };
+      if (byId('v-light-model')) byId('v-light-model').oninput = () => { syncDraftFromDom(); };
+
+      if (byId('v-model-mode')) {
+        byId('v-model-mode').onclick = () => {
+          syncDraftFromDom();
+          manualMainModel = !manualMainModel;
+          paint();
+        };
+      }
+      if (byId('v-light-mode')) {
+        byId('v-light-mode').onclick = () => {
+          syncDraftFromDom();
+          manualLightModel = !manualLightModel;
+          paint();
+        };
+      }
+
       const fetchBtn = byId('v-fetch');
       if (fetchBtn) {
         fetchBtn.onclick = async () => {
+          syncDraftFromDom();
           ctx.showToast('MODELS // 正在拉取模型...');
           try {
             const res = await ctx.bridge.request('api:fetchModels', {
-              provider: byId('v-prov').value,
-              apiUrl: byId('v-url').value.trim(),
-              apiKey: byId('v-key').value.trim()
+              provider: draft.provider,
+              apiUrl: draft.apiUrl,
+              apiKey: draft.apiKey
             });
-            const list = (res && res.models) || [];
-            if (list.length) byId('v-model').value = list[0];
-            ctx.showToast('MODELS // 已拉取 ' + list.length + ' 个模型');
+            const rawList = (res && Array.isArray(res.models)) ? res.models : [];
+            const seen = new Set();
+            const list = [];
+            rawList.forEach((item) => {
+              const id = typeof item === 'string' ? item.trim() : (item && item.id ? String(item.id).trim() : '');
+              if (id && !seen.has(id)) { seen.add(id); list.push(id); }
+            });
+            if (list.length) {
+              fetchedModels = list;
+              saveCachedModels(draft.provider, draft.apiUrl, list);
+              if (!draft.model) draft.model = list[0];
+              manualMainModel = false;
+              manualLightModel = false;
+              paint();
+              ctx.showToast('MODELS // 已拉取 ' + list.length + ' 个模型，请在下拉框选择');
+            } else {
+              ctx.showToast('MODELS // 未拉取到可用模型');
+            }
           } catch (err) {
             ctx.showToast((err && err.message) || '拉取失败');
           }
@@ -108,16 +218,17 @@
       }
 
       byId('v-save').onclick = async () => {
+        syncDraftFromDom();
         try {
           const patch = {
-            apiRouting: { mode: routeMode, lightModel: byId('v-light-model') ? byId('v-light-model').value.trim() : (routing.lightModel || '') }
+            apiRouting: { mode: routeMode, lightModel: draft.lightModel }
           };
-          if (routeMode === 'custom' && byId('v-prov')) {
+          if (routeMode === 'custom') {
             patch.apiConfig = {
-              provider: byId('v-prov').value,
-              apiUrl: byId('v-url').value.trim(),
-              apiKey: byId('v-key').value.trim(),
-              model: byId('v-model').value.trim()
+              provider: draft.provider,
+              apiUrl: draft.apiUrl,
+              apiKey: draft.apiKey,
+              model: draft.model
             };
           }
           await ctx.bridge.request('settings:save', patch);
@@ -615,5 +726,90 @@
     body.innerHTML = '<div class="ef-bar-row" data-tag="PRS-01"><span class="ef-bar-lbl">预设模块加载中...</span></div>';
   }
 
-  window.LPHudViews = { renderMode, renderPreset, renderSystem, renderDisplay, renderPrompts, getModeState: loadModeState, esc };
+  const QUICK_SETTINGS_KEY = 'garden_hud_quick_settings_v1';
+
+  function loadQuickSettings() {
+    const def = { backdropExit: true };
+    try {
+      const raw = localStorage.getItem(QUICK_SETTINGS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.backdropExit === 'boolean') def.backdropExit = parsed.backdropExit;
+      }
+    } catch (_) {}
+    return def;
+  }
+
+  function saveQuickSettings(st) {
+    try { localStorage.setItem(QUICK_SETTINGS_KEY, JSON.stringify({ backdropExit: Boolean(st.backdropExit) })); } catch (_) {}
+  }
+
+  function syncFooterHint() {
+    const el = typeof document !== 'undefined' && document.getElementById('ef-footer-hint');
+    if (!el) return;
+    const on = loadQuickSettings().backdropExit;
+    el.textContent = on ? 'ESC / CTRL + ` / CLICK OUTSIDE TO CLOSE' : 'ESC / CTRL + ` / USE BUTTONS TO CLOSE';
+  }
+
+  function isBackdropExitEnabled() {
+    return loadQuickSettings().backdropExit;
+  }
+
+  function setBackdropExitEnabled(enabled) {
+    const next = { backdropExit: Boolean(enabled) };
+    saveQuickSettings(next);
+    syncFooterHint();
+    return next.backdropExit;
+  }
+
+  window.LPHudBehavior = {
+    isBackdropExitEnabled,
+    setBackdropExitEnabled,
+    syncFooterHint
+  };
+
+  function renderSettings(body, ctx) {
+    function paint() {
+      const enabled = isBackdropExitEnabled();
+      body.innerHTML = [
+        '<div class="ef-bar-row" data-tag="SET-01">' +
+          '<span class="ef-bar-lbl">点按空白退出</span>' +
+          '<div class="ef-toggle">' +
+            '<button type="button" id="v-bg-exit-on" class="' + (enabled ? 'is-on' : '') + '">开启</button>' +
+            '<button type="button" id="v-bg-exit-off" class="' + (!enabled ? 'is-on' : '') + '">关闭</button>' +
+          '</div>' +
+        '</div>',
+        '<div class="ef-bar-row" data-tag="SET-02" style="flex-direction:column;align-items:flex-start;gap:4px">' +
+          '<span class="ef-bar-lbl">说明</span>' +
+          '<span style="font-size:11px;line-height:1.5;color:#2b302d;font-weight:600">' +
+            (enabled
+              ? '已开启：点按空白处可从主界面退出至酒馆，或从 APP 返回主界面。'
+              : '已关闭：点按空白处不会触发退出，请通过界面内的关闭 / 返回按钮操作。') +
+          '</span>' +
+        '</div>'
+      ].join('');
+
+      const onBtn = document.getElementById('v-bg-exit-on');
+      const offBtn = document.getElementById('v-bg-exit-off');
+      if (onBtn) {
+        onBtn.onclick = () => {
+          if (isBackdropExitEnabled()) return;
+          setBackdropExitEnabled(true);
+          paint();
+          if (ctx && ctx.showToast) ctx.showToast('SETTINGS // 点按空白退出：已开启');
+        };
+      }
+      if (offBtn) {
+        offBtn.onclick = () => {
+          if (!isBackdropExitEnabled()) return;
+          setBackdropExitEnabled(false);
+          paint();
+          if (ctx && ctx.showToast) ctx.showToast('SETTINGS // 点按空白退出：已关闭');
+        };
+      }
+    }
+    paint();
+  }
+
+  window.LPHudViews = { renderMode, renderPreset, renderSystem, renderDisplay, renderPrompts, renderSettings, getModeState: loadModeState, esc };
 })();

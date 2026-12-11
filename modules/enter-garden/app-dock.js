@@ -2,11 +2,35 @@
   'use strict';
 
   const INLINE_MODS = new Set(['notes', 'lust-monitor', 'personal-id']);
+  const DOCK_COLLAPSE_KEY = 'garden_eg_dock_collapsed_v1';
 
   let dockEl = null;
+  let dockCollapsed = false;
   let normalZ = 40;
   let pinnedZ = 800;
   const openWindows = new Map();
+
+  function loadInitialDockCollapsed() {
+    try {
+      const saved = localStorage.getItem(DOCK_COLLAPSE_KEY);
+      if (saved === '1') return true;
+      if (saved === '0') return false;
+    } catch (_) {}
+    return (typeof window !== 'undefined') && (window.innerWidth <= 960 || window.innerHeight <= 540);
+  }
+
+  function applyDockCollapsedState() {
+    if (!dockEl) return;
+    dockEl.classList.toggle('is-collapsed', dockCollapsed);
+    const toggleBtn = dockEl.querySelector('#eg-dock-toggle');
+    if (toggleBtn) {
+      toggleBtn.setAttribute('aria-expanded', String(!dockCollapsed));
+      toggleBtn.title = dockCollapsed ? '展开 APPS 栏' : '折叠 APPS 栏';
+      toggleBtn.innerHTML = dockCollapsed
+        ? '<span class="eg-dock-toggle-lbl">APPS</span><span class="eg-dock-toggle-arr">▸</span>'
+        : '<span class="eg-dock-toggle-lbl">APPS</span><span class="eg-dock-toggle-arr">◂</span>';
+    }
+  }
 
   function esc(v) {
     return String(v == null ? '' : v)
@@ -250,11 +274,12 @@
       closeFloatApp(app.id);
       return;
     }
-    const winW = Math.min(900, Math.max(320, window.innerWidth - 120));
-    const winH = Math.min(Math.round(window.innerHeight * 0.74), 640);
-    const cascade = (openWindows.size % 5) * 24;
-    const initL = Math.max(92, Math.round((window.innerWidth - winW) / 2) + cascade);
-    const initT = Math.max(20, Math.round((window.innerHeight - winH) / 2) + cascade);
+    const isCompact = window.innerWidth <= 960 || window.innerHeight <= 540;
+    const winW = isCompact ? Math.max(280, window.innerWidth - 24) : Math.min(900, Math.max(320, window.innerWidth - 120));
+    const winH = isCompact ? Math.min(Math.round(window.innerHeight * 0.84), 600) : Math.min(Math.round(window.innerHeight * 0.74), 640);
+    const cascade = (openWindows.size % 5) * (isCompact ? 12 : 24);
+    const initL = Math.max(isCompact ? 12 : 92, Math.round((window.innerWidth - winW) / 2) + cascade);
+    const initT = Math.max(12, Math.round((window.innerHeight - winH) / 2) + cascade);
 
     const el = document.createElement('section');
     el.className = 'eg-float-win';
@@ -300,21 +325,33 @@
     if (!portalEl) return;
     if (!dockEl || !dockEl.parentNode) {
       const apps = collectDockApps();
+      dockCollapsed = loadInitialDockCollapsed();
       dockEl = document.createElement('aside');
       dockEl.className = 'eg-app-dock';
       dockEl.setAttribute('aria-label', '对话内浮动 APP 栏');
       dockEl.innerHTML =
-        '<div class="eg-dock-title">APPS</div>' +
-        apps.map((a) =>
-          '<button type="button" class="eg-dock-btn" data-dock-app="' + esc(a.id) + '" title="打开/关闭 ' + esc(a.fullName) + '">' +
-            '<span class="eg-dock-ico">' + getIconSvg(a.iconKey) + '</span><span>' + esc(a.name) + '</span>' +
-          '</button>'
-        ).join('');
+        '<button type="button" class="eg-dock-toggle" id="eg-dock-toggle" aria-expanded="true"></button>' +
+        '<div class="eg-dock-list" id="eg-dock-list">' +
+          apps.map((a) =>
+            '<button type="button" class="eg-dock-btn" data-dock-app="' + esc(a.id) + '" title="打开/关闭 ' + esc(a.fullName) + '">' +
+              '<span class="eg-dock-ico">' + getIconSvg(a.iconKey) + '</span><span>' + esc(a.name) + '</span>' +
+            '</button>'
+          ).join('') +
+        '</div>';
+      const toggleBtn = dockEl.querySelector('#eg-dock-toggle');
+      if (toggleBtn) {
+        toggleBtn.onclick = () => {
+          dockCollapsed = !dockCollapsed;
+          try { localStorage.setItem(DOCK_COLLAPSE_KEY, dockCollapsed ? '1' : '0'); } catch (_) {}
+          applyDockCollapsedState();
+        };
+      }
       dockEl.querySelectorAll('[data-dock-app]').forEach((b) => {
         const app = apps.find((x) => x.id === b.getAttribute('data-dock-app'));
         if (app) b.onclick = () => toggleFloatApp(app, portalEl, ctx);
       });
       portalEl.appendChild(dockEl);
+      applyDockCollapsedState();
     }
     dockEl.style.display = visible ? 'flex' : 'none';
     openWindows.forEach((rec) => {

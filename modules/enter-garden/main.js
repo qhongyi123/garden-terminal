@@ -27,14 +27,43 @@
     messages: [],
     waitingReply: false,
     sending: false,
+    genError: false,
     rewritingFloor: -1,
-    showRewriteDrawer: false,
+    optimizeFloor: -1,
+    optimizeSelected: [],
+    optimizeNote: '',
     showPlotSettings: false,
-    rewriteNote: '',
+    showExpandInput: false,
+    actsCollapsed: false,
     draft: ''
   };
 
   const COMPOSER_POS_KEY = 'garden_eg_composer_pos_v1';
+  const DRAFT_STORAGE_KEY = 'garden_eg_draft_v1';
+  const ACTS_COLLAPSE_KEY = 'garden_eg_acts_collapsed_v1';
+
+  function loadInitialActsCollapsed() {
+    try {
+      const saved = localStorage.getItem(ACTS_COLLAPSE_KEY);
+      if (saved === '1') return true;
+      if (saved === '0') return false;
+    } catch (_) {}
+    return (typeof window !== 'undefined') && (window.innerWidth <= 960 || window.innerHeight <= 540);
+  }
+
+  function loadSavedDraft() {
+    try { return String(localStorage.getItem(DRAFT_STORAGE_KEY) || ''); } catch (_) { return ''; }
+  }
+
+  function saveDraft(val) {
+    state.draft = String(val || '');
+    try {
+      if (state.draft) localStorage.setItem(DRAFT_STORAGE_KEY, state.draft);
+      else localStorage.removeItem(DRAFT_STORAGE_KEY);
+    } catch (_) {}
+  }
+
+  state.draft = loadSavedDraft();
 
   function clampComposerToViewport(composerEl) {
     if (!composerEl || composerEl.style.display === 'none') return;
@@ -117,6 +146,9 @@
   }
 
   function orient() {
+    if (typeof window !== 'undefined' && window.LPHudLayout && typeof window.LPHudLayout.getEffectiveLayout === 'function') {
+      return window.LPHudLayout.getEffectiveLayout();
+    }
     return (typeof window !== 'undefined' && window.innerWidth > window.innerHeight) ? 'landscape' : 'portrait';
   }
 
@@ -127,6 +159,8 @@
     if (w) w.setAttribute('data-orientation', o);
     const win = portalEl && portalEl.querySelector('.eg-win');
     if (win) win.setAttribute('data-orientation', o);
+    const layoutBtn = portalEl && portalEl.querySelector('#eg-layout-toggle');
+    if (layoutBtn) layoutBtn.textContent = o === 'portrait' ? '🖥 切换横屏' : '📱 切换竖屏';
     const comp = portalEl && portalEl.querySelector('#eg-composer');
     if (comp) clampComposerToViewport(comp);
   }
@@ -142,14 +176,18 @@
 
   function teardown() {
     isOpen = false;
+    state.showExpandInput = false;
+    state.optimizeFloor = -1;
     stopWaitPoll();
     if (window.LPGardenChatAppDock) window.LPGardenChatAppDock.destroy();
+    if (window.LPGardenCombatUI) window.LPGardenCombatUI.teardown();
     if (enterTimer) { clearTimeout(enterTimer); enterTimer = null; }
     if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
     setFocus(false);
     if (typeof window !== 'undefined' && window.removeEventListener) {
       window.removeEventListener('resize', syncOrient);
       window.removeEventListener('orientationchange', syncOrient);
+      window.removeEventListener('garden-hud-layout-changed', syncOrient);
     }
     if (portalEl && portalEl.parentNode) portalEl.parentNode.removeChild(portalEl);
     portalEl = null;
@@ -171,10 +209,82 @@
     }
   }
 
+  function startWaitPoll() {
+    stopWaitPoll();
+    let ticks = 0;
+    waitPollTimer = setInterval(() => {
+      ticks += 1;
+      if (!isOpen || !state.waitingReply) {
+        stopWaitPoll();
+        return;
+      }
+      if (ticks > 36) {
+        state.waitingReply = false;
+        state.genError = true;
+        stopWaitPoll();
+        if (isOpen) paint(true);
+        return;
+      }
+      fetchMessages(true);
+    }, 1500);
+  }
+
+  async function retryLastUserMessage() {
+    if (!hudCtxRef || !hudCtxRef.bridge || state.sending || state.waitingReply) return;
+    const last = state.messages[state.messages.length - 1];
+    if (!last || !last.isUser) return;
+    state.genError = false;
+    state.waitingReply = true;
+    paint(true);
+    try {
+      await hudCtxRef.bridge.request('host:runSlash', { command: '/trigger' });
+      await fetchMessages(true);
+      if (state.waitingReply) startWaitPoll();
+    } catch (err) {
+      state.waitingReply = false;
+      state.genError = true;
+      if (hudCtxRef.showToast) hudCtxRef.showToast('重新发送失败：' + ((err && err.message) || '未知错误'));
+      if (isOpen) paint(true);
+    }
+  }
+
+  async function fetchCombatMvu() {
+    if (!hudCtxRef || !hudCtxRef.bridge || !window.LPGardenCombatUI) return;
+    try {
+      const mvu = await hudCtxRef.bridge.request('mvu:getStatus', {});
+      const changed = window.LPGardenCombatUI.syncFromMvu(mvu);
+      if (changed && isOpen && state.view === 'chat') paint(true);
+    } catch (_) {}
+  }
+
+  async function sendReportAsUser(reportText) {
+    if (!hudCtxRef || !hudCtxRef.bridge || state.sending) return;
+    const text = String(reportText || '').trim();
+    if (!text) return;
+    state.sending = true;
+    state.genError = false;
+    state.waitingReply = true;
+    paint(true);
+    try {
+      await hudCtxRef.bridge.request('host:sendChatMessage', { text, trigger: true });
+      await fetchMessages(true);
+      if (state.waitingReply) startWaitPoll();
+    } catch (err) {
+      state.waitingReply = false;
+      state.genError = true;
+      if (hudCtxRef.showToast) hudCtxRef.showToast('发送战报失败：' + ((err && err.message) || '未知错误'));
+    } finally {
+      state.sending = false;
+      if (isOpen) paint(true);
+    }
+  }
+
   async function fetchMessages(scrollToBottom) {
     if (!hudCtxRef || !hudCtxRef.bridge) return;
     try {
       const prevLen = state.messages.length;
+      const prevLast = state.messages[prevLen - 1];
+      const prevLastText = prevLast ? prevLast.text : '';
       const res = await hudCtxRef.bridge.request('host:getChatMessages', { limit: 60 });
       if (res && res.ok) {
         state.chatId = res.chatId || state.chatId;
@@ -183,11 +293,16 @@
         state.total = Number(res.total) || 0;
         state.messages = Array.isArray(res.messages) ? res.messages : [];
         const last = state.messages[state.messages.length - 1];
-        if (state.waitingReply && last && !last.isUser && state.messages.length > prevLen) {
+        if (state.waitingReply && last && !last.isUser && String(last.text || '').trim() && (state.messages.length > prevLen || last.text !== prevLastText)) {
           state.waitingReply = false;
+          state.genError = false;
           stopWaitPoll();
         }
+        if (last && !last.isUser && String(last.text || '').trim()) {
+          state.genError = false;
+        }
         if (isOpen) paint(scrollToBottom || state.messages.length > prevLen);
+        fetchCombatMvu();
       }
     } catch (_) {}
   }
@@ -195,31 +310,28 @@
   async function sendMessage() {
     if (!hudCtxRef || !hudCtxRef.bridge || state.sending) return;
     const inp = portalEl && portalEl.querySelector('#eg-input');
-    const text = String((inp ? inp.value : state.draft) || '').trim();
+    const expInp = portalEl && portalEl.querySelector('#eg-expand-textarea');
+    const rawVal = (state.showExpandInput && expInp) ? expInp.value : (inp ? inp.value : state.draft);
+    const text = String(rawVal || '').trim();
     if (!text) return;
     state.sending = true;
-    state.draft = '';
+    state.genError = false;
+    saveDraft('');
+    state.showExpandInput = false;
     if (inp) inp.value = '';
+    if (expInp) expInp.value = '';
     state.waitingReply = true;
     paint(true);
     try {
       await hudCtxRef.bridge.request('host:sendChatMessage', { text, trigger: true });
       await fetchMessages(true);
-      stopWaitPoll();
-      let ticks = 0;
-      waitPollTimer = setInterval(() => {
-        ticks += 1;
-        if (!isOpen || !state.waitingReply || ticks > 25) {
-          state.waitingReply = false;
-          stopWaitPoll();
-          if (isOpen) paint(false);
-          return;
-        }
-        fetchMessages(true);
-      }, 1500);
+      if (state.waitingReply) startWaitPoll();
     } catch (err) {
       state.waitingReply = false;
-      state.draft = text;
+      state.genError = true;
+      saveDraft(text);
+      if (inp) inp.value = text;
+      if (expInp) expInp.value = text;
       if (hudCtxRef.showToast) hudCtxRef.showToast('发送失败：' + ((err && err.message) || '未知错误'));
     } finally {
       state.sending = false;
@@ -243,14 +355,18 @@
       '</div>' +
       '<div class="eg-shell" data-orientation="' + orient() + '">' +
         '<div class="eg-outer-acts" id="eg-outer-acts">' +
-          '<div style="display:flex;gap:6px;align-items:center">' +
-            '<button type="button" class="eg-outer-btn" id="eg-hub-back" style="display:none">重选开局</button>' +
-            '<button type="button" class="eg-outer-btn is-primary" id="eg-back">← 返回主界面</button>' +
-          '</div>' +
-          '<button type="button" class="eg-outer-btn" id="eg-plot-btn" style="display:none">🌸 对话界面UI调整 🌸</button>' +
-          '<div id="eg-scroll-pair" style="display:none;gap:6px">' +
-            '<button type="button" class="eg-outer-btn" id="eg-scroll-top">↑ 回顶</button>' +
-            '<button type="button" class="eg-outer-btn" id="eg-scroll-bot">↓ 回底</button>' +
+          '<button type="button" class="eg-outer-btn eg-acts-toggle" id="eg-acts-toggle" style="display:none" aria-expanded="true" title="折叠/展开右上角按钮">☰ 菜单</button>' +
+          '<div class="eg-outer-acts-list" id="eg-outer-acts-list">' +
+            '<div class="eg-outer-row">' +
+              '<button type="button" class="eg-outer-btn" id="eg-hub-back" style="display:none">重选开局</button>' +
+              '<button type="button" class="eg-outer-btn is-primary" id="eg-back">← 返回主界面</button>' +
+            '</div>' +
+            '<button type="button" class="eg-outer-btn" id="eg-plot-btn" style="display:none">🌸 对话界面UI调整 🌸</button>' +
+            '<button type="button" class="eg-outer-btn" id="eg-layout-toggle" style="display:none">' + (orient() === 'portrait' ? '🖥 切换横屏' : '📱 切换竖屏') + '</button>' +
+            '<div id="eg-scroll-pair" class="eg-outer-row" style="display:none">' +
+              '<button type="button" class="eg-outer-btn" id="eg-scroll-top">↑ 回顶</button>' +
+              '<button type="button" class="eg-outer-btn" id="eg-scroll-bot">↓ 回底</button>' +
+            '</div>' +
           '</div>' +
         '</div>' +
         '<div class="eg-win" data-orientation="' + orient() + '">' +
@@ -260,17 +376,70 @@
         '</div>' +
       '</div>' +
       '<div class="eg-plot-settings-pop" id="eg-plot-pop" style="display:none"></div>' +
+      '<div class="eg-expand-modal" id="eg-expand-modal" style="display:none">' +
+        '<div class="eg-expand-box" role="dialog" aria-modal="true" aria-label="全屏输入">' +
+          '<div class="eg-expand-hdr">' +
+            '<span class="eg-expand-title">✎ 全屏输入</span>' +
+            '<div class="eg-expand-hdr-right">' +
+              '<span class="eg-expand-count" id="eg-expand-count">0 字</span>' +
+              '<button type="button" class="eg-expand-close" id="eg-expand-close" title="收起（Esc）">✕ 收起</button>' +
+            '</div>' +
+          '</div>' +
+          '<textarea class="eg-expand-textarea" id="eg-expand-textarea" placeholder="在此浏览或编辑你的输入内容…（Enter 换行 / Ctrl+Enter 发送 / Esc 收起）"></textarea>' +
+          '<div class="eg-expand-ftr">' +
+            '<span class="eg-expand-hint">Enter 换行 · Ctrl+Enter 发送 · Esc 收起</span>' +
+            '<div class="eg-expand-acts">' +
+              '<button type="button" class="eg-expand-sec-btn" id="eg-expand-cancel">收起</button>' +
+              '<button type="button" class="eg-send-btn eg-expand-send-btn" id="eg-expand-send">发送</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="eg-opt-modal" id="eg-opt-modal" style="display:none">' +
+        '<div class="eg-opt-box" role="dialog" aria-modal="true" aria-label="优化本楼">' +
+          '<div class="eg-opt-hdr">' +
+            '<span class="eg-opt-title" id="eg-opt-title">↻ 优化本楼</span>' +
+            '<button type="button" class="eg-expand-close" id="eg-opt-close" title="关闭（Esc）">✕</button>' +
+          '</div>' +
+          '<div class="eg-opt-sub">勾选常见问题（可多选），或在下方直接写一句想怎么改：</div>' +
+          '<div class="eg-opt-pills" id="eg-opt-pills"></div>' +
+          '<textarea class="eg-opt-note" id="eg-opt-note" rows="3" placeholder="补充本次修改要求（可选，留空将按所选项或默认润色文笔）…"></textarea>' +
+          '<div class="eg-opt-ftr">' +
+            '<button type="button" class="eg-expand-sec-btn" id="eg-opt-cancel">取消</button>' +
+            '<button type="button" class="eg-send-btn eg-opt-submit-btn" id="eg-opt-submit">开始优化</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
       '<footer class="eg-composer" id="eg-composer" style="display:none">' +
-        '<div class="eg-drag-handle" id="eg-drag-handle" title="按住拖拽移动输入框"><span class="eg-grip-dots"><span></span><span></span><span></span><span></span><span></span><span></span></span></div>' +
+        '<div class="eg-composer-top">' +
+          '<div class="eg-drag-handle" id="eg-drag-handle" title="按住拖拽移动输入框"><span class="eg-grip-dots"><span></span><span></span><span></span><span></span><span></span><span></span></span></div>' +
+          '<button type="button" class="eg-expand-btn" id="eg-expand-open" title="全屏输入" aria-label="全屏输入"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>' +
+        '</div>' +
         '<textarea class="eg-input" id="eg-input" rows="1" placeholder="输入对话或行动，将同步发送至酒馆，对话界面自动抓取用户输入和AI返回…（Enter 发送 / Shift+Enter 换行）"></textarea>' +
         '<button type="button" class="eg-send-btn" id="eg-send">发送</button>' +
       '</footer>';
 
-    portalEl.addEventListener('click', (e) => { if (e.target === portalEl) closeBack(); });
+    portalEl.addEventListener('click', (e) => { if (e.target === portalEl && (!window.LPHudBehavior || window.LPHudBehavior.isBackdropExitEnabled())) closeBack(); });
+    state.actsCollapsed = loadInitialActsCollapsed();
+    portalEl.querySelector('#eg-acts-toggle').onclick = () => {
+      state.actsCollapsed = !state.actsCollapsed;
+      try { localStorage.setItem(ACTS_COLLAPSE_KEY, state.actsCollapsed ? '1' : '0'); } catch (_) {}
+      if (state.actsCollapsed) state.showPlotSettings = false;
+      paint(false);
+    };
+    portalEl.querySelector('#eg-layout-toggle').onclick = () => {
+      if (window.LPHudLayout && typeof window.LPHudLayout.toggle === 'function') {
+        window.LPHudLayout.toggle();
+      } else {
+        syncOrient();
+      }
+    };
     portalEl.querySelector('#eg-back').onclick = closeBack;
     portalEl.querySelector('#eg-hub-back').onclick = () => {
       state.view = state.view === 'chat' ? 'opening' : 'hub';
       state.showPlotSettings = false;
+      state.showExpandInput = false;
+      state.optimizeFloor = -1;
       paint(false);
     };
     portalEl.querySelector('#eg-plot-btn').onclick = () => {
@@ -288,9 +457,100 @@
     portalEl.querySelector('#eg-send').onclick = sendMessage;
     bindComposerDrag(portalEl.querySelector('#eg-composer'), portalEl.querySelector('#eg-drag-handle'));
     const inp = portalEl.querySelector('#eg-input');
-    inp.oninput = () => { state.draft = inp.value; };
+    const expModal = portalEl.querySelector('#eg-expand-modal');
+    const expInp = portalEl.querySelector('#eg-expand-textarea');
+    const expCount = portalEl.querySelector('#eg-expand-count');
+    state.draft = loadSavedDraft();
+    if (inp) inp.value = state.draft;
+    if (expInp) expInp.value = state.draft;
+    const syncExpandCount = () => {
+      if (expCount && expInp) expCount.textContent = expInp.value.length + ' 字';
+    };
+    syncExpandCount();
+    const openExpandInput = () => {
+      state.showExpandInput = true;
+      if (expInp) {
+        expInp.value = inp ? inp.value : (state.draft || '');
+        syncExpandCount();
+      }
+      if (expModal) expModal.style.display = 'flex';
+      if (expInp) {
+        expInp.focus();
+        try { expInp.setSelectionRange(expInp.value.length, expInp.value.length); } catch (_) {}
+      }
+    };
+    const closeExpandInput = () => {
+      state.showExpandInput = false;
+      if (expInp) {
+        saveDraft(expInp.value);
+        if (inp) inp.value = expInp.value;
+      }
+      if (expModal) expModal.style.display = 'none';
+      if (inp) inp.focus();
+    };
+    portalEl.querySelector('#eg-expand-open').onclick = openExpandInput;
+    portalEl.querySelector('#eg-expand-close').onclick = closeExpandInput;
+    portalEl.querySelector('#eg-expand-cancel').onclick = closeExpandInput;
+    portalEl.querySelector('#eg-expand-send').onclick = sendMessage;
+    expModal.addEventListener('click', (e) => { if (e.target === expModal) closeExpandInput(); });
+    expInp.oninput = () => {
+      saveDraft(expInp.value);
+      if (inp) inp.value = expInp.value;
+      syncExpandCount();
+    };
+    expInp.onkeydown = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); closeExpandInput(); return; }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); sendMessage(); }
+    };
+    inp.oninput = () => {
+      saveDraft(inp.value);
+      if (expInp) expInp.value = inp.value;
+      syncExpandCount();
+    };
     inp.onkeydown = (e) => {
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+    };
+
+    const optModal = portalEl.querySelector('#eg-opt-modal');
+    const optNote = portalEl.querySelector('#eg-opt-note');
+    const closeOptModal = () => {
+      state.optimizeFloor = -1;
+      if (optModal) optModal.style.display = 'none';
+    };
+    const submitOptModal = async () => {
+      const floor = state.optimizeFloor;
+      if (floor < 0 || state.rewritingFloor >= 0 || !hudCtxRef || !hudCtxRef.bridge) return;
+      const rwLib = window.LPGardenRewriteLib;
+      const noteText = optNote ? optNote.value : state.optimizeNote;
+      const feedbackText = rwLib ? rwLib.buildFeedbackText(state.optimizeSelected, noteText) : String(noteText || '').trim();
+      state.optimizeFloor = -1;
+      state.optimizeNote = '';
+      state.optimizeSelected = [];
+      if (optNote) optNote.value = '';
+      if (optModal) optModal.style.display = 'none';
+      state.rewritingFloor = floor;
+      paint(false);
+      try {
+        const r = await hudCtxRef.bridge.request('host:rewriteChatFloor', { floorIndex: floor, feedbackText });
+        if (r && r.ok) {
+          if (hudCtxRef.showToast) hudCtxRef.showToast('优化完成（原稿已保留，可随时秒切' + (r.mvuIsolated ? ' · MVU 已隔离' : '') + '）');
+          await fetchMessages(false);
+        }
+      } catch (err) {
+        if (hudCtxRef.showToast) hudCtxRef.showToast('优化失败：' + ((err && err.message) || '未知错误'));
+      } finally {
+        state.rewritingFloor = -1;
+        if (isOpen) paint(false);
+      }
+    };
+    portalEl.querySelector('#eg-opt-close').onclick = closeOptModal;
+    portalEl.querySelector('#eg-opt-cancel').onclick = closeOptModal;
+    portalEl.querySelector('#eg-opt-submit').onclick = submitOptModal;
+    optModal.addEventListener('click', (e) => { if (e.target === optModal) closeOptModal(); });
+    optNote.oninput = () => { state.optimizeNote = optNote.value; };
+    optNote.onkeydown = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); closeOptModal(); return; }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); submitOptModal(); }
     };
 
     document.body.appendChild(portalEl);
@@ -299,6 +559,7 @@
     if (typeof window !== 'undefined' && window.addEventListener) {
       window.addEventListener('resize', syncOrient, { passive: true });
       window.addEventListener('orientationchange', syncOrient, { passive: true });
+      window.addEventListener('garden-hud-layout-changed', syncOrient, { passive: true });
     }
     return portalEl;
   }
@@ -313,12 +574,27 @@
     const shellEl = host.querySelector('.eg-shell');
     host.classList.toggle('is-chat-mode', isChat);
     if (shellEl) shellEl.classList.toggle('is-chat-mode', isChat);
+    const outerActs = host.querySelector('#eg-outer-acts');
+    const actsToggle = host.querySelector('#eg-acts-toggle');
+    if (actsToggle) {
+      actsToggle.style.display = isChat ? '' : 'none';
+      actsToggle.setAttribute('aria-expanded', String(!state.actsCollapsed));
+      actsToggle.textContent = state.actsCollapsed ? '☰ 菜单' : '✕ 收起';
+    }
+    if (outerActs) {
+      outerActs.classList.toggle('is-collapsed', isChat && state.actsCollapsed);
+    }
     const hubBackBtn = host.querySelector('#eg-hub-back');
     if (hubBackBtn) {
       hubBackBtn.style.display = isHub ? 'none' : '';
       hubBackBtn.textContent = isChat ? '重选开局' : '‹ 返回入口';
     }
     host.querySelector('#eg-plot-btn').style.display = isChat ? '' : 'none';
+    const layoutToggleBtn = host.querySelector('#eg-layout-toggle');
+    if (layoutToggleBtn) {
+      layoutToggleBtn.style.display = isChat ? '' : 'none';
+      layoutToggleBtn.textContent = orient() === 'portrait' ? '🖥 切换横屏' : '📱 切换竖屏';
+    }
     host.querySelector('#eg-scroll-pair').style.display = isChat ? 'flex' : 'none';
     host.querySelector('#eg-hub').style.display = isHub ? 'grid' : 'none';
     host.querySelector('#eg-opening').style.display = isOpening ? 'flex' : 'none';
@@ -330,6 +606,10 @@
     }
     const plotPop = host.querySelector('#eg-plot-pop');
     if (plotPop) plotPop.style.display = (isChat && state.showPlotSettings) ? 'flex' : 'none';
+    const expModal = host.querySelector('#eg-expand-modal');
+    if (expModal) expModal.style.display = (isChat && state.showExpandInput) ? 'flex' : 'none';
+    const optModal = host.querySelector('#eg-opt-modal');
+    if (optModal) optModal.style.display = (isChat && state.optimizeFloor >= 0) ? 'flex' : 'none';
     if (window.LPGardenChatAppDock) window.LPGardenChatAppDock.mount(host, hudCtxRef, isChat);
 
     if (isHub) {
@@ -371,6 +651,8 @@
 
     const sendBtn = host.querySelector('#eg-send');
     if (sendBtn) sendBtn.disabled = state.sending;
+    const expSendBtn = host.querySelector('#eg-expand-send');
+    if (expSendBtn) expSendBtn.disabled = state.sending;
 
     const stream = host.querySelector('#eg-stream');
     if (!stream) return;
@@ -445,6 +727,41 @@
       plotPop.querySelector('#eg-pcls').onclick = () => { state.showPlotSettings = false; paint(false); };
     }
 
+    const lastMsg = state.messages[state.messages.length - 1];
+    const lastIsUnrepliedUser = Boolean(lastMsg && lastMsg.isUser);
+    const isGenerating = Boolean(state.sending || state.waitingReply);
+    let bottomStatusHtml = '';
+    if (isGenerating) {
+      bottomStatusHtml =
+        '<div class="eg-gen-status is-loading">' +
+          '<span class="eg-gen-dots" aria-hidden="true"><span></span><span></span><span></span></span>' +
+          '<span>AI正在生成…</span>' +
+        '</div>';
+    } else if (lastIsUnrepliedUser) {
+      if (state.genError) {
+        bottomStatusHtml =
+          '<div class="eg-gen-status is-error">' +
+            '<span class="eg-gen-err-text">▲ 生成异常，请检查API配置或更换预设</span>' +
+            '<button type="button" class="eg-act-chip eg-retry-btn" id="eg-retry-send">↻ 重新发送</button>' +
+          '</div>';
+      } else {
+        bottomStatusHtml =
+          '<div class="eg-gen-status is-unreplied">' +
+            '<span class="eg-gen-hint-text">暂未收到 AI 回复</span>' +
+            '<button type="button" class="eg-act-chip eg-retry-btn" id="eg-retry-send">↻ 重新发送</button>' +
+          '</div>';
+      }
+    } else if (state.genError) {
+      bottomStatusHtml =
+        '<div class="eg-gen-status is-error">' +
+          '<span class="eg-gen-err-text">▲ 生成异常，请检查API配置或更换预设</span>' +
+        '</div>';
+    }
+
+    const combatPrepHtml = (!isGenerating && window.LPGardenCombatUI && window.LPGardenCombatUI.isPendingCombat())
+      ? window.LPGardenCombatUI.renderPreBattleCardHtml()
+      : '';
+
     stream.innerHTML = state.messages.map((m) => {
       const idx = Number(m.index);
       const swCnt = Number(m.swipeCount) || 1;
@@ -453,7 +770,7 @@
       const acts = !m.isUser
         ? '<div class="eg-msg-acts">' +
             (idx > 0 ? '<button type="button" class="eg-act-chip" data-rr-floor="' + idx + '"' + (state.waitingReply || state.rewritingFloor >= 0 ? ' disabled' : '') + '>⟲ 重刷本楼</button>' : '') +
-            '<button type="button" class="eg-act-chip" data-rw-floor="' + idx + '"' + (state.rewritingFloor >= 0 || state.waitingReply ? ' disabled' : '') + '>' + (isRewriting ? '↻ 重写中…' : '↻ 重写本楼') + '</button>' +
+            '<button type="button" class="eg-act-chip" data-rw-floor="' + idx + '"' + (state.rewritingFloor >= 0 || state.waitingReply ? ' disabled' : '') + '>' + (isRewriting ? '正在优化本楼…↻' : '不满意？让模型优化本楼↻') + '</button>' +
             (swCnt > 1 ? '<button type="button" class="eg-act-chip is-alt" data-sw-floor="' + idx + '" data-sw-next="' + ((swId + 1) % swCnt) + '">⇄ ' + (swId === 0 ? '原稿' : '重写版') + ' (' + (swId + 1) + '/' + swCnt + ')</button>' : '') +
           '</div>'
         : '';
@@ -469,32 +786,30 @@
         bubbleHtml +
         acts +
       '</article>';
-    }).join('') + (state.waitingReply ? '<div class="eg-waiting-row">● 正在等待酒馆回复并自动同步…</div>' : '');
+    }).join('') + bottomStatusHtml + combatPrepHtml;
+
+    if (combatPrepHtml && window.LPGardenCombatUI) {
+      window.LPGardenCombatUI.bindPreBattleEvents(stream);
+    }
+
+    const retryBtn = stream.querySelector('#eg-retry-send');
+    if (retryBtn) retryBtn.onclick = retryLastUserMessage;
 
     stream.querySelectorAll('[data-rr-floor]').forEach((btn) => {
       btn.onclick = async () => {
         const floor = Number(btn.getAttribute('data-rr-floor'));
         if (state.waitingReply || state.rewritingFloor >= 0 || !hudCtxRef || !hudCtxRef.bridge) return;
+        state.genError = false;
         state.waitingReply = true;
         paint(false);
         try {
           await hudCtxRef.bridge.request('host:rerollChatFloor', { floorIndex: floor });
           if (hudCtxRef.showToast) hudCtxRef.showToast('已舍弃旧回复，正在重新生成…');
           await fetchMessages(true);
-          stopWaitPoll();
-          let ticks = 0;
-          waitPollTimer = setInterval(() => {
-            ticks += 1;
-            if (!isOpen || !state.waitingReply || ticks > 25) {
-              state.waitingReply = false;
-              stopWaitPoll();
-              if (isOpen) paint(false);
-              return;
-            }
-            fetchMessages(true);
-          }, 1500);
+          if (state.waitingReply) startWaitPoll();
         } catch (err) {
           state.waitingReply = false;
+          state.genError = true;
           if (hudCtxRef.showToast) hudCtxRef.showToast('重刷失败：' + ((err && err.message) || '未知错误'));
           if (isOpen) paint(false);
         }
@@ -502,25 +817,39 @@
     });
 
     stream.querySelectorAll('[data-rw-floor]').forEach((btn) => {
-      btn.onclick = async () => {
+      btn.onclick = () => {
         const floor = Number(btn.getAttribute('data-rw-floor'));
-        if (state.rewritingFloor >= 0 || !hudCtxRef || !hudCtxRef.bridge) return;
-        const rwLib = window.LPGardenRewriteLib;
-        const feedbackText = rwLib ? rwLib.buildFeedbackText(state.rewriteNote) : state.rewriteNote;
-        state.rewritingFloor = floor;
-        paint(false);
-        try {
-          const r = await hudCtxRef.bridge.request('host:rewriteChatFloor', { floorIndex: floor, feedbackText });
-          if (r && r.ok) {
-            if (hudCtxRef.showToast) hudCtxRef.showToast('重写完成（原稿已保留，可随时秒切' + (r.mvuIsolated ? ' · MVU 已隔离' : '') + '）');
-            await fetchMessages(false);
-          }
-        } catch (err) {
-          if (hudCtxRef.showToast) hudCtxRef.showToast('重写失败：' + ((err && err.message) || '未知错误'));
-        } finally {
-          state.rewritingFloor = -1;
-          if (isOpen) paint(false);
+        if (state.rewritingFloor >= 0 || state.waitingReply || !hudCtxRef || !hudCtxRef.bridge) return;
+        state.optimizeFloor = floor;
+        state.optimizeSelected = [];
+        state.optimizeNote = '';
+        const modal = host.querySelector('#eg-opt-modal');
+        const titleEl = host.querySelector('#eg-opt-title');
+        const pillsEl = host.querySelector('#eg-opt-pills');
+        const noteEl = host.querySelector('#eg-opt-note');
+        if (titleEl) titleEl.textContent = '↻ 优化 #' + (floor + 1) + ' 楼';
+        if (noteEl) noteEl.value = '';
+        if (pillsEl) {
+          const opts = (window.LPGardenRewriteLib && window.LPGardenRewriteLib.getOptions) ? window.LPGardenRewriteLib.getOptions() : [];
+          pillsEl.innerHTML = opts.map((o) =>
+            '<button type="button" class="eg-opt-pill" data-opt-id="' + esc(o.id) + '" title="' + esc(o.text) + '">' + esc(o.label) + '</button>'
+          ).join('');
+          pillsEl.querySelectorAll('[data-opt-id]').forEach((p) => {
+            p.onclick = () => {
+              const id = p.getAttribute('data-opt-id');
+              const idx = state.optimizeSelected.indexOf(id);
+              if (idx >= 0) {
+                state.optimizeSelected.splice(idx, 1);
+                p.classList.remove('is-on');
+              } else {
+                state.optimizeSelected.push(id);
+                p.classList.add('is-on');
+              }
+            };
+          });
         }
+        if (modal) modal.style.display = 'flex';
+        if (noteEl) noteEl.focus();
       };
     });
 
@@ -538,38 +867,6 @@
       };
     });
 
-    const drawer = host.querySelector('#eg-rw-drawer');
-    if (drawer) {
-      drawer.style.display = state.showRewriteDrawer ? 'flex' : 'none';
-      if (state.showRewriteDrawer && window.LPGardenRewriteLib) {
-        const tags = window.LPGardenRewriteLib.loadTags();
-        drawer.innerHTML =
-          '<div class="eg-rw-chips">' +
-            '<span style="font-size:11.5px;font-weight:800;color:#2e7d4f">重写纠偏：</span>' +
-            tags.map((t) => '<button type="button" class="eg-rw-tag' + (t.enabled ? ' is-on' : '') + '" data-rw-tag="' + esc(t.id) + '">' + esc(t.label) + '</button>').join('') +
-          '</div>' +
-          '<div class="eg-rw-note-row">' +
-            '<input class="eg-rw-note" id="eg-rw-note-in" placeholder="补充本次重写要求（可选），点击任意 AI 楼层「↻ 重写本楼」生效" value="' + esc(state.rewriteNote) + '">' +
-            '<button type="button" class="eg-act-chip" id="eg-rw-add-tag">＋ 存为标签</button>' +
-          '</div>';
-        drawer.querySelectorAll('[data-rw-tag]').forEach((b) => {
-          b.onclick = () => { window.LPGardenRewriteLib.toggleTag(b.getAttribute('data-rw-tag')); paint(false); };
-        });
-        const noteIn = drawer.querySelector('#eg-rw-note-in');
-        if (noteIn) noteIn.oninput = () => { state.rewriteNote = noteIn.value; };
-        const addBtn = drawer.querySelector('#eg-rw-add-tag');
-        if (addBtn) {
-          addBtn.onclick = () => {
-            const txt = String(state.rewriteNote || '').trim();
-            if (!txt) return;
-            window.LPGardenRewriteLib.addCustomTag(txt.slice(0, 8), txt);
-            state.rewriteNote = '';
-            paint(false);
-          };
-        }
-      }
-    }
-
     if (scrollToBottom) stream.scrollTop = stream.scrollHeight;
   }
 
@@ -577,10 +874,21 @@
     hudCtxRef = ctx;
     isOpen = true;
     state.view = 'hub';
-    state.showRewriteDrawer = false;
+    state.optimizeFloor = -1;
     ensurePortal();
+    if (window.LPGardenCombatUI) {
+      window.LPGardenCombatUI.init({
+        getHost: () => portalEl,
+        getBridge: () => hudCtxRef && hudCtxRef.bridge,
+        showToast: (msg) => { if (hudCtxRef && hudCtxRef.showToast) hudCtxRef.showToast(msg); },
+        getRecentPlot: () => state.messages.slice(-4).map((m) => (m.name || '') + '：' + String(m.text || '').slice(0, 400)).join('\n\n'),
+        onRefresh: () => { if (isOpen) paint(true); },
+        onSendReport: sendReportAsUser
+      });
+    }
     paint(false);
     await fetchMessages(false);
+    await fetchCombatMvu();
   }
 
   if (window.LPHudModules) {

@@ -40,7 +40,7 @@
         '<header class="ef-stub-hdr"><div class="ef-stub-title"><span>🌸</span><span>花之网</span><span class="ef-stub-tag">FLOWER NET</span></div><button type="button" class="ef-stub-back" id="fn-back">← 返回主界面</button></header>' +
         '<main class="ef-stub-body"><div class="ef-stub-card"><div class="ef-stub-ico">🌸</div><div class="ef-stub-name">花之网 APP</div><div class="ef-stub-desc">花园官方人气媒体与应援平台：封面女孩打榜、巡防官日常动态与粉丝打赏七三分成明细（空壳已就绪，待开发）。</div><span class="ef-stub-pill">开发中 · 待填充内容</span></div></main>' +
       '</div>';
-    portalEl.addEventListener('click', (e) => { if (e.target === portalEl) closeBack(); });
+    portalEl.addEventListener('click', (e) => { if (e.target === portalEl && (!window.LPHudBehavior || window.LPHudBehavior.isBackdropExitEnabled())) closeBack(); });
     const b = portalEl.querySelector('#fn-back'); if (b) b.onclick = closeBack;
     document.body.appendChild(portalEl);
     setFocus(true);

@@ -283,6 +283,12 @@
           };
         }
         if (method === 'mvu:getStatus') return mockMvuStatus;
+        if (method === 'mvu:resetCombat') {
+          if (mockMvuStatus && mockMvuStatus.combat) {
+            mockMvuStatus.combat = { status: '未交战', allies: {}, enemies: {} };
+          }
+          return { ok: true, mvuStatus: mockMvuStatus };
+        }
         if (method === 'mvu:deleteInventoryItem') {
           const k = String(p.itemName || '');
           if (k && mockMvuStatus.user && mockMvuStatus.user.inventory && mockMvuStatus.user.inventory[k]) {

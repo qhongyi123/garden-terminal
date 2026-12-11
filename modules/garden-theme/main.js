@@ -141,7 +141,7 @@
         '</main>' +
       '</div>';
 
-    portalEl.addEventListener('click', (e) => { if (e.target === portalEl) closeBack(); });
+    portalEl.addEventListener('click', (e) => { if (e.target === portalEl && (!window.LPHudBehavior || window.LPHudBehavior.isBackdropExitEnabled())) closeBack(); });
     const backBtn = portalEl.querySelector('#gtheme-back');
     if (backBtn) backBtn.onclick = () => closeBack();
     document.body.appendChild(portalEl);
