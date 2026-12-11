@@ -136,7 +136,15 @@
   z-index: 9;
 }
 
-.ef-power-btn {
+.ef-id-btns {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.ef-power-btn,
+.ef-settings-btn {
   position: relative;
   width: 34px;
   height: 34px;
@@ -149,6 +157,48 @@
   cursor: pointer;
   overflow: visible;
 }
+.ef-settings-back {
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  border: 1px solid rgba(25, 224, 146, 0.35);
+  background: rgba(12, 34, 26, 0.56);
+  transform: translate(4px, 3.5px);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.56);
+  pointer-events: none;
+  transition: opacity 140ms ease, transform 140ms var(--ease-snap);
+}
+.ef-settings-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  border: 1px solid rgba(25, 224, 146, 0.65);
+  background: rgba(16, 46, 36, 0.78);
+  color: #dffef0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate(calc(-1px + var(--ef-btn-px, 0px) * 0.5), calc(-1px + var(--ef-btn-py, 0px) * 0.5));
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.52);
+  pointer-events: none;
+  transition: transform 140ms var(--ease-snap), background-color 140ms ease, box-shadow 140ms ease, color 140ms ease;
+}
+.ef-settings-ico {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+  transition: transform 220ms var(--ease-snap);
+}
+.ef-settings-btn:hover .ef-settings-face,
+.ef-settings-btn.is-active .ef-settings-face {
+  background: var(--ef-accent);
+  color: var(--ef-accent-ink);
+  border-color: var(--ef-accent);
+  transform: translate(calc(-2.5px + var(--ef-btn-px, 0px) * 0.5), calc(-2.5px + var(--ef-btn-py, 0px) * 0.5));
+  box-shadow: 0 0 0 2px rgba(25, 224, 146, 0.3), 0 0 14px rgba(25, 224, 146, 0.48);
+}
+.ef-settings-btn:hover .ef-settings-ico { transform: rotate(45deg) scale(1.06); }
+.ef-settings-btn.is-active .ef-settings-ico { transform: rotate(90deg); }
 .ef-power-back {
   position: absolute;
   inset: 0;

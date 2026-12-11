@@ -132,6 +132,7 @@ body.is-standalone {
 
 .ef-hud-rig {
   position: relative;
+  flex-shrink: 0;
   width: 1120px;
   height: 700px;
   transform: scale(var(--hud-scale));
@@ -139,6 +140,230 @@ body.is-standalone {
   isolation: isolate;
   z-index: 2;
   will-change: transform;
+}
+
+/* Top-Right Landscape / Portrait Mode Switcher */
+.ef-layout-switcher {
+  position: fixed;
+  top: 10px;
+  right: 12px;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(10, 18, 16, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+.ef-stage.is-app-focus .ef-layout-switcher {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-6px);
+}
+.ef-layout-btn {
+  border: 0;
+  background: transparent;
+  color: rgba(232, 244, 238, 0.72);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.ef-layout-btn:hover {
+  color: #ffffff;
+}
+.ef-layout-btn.is-active {
+  background: var(--ef-accent);
+  color: var(--ef-accent-ink);
+  box-shadow: 0 0 10px var(--ef-accent-dim);
+}
+
+/* Dedicated Portrait Rig Layout (440 x 820 scaled cleanly without overlap) */
+html[data-hud-layout="portrait"] .ef-hud-rig {
+  width: 440px;
+  height: 820px;
+}
+html[data-hud-layout="portrait"] #ef-backdrop-layer {
+  opacity: 0.42;
+}
+html[data-hud-layout="portrait"] .ef-brand-block {
+  left: 16px;
+  top: 14px;
+  transform: none;
+}
+html[data-hud-layout="portrait"] .ef-brand-title {
+  font-size: 15px;
+}
+html[data-hud-layout="portrait"] .ef-brand-sub {
+  font-size: 8px;
+  letter-spacing: 0.14em;
+}
+html[data-hud-layout="portrait"] .ef-hazards {
+  display: none;
+}
+html[data-hud-layout="portrait"] .ef-stat-pill {
+  left: 16px;
+  right: auto;
+  top: 56px;
+  padding: 4px 11px 4px 8px;
+  font-size: 11px;
+  max-width: 210px;
+}
+html[data-hud-layout="portrait"] #ef-stat-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[data-hud-layout="portrait"] .ef-clock-card {
+  right: 14px;
+  top: 10px;
+  transform: scale(0.84);
+  transform-origin: top right;
+}
+html[data-hud-layout="portrait"] .ef-core-dial {
+  left: 50%;
+  top: 294px;
+  transform: translate(-50%, -50%) scale(0.71);
+}
+html[data-hud-layout="portrait"] .ef-core-dial.is-gt-expanded {
+  transform: translate(-50%, -50%) scale(0.76);
+  z-index: 20;
+}
+html[data-hud-layout="portrait"] .ef-left-arc-nav {
+  left: 14px;
+  right: 14px;
+  top: 494px;
+  width: auto;
+  height: 54px;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  pointer-events: auto;
+}
+html[data-hud-layout="portrait"] .ef-left-cables {
+  display: none;
+}
+html[data-hud-layout="portrait"] .ef-arc-plate-btn,
+html[data-hud-layout="portrait"] .ef-arc-plate-btn.is-slot-1,
+html[data-hud-layout="portrait"] .ef-arc-plate-btn.is-slot-2,
+html[data-hud-layout="portrait"] .ef-arc-plate-btn.is-slot-3,
+html[data-hud-layout="portrait"] .ef-arc-plate-btn.is-slot-4 {
+  position: relative;
+  left: auto;
+  top: auto;
+  flex: 1;
+  width: auto;
+  height: 52px;
+}
+html[data-hud-layout="portrait"] .ef-plate-shadow,
+html[data-hud-layout="portrait"] .ef-plate-deco,
+html[data-hud-layout="portrait"] .ef-plate-aim {
+  display: none;
+}
+html[data-hud-layout="portrait"] .ef-plate-face {
+  transform: none !important;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(228, 232, 228, 0.88) 0%, rgba(198, 204, 200, 0.84) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.42);
+  filter: none;
+}
+html[data-hud-layout="portrait"] .ef-plate-bg {
+  display: none;
+}
+html[data-hud-layout="portrait"] .ef-arc-plate-btn.is-active .ef-plate-face {
+  border-color: var(--ef-accent);
+  box-shadow: 0 0 0 1.5px var(--ef-accent), 0 6px 16px rgba(0, 0, 0, 0.5);
+}
+html[data-hud-layout="portrait"] .ef-arc-plate-btn.is-slot-1 .ef-plate-body,
+html[data-hud-layout="portrait"] .ef-arc-plate-btn.is-slot-4 .ef-plate-body {
+  padding-left: 0;
+}
+html[data-hud-layout="portrait"] .ef-plate-ico {
+  width: 20px;
+  height: 20px;
+}
+html[data-hud-layout="portrait"] .ef-plate-lbl {
+  font-size: 11px;
+}
+html[data-hud-layout="portrait"] .ef-wheel-wrap {
+  left: 14px;
+  right: 14px;
+  top: 556px;
+  width: auto;
+  height: 174px;
+}
+html[data-hud-layout="portrait"] .ef-wheel-header,
+html[data-hud-layout="portrait"] .ef-wheel-footer {
+  display: none;
+}
+html[data-hud-layout="portrait"] .ef-right-wheel {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  padding: 4px 2px 10px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  align-content: start;
+}
+html[data-hud-layout="portrait"] .ef-wheel-row {
+  display: contents;
+  transform: none !important;
+  opacity: 1 !important;
+}
+html[data-hud-layout="portrait"] .ef-app-sq {
+  width: 100%;
+  height: 76px;
+}
+html[data-hud-layout="portrait"] .ef-app-sq-shadow,
+html[data-hud-layout="portrait"] .ef-tile-aim {
+  display: none;
+}
+html[data-hud-layout="portrait"] .ef-app-sq-inner {
+  transform: none !important;
+  filter: none;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(226, 231, 228, 0.88) 0%, rgba(196, 203, 200, 0.84) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.38);
+  padding: 6px 4px;
+}
+html[data-hud-layout="portrait"] .ef-app-sq-inner::before {
+  display: none;
+}
+html[data-hud-layout="portrait"] .ef-app-sq.is-active .ef-app-sq-inner {
+  border-color: var(--ef-accent);
+  box-shadow: 0 0 0 1.5px var(--ef-accent), 0 6px 14px rgba(0, 0, 0, 0.45);
+}
+html[data-hud-layout="portrait"] .ef-id-cluster {
+  left: 14px;
+  right: 14px;
+  bottom: 10px;
+  justify-content: space-between;
+  gap: 10px;
+}
+html[data-hud-layout="portrait"] .ef-id-btns {
+  flex-direction: row;
+  gap: 8px;
+}
+html[data-hud-layout="portrait"] .ef-id-card-shell {
+  transform: none;
+}
+html[data-hud-layout="portrait"] .ef-footer-hint {
+  display: none;
+}
+@media (max-height: 500px) {
+  .ef-footer-hint {
+    display: none;
+  }
 }
 
 @keyframes efBootIn {

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-CN" data-accent="garden-emerald">
 <head>
+  <base href="https://qhongyi123.github.io/garden-terminal/">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <base href="https://qhongyi123.github.io/garden-terminal/">
   <title>GARDENHUD // GARDEN SYSTEM INTERFACE</title>
   <link rel="stylesheet" href="styles/hud-base.css">
   <link rel="stylesheet" href="styles/hud-rings.css">
@@ -28,6 +28,10 @@
 </head>
 <body>
   <div class="ef-stage" id="ef-stage">
+    <div class="ef-layout-switcher" id="ef-layout-switcher" role="group" aria-label="横竖屏显示模式">
+      <button type="button" class="ef-layout-btn" data-layout-mode="landscape" title="切换为横屏布局">横屏</button>
+      <button type="button" class="ef-layout-btn" data-layout-mode="portrait" title="切换为竖屏布局">竖屏</button>
+    </div>
     <div class="ef-hud-rig" id="ef-hud-rig">
       <div id="ef-backdrop-layer" aria-hidden="true">
         <svg id="ef-backdrop-svg" aria-hidden="true"></svg>
@@ -101,7 +105,15 @@
       <nav id="ef-left-arc-nav" class="ef-left-arc-nav" aria-label="主导航"></nav>
 
       <div class="ef-id-cluster">
-        <button type="button" class="ef-power-btn" id="ef-power-btn" title="收起 HUD (Esc / Ctrl+`)" aria-label="收起 HUD"></button>
+        <div class="ef-id-btns">
+          <button type="button" class="ef-power-btn" id="ef-power-btn" title="收起 HUD (Esc / Ctrl+`)" aria-label="收起 HUD"></button>
+          <button type="button" class="ef-settings-btn" id="ef-settings-btn" title="终端设置" aria-label="终端设置">
+            <span class="ef-settings-back" aria-hidden="true"></span>
+            <span class="ef-settings-face" aria-hidden="true">
+              <svg class="ef-settings-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </span>
+          </button>
+        </div>
         <div class="ef-id-card-shell">
           <span class="ef-id-back" aria-hidden="true"></span>
           <div class="ef-id-card">
@@ -162,7 +174,7 @@
       </aside>
     </div>
 
-    <div class="ef-footer-hint">ESC / CTRL + ` / CLICK OUTSIDE TO CLOSE</div>
+    <div class="ef-footer-hint" id="ef-footer-hint">ESC / CTRL + ` / CLICK OUTSIDE TO CLOSE</div>
   </div>
 
   <button type="button" id="ef-reopen-pill">◆ OPEN GARDENHUD</button>
