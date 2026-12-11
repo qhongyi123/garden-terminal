@@ -1,0 +1,11 @@
+{
+  "id": "world-map",
+  "name": "世界地图",
+  "version": "2.0.0",
+  "distId": "lp-v2-mod-worldmap-0005-4000-8000-000000000105",
+  "distName": "花园HUD模块-世界地图 v2",
+  "distFile": "酒馆助手脚本-模块-世界地图.json",
+  "info": "GARDENHUD 独立模块：1:1 终末地世界地图（完整全球轮廓 + 2.5D 高亮渲染 + 花园1.json五大总部区 + MVU自动定位 + 论坛IP属地联动）",
+  "css": ["map.css"],
+  "js": ["geo-data.js", "districts.js", "painter.js", "main.js"]
+}

@@ -1,0 +1,212 @@
+/* Floating Multi-Window App Dock & Draggable Pinnable Windows inside Enter Garden Chat */
+.eg-app-dock {
+  position: fixed;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 22;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 6px;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  scrollbar-width: none;
+  background: rgba(15, 28, 22, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(16, 224, 143, 0.3);
+  border-radius: 18px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+}
+.eg-app-dock::-webkit-scrollbar { display: none; }
+.eg-dock-title {
+  font-size: 10px;
+  font-weight: 800;
+  color: #7bf0b2;
+  text-align: center;
+  letter-spacing: 0.08em;
+  padding: 2px 0 4px;
+  border-bottom: 1px solid rgba(16, 224, 143, 0.2);
+}
+.eg-dock-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px;
+  min-width: 58px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #dff5e8;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+.eg-dock-btn:hover {
+  background: rgba(76, 175, 109, 0.28);
+  border-color: rgba(123, 240, 178, 0.5);
+  transform: translateX(2px);
+}
+.eg-dock-btn.is-open {
+  background: rgba(76, 175, 109, 0.42);
+  border-color: #4caf6d;
+  color: #ffffff;
+}
+.eg-dock-ico {
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: currentColor;
+}
+.eg-dock-ico svg { width: 20px; height: 20px; display: block; }
+
+/* Floating Window - Full original APP dimensions */
+.eg-float-win {
+  position: fixed;
+  width: min(900px, calc(100vw - 120px));
+  height: min(74vh, 640px);
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 24px);
+  display: flex;
+  flex-direction: column;
+  background: rgba(255, 255, 255, 0.97);
+  border: 1.5px solid #cfe7d3;
+  border-radius: 18px;
+  box-shadow: 0 14px 40px rgba(4, 18, 12, 0.38);
+  overflow: hidden;
+  color: #2f3a33;
+  font-family: "Noto Sans SC", "PingFang SC", sans-serif;
+  resize: both;
+}
+.eg-float-win.is-pinned {
+  border-color: #4caf6d;
+  box-shadow: 0 0 0 2px rgba(76, 175, 109, 0.35), 0 18px 46px rgba(4, 18, 12, 0.48);
+}
+.eg-float-win.is-minimized {
+  height: auto !important;
+  resize: none;
+}
+.eg-float-win.is-minimized .eg-fw-body { display: none; }
+
+.eg-fw-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  background: linear-gradient(120deg, #2e7d4f, #4caf6d);
+  color: #ffffff;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  flex-shrink: 0;
+}
+.eg-fw-hdr:active { cursor: grabbing; }
+.eg-fw-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 800;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eg-fw-pin-badge {
+  font-size: 10px;
+  background: rgba(255, 255, 255, 0.22);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+.eg-fw-acts {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.eg-fw-btn {
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border-radius: 8px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.eg-fw-btn:hover { background: rgba(255, 255, 255, 0.28); }
+.eg-fw-btn.is-pin-on {
+  background: #ffffff;
+  color: #2e7d4f;
+  border-color: #ffffff;
+}
+.eg-fw-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 0;
+  background: #eef7f1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.eg-fw-body::-webkit-scrollbar { display: none; }
+.eg-fw-body.is-padded { padding: 14px; }
+
+/* Embedded real portal APPs (Forum, Terminal, Theme, Stubs) fill 100% of floating window */
+.eg-fw-body > .is-eg-embedded {
+  position: relative !important;
+  inset: auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  z-index: 1 !important;
+  padding: 0 !important;
+  display: flex !important;
+  flex: 1 !important;
+  min-height: 0 !important;
+  background: transparent !important;
+  animation: none !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+.eg-fw-body > .is-eg-embedded .ef-stub-bg,
+.eg-fw-body > .is-eg-embedded .gf-portal-bg,
+.eg-fw-body > .is-eg-embedded .gt-portal-bg,
+.eg-fw-body > .is-eg-embedded .gf-meteor-bg,
+.eg-fw-body > .is-eg-embedded .gt-meteor-bg {
+  display: none !important;
+}
+.eg-fw-body > .is-eg-embedded > .gf-portal-host,
+.eg-fw-body > .is-eg-embedded > .gt-portal-host,
+.eg-fw-body > .is-eg-embedded .gf-shell,
+.eg-fw-body > .is-eg-embedded .gf-win,
+.eg-fw-body > .is-eg-embedded .gt-momo-window,
+.eg-fw-body > .is-eg-embedded > .ef-stub-win {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  transform: none !important;
+  animation: none !important;
+}
+.eg-fw-stub {
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 16px;
+  border: 1px solid rgba(46, 125, 79, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  text-align: center;
+}

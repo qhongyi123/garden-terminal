@@ -1,0 +1,628 @@
+/* Flanking EndfieldHUD Chamfered Side Wings (DecoOut) & Outer Ring 6-Dot Rotor (OutRingNode) */
+#ef-backdrop-art {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.ef-deco-out-rotor {
+  position: absolute;
+  inset: 0;
+  transform-origin: 720px 450px;
+  animation: efWatchSway 15.4s ease-in-out -6.5s infinite;
+  pointer-events: none;
+}
+.ef-outring-rotor {
+  position: absolute;
+  inset: 0;
+  transform-origin: 720px 450px;
+  animation: efWatchSway 13.7s ease-in-out -3.8s infinite;
+  pointer-events: none;
+}
+.ef-outring-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.ef-backdrop-frame {
+  position: relative;
+  width: 1120px;
+  height: 700px;
+}
+.ef-side-wing {
+  position: absolute;
+  top: 50%;
+  width: 204px;
+  height: 546px;
+  opacity: 0.44;
+  pointer-events: none;
+  user-select: none;
+}
+.ef-side-wing.is-left { left: 176px; transform: translateY(-50%) scaleX(-1); }
+.ef-side-wing.is-right { right: 176px; transform: translateY(-50%); }
+
+.ef-bg-plus {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  opacity: 0.48;
+  pointer-events: none;
+}
+.ef-bg-plus.p1 { left: 266px; top: 92px; }
+.ef-bg-plus.p2 { right: 256px; top: 76px; }
+.ef-bg-plus.p3 { left: 264px; bottom: 72px; }
+.ef-bg-plus.p4 { right: 254px; bottom: 84px; }
+
+.ef-bg-dot {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  margin-left: -6.5px;
+  margin-top: -6.5px;
+  opacity: 0.84;
+  filter: var(--ef-tex-filter);
+  pointer-events: none;
+}
+.ef-bg-dot.d1 { left: 1138px; top: 709px; }
+.ef-bg-dot.d2 { left: 283px; top: 675px; }
+.ef-bg-dot.d3 { left: 228px; top: 442px; }
+.ef-bg-dot.d4 { left: 1212px; top: 442px; }
+.ef-bg-dot.d5 { left: 448px; top: 40px; }
+.ef-bg-dot.d6 { left: 1004px; top: 49px; }
+
+/* Massive Concentric Circular Watch Dial (EndfieldHUD 1:1 Texture Stack + Garden Holographic Glass) */
+.ef-core-dial {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 536px;
+  height: 536px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 44%, rgba(12, 18, 19, 0.86) 0%, rgba(7, 11, 13, 0.93) 60%, rgba(3, 5, 7, 0.97) 100%);
+  backdrop-filter: blur(14px) saturate(1.22);
+  -webkit-backdrop-filter: blur(14px) saturate(1.22);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 0 0 7px rgba(0, 0, 0, 0.44), 0 0 0 28px rgba(8, 12, 14, 0.54), 0 28px 80px rgba(0, 0, 0, 0.86), 0 0 48px var(--ef-accent-dim), inset 0 16px 38px rgba(0, 0, 0, 0.84), inset 0 -18px 34px rgba(0, 0, 0, 0.78), inset 0 0 0 2px rgba(255, 255, 255, 0.06);
+  z-index: 3;
+}
+.ef-core-dial.is-gt-expanded {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 28px 80px rgba(0, 0, 0, 0.86), 0 0 48px var(--ef-accent-dim);
+}
+.ef-core-dial::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, transparent 56%, rgba(0, 0, 0, 0.54) 86%, rgba(0, 0, 0, 0.82) 100%);
+  pointer-events: none;
+  z-index: 4;
+  transition: opacity 200ms ease;
+}
+.ef-core-dial.is-gt-expanded::after {
+  opacity: 0;
+}
+
+.ef-dial-rings {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 620px;
+  height: 620px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  will-change: translate;
+  z-index: 5;
+}
+.ef-ring-img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  pointer-events: none;
+  user-select: none;
+}
+.ef-ring-out {
+  width: 616px;
+  height: 616px;
+  margin-left: -308px;
+  margin-top: -308px;
+  opacity: 0.16;
+  animation: efSpinCCW 132s linear infinite;
+}
+.ef-ring-out1 {
+  width: 590px;
+  height: 590px;
+  margin-left: -295px;
+  margin-top: -295px;
+  opacity: 0.20;
+  filter: var(--ef-tex-filter);
+  animation: efSpinSlow 96s linear infinite;
+}
+.ef-ring-loop {
+  width: 576px;
+  height: 576px;
+  margin-left: -288px;
+  margin-top: -288px;
+  opacity: 0.56;
+}
+.ef-ring-mid {
+  width: 566px;
+  height: 566px;
+  margin-left: -283px;
+  margin-top: -283px;
+  opacity: 0.52;
+  animation: efSpinSlow 86s linear infinite;
+}
+.ef-ring-inarc {
+  position: absolute;
+  top: 50%;
+  width: 118px;
+  height: 192px;
+  opacity: 0.22;
+  pointer-events: none;
+}
+.ef-ring-inarc.is-left { left: 26px; transform: translateY(-50%) scaleX(-1); }
+.ef-ring-inarc.is-right { right: 26px; transform: translateY(-50%); }
+
+.ef-ring-tri-orbit {
+  position: absolute;
+  inset: 0;
+  animation: efSpinCCW 74s linear infinite;
+}
+.ef-ring-tri {
+  position: absolute;
+  width: 30px;
+  height: 26px;
+  filter: var(--ef-tex-filter) drop-shadow(0 6px 12px rgba(0, 0, 0, 0.68));
+  opacity: 0.82;
+  pointer-events: none;
+}
+.ef-ring-tri.t1 { left: 292px; top: 10px; }
+.ef-ring-tri.t2 { right: 44px; top: 126px; }
+.ef-ring-tri.t3 { left: 66px; bottom: 138px; }
+
+#ef-core-svg {
+  position: absolute;
+  left: -34px;
+  top: -34px;
+  width: 604px;
+  height: 604px;
+  pointer-events: none;
+  z-index: 6;
+}
+
+/* Continuous Multi-Layer Holographic Orbital & Triangle Rotations */
+.ef-orbit-cw { transform-origin: 720px 450px; animation: efSpinSlow 76s linear infinite; }
+.ef-orbit-ccw { transform-origin: 720px 450px; animation: efSpinCCW 98s linear infinite; }
+.ef-orbit-outer { transform-origin: 720px 450px; animation: efSpinSlow 136s linear infinite; }
+.ef-dots-drift { transform-origin: 302px 302px; animation: efSpinCCW 128s linear infinite; }
+.ef-inner-cw { transform-origin: 302px 302px; animation: efSpinSlow 38s linear infinite; }
+.ef-tri-self-a { animation: efSpinSlow 18s linear infinite; }
+.ef-tri-self-b { animation: efSpinCCW 24s linear infinite; }
+.ef-tri-self-c { animation: efSpinSlow 29s linear infinite; }
+
+/* Real EndfieldHUD Topographic Bottom Wedge Plates (watchfactory_bg / watchfactory_r_bg + aim_button_bg05) */
+.ef-bottom-wedges {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  width: 382px;
+  height: 82px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+  z-index: 8;
+  will-change: translate;
+  pointer-events: none;
+}
+
+.ef-wedge-plate {
+  position: relative;
+  width: 184px;
+  height: 78px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  flex-shrink: 0;
+}
+.ef-wedge-back {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(155deg, var(--ef-accent) 0%, var(--ef-gold-b) 100%);
+  opacity: 0.42;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.68));
+  pointer-events: none;
+  z-index: 1;
+  transition: opacity 150ms ease, transform 150ms var(--ease-snap);
+}
+.ef-wedge-plate.is-left .ef-wedge-back {
+  -webkit-mask-image: url("../assets/ef/watchfactory_bg.png");
+  mask-image: url("../assets/ef/watchfactory_bg.png");
+  transform: translate(4px, 7px) scale(0.995);
+}
+.ef-wedge-plate.is-right .ef-wedge-back {
+  -webkit-mask-image: url("../assets/ef/watchfactory_r_bg.png");
+  mask-image: url("../assets/ef/watchfactory_r_bg.png");
+  transform: translate(-4px, 7px) scale(0.995);
+}
+.ef-wedge-face {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+  z-index: 2;
+  transform: translate(calc(var(--ef-btn-px, 0px) * 0.75), calc(-2px + var(--ef-btn-py, 0px) * 0.75));
+  filter: drop-shadow(0 5px 7px rgba(0, 0, 0, 0.54));
+  transition: transform 150ms var(--ease-snap), filter 150ms ease;
+}
+.ef-wedge-fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(155deg, var(--ef-gold-a) 0%, var(--ef-gold-b) 100%);
+  opacity: 0.86;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  pointer-events: none;
+  transition: opacity 150ms ease, filter 150ms ease;
+}
+.ef-wedge-plate.is-left .ef-wedge-fill {
+  -webkit-mask-image: url("../assets/ef/watchfactory_bg.png");
+  mask-image: url("../assets/ef/watchfactory_bg.png");
+}
+.ef-wedge-plate.is-right .ef-wedge-fill {
+  -webkit-mask-image: url("../assets/ef/watchfactory_r_bg.png");
+  mask-image: url("../assets/ef/watchfactory_r_bg.png");
+}
+.ef-wedge-tex {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  mix-blend-mode: multiply;
+  opacity: 0.56;
+  pointer-events: none;
+}
+.ef-wedge-light {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  mix-blend-mode: screen;
+  opacity: 0.28;
+  pointer-events: none;
+}
+.ef-wedge-aim {
+  position: absolute;
+  left: -18px;
+  top: -16px;
+  width: 220px;
+  height: 110px;
+  object-fit: fill;
+  filter: var(--ef-tex-filter);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+.ef-wedge-plate.is-right .ef-wedge-aim { transform: scaleX(-1); }
+.ef-wedge-content {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-bottom: 10px;
+  pointer-events: none;
+  transition: transform 140ms var(--ease-snap);
+}
+.ef-wedge-plate.is-left .ef-wedge-content { padding-left: 24px; padding-right: 6px; }
+.ef-wedge-plate.is-right .ef-wedge-content { padding-left: 6px; padding-right: 24px; }
+.ef-wedge-ico {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  filter: drop-shadow(2px 4px 3px rgba(0, 0, 0, 0.58));
+}
+.ef-wedge-txt {
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow: 1px 3px 4px rgba(0, 0, 0, 0.68);
+  white-space: nowrap;
+}
+.ef-wedge-plate:hover .ef-wedge-back { opacity: 0.52; }
+.ef-wedge-plate:hover .ef-wedge-face { transform: translate(calc(var(--ef-btn-px, 0px) * 0.75), calc(-4.5px + var(--ef-btn-py, 0px) * 0.75)); filter: brightness(1.06) drop-shadow(0 8px 11px rgba(0, 0, 0, 0.62)); }
+.ef-wedge-plate:hover .ef-wedge-fill { opacity: 0.96; }
+.ef-wedge-plate:hover .ef-wedge-aim { opacity: 0.92; }
+.ef-wedge-plate.is-active .ef-wedge-back { opacity: 0.55; }
+.ef-wedge-plate.is-active .ef-wedge-face { transform: translate(calc(var(--ef-btn-px, 0px) * 0.75), calc(-3.5px + var(--ef-btn-py, 0px) * 0.75)); }
+.ef-wedge-plate.is-active .ef-wedge-fill { opacity: 0.98; filter: brightness(1.1); }
+.ef-wedge-plate.is-active .ef-wedge-aim { opacity: 0.96; }
+
+/* Bottom Glowing GARDEN Emblem (replaces ENDFIELD INDUSTRIES) */
+.ef-emblem {
+  position: absolute;
+  left: 50%;
+  bottom: -10px;
+  transform: translateX(-50%);
+  text-align: center;
+  z-index: 9;
+  pointer-events: none;
+}
+.ef-emblem-main {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  color: #ffffff;
+  text-shadow: 0 0 14px rgba(255, 255, 255, 0.72), 0 2px 6px rgba(0, 0, 0, 0.9);
+  line-height: 1;
+}
+.ef-emblem-sub {
+  font-family: var(--font-ui);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: rgba(244, 244, 244, 0.82);
+  margin-top: 3px;
+  white-space: nowrap;
+}
+@keyframes efQuipSwap {
+  0% { opacity: 0.2; transform: translateY(-2px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.ef-quip-swap {
+  animation: efQuipSwap 260ms var(--ease-snap);
+}
+
+/* Top-Left Branding + Hazard-Striped Warning Pills */
+.ef-brand-block {
+  position: absolute;
+  left: 316px;
+  top: 52px;
+  z-index: 7;
+  transform: rotate(-1.5deg);
+}
+.ef-brand-title {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #ffffff;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
+}
+.ef-brand-sub {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  color: rgba(244, 244, 244, 0.56);
+  margin-top: 2px;
+}
+
+.ef-hazards {
+  position: absolute;
+  left: 170px;
+  top: 100px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  z-index: 8;
+  transform: rotate(-2.5deg);
+}
+.ef-hazard-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px 3px 16px;
+  background: rgba(20, 18, 20, 0.92);
+  border: 1px solid rgba(229, 56, 59, 0.5);
+  color: #f4c6be;
+  font-family: var(--font-ui);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ef-hazard-pill::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  background: repeating-linear-gradient(-45deg, var(--ef-danger), var(--ef-danger) 3px, #161616 3px, #161616 6px);
+}
+.ef-hazard-close { background: none; border: 0; color: rgba(255, 255, 255, 0.52); font-size: 10px; cursor: pointer; padding: 0 2px; }
+.ef-hazard-close:hover { color: #ffffff; }
+
+/* Top-Right Stat Pill (EndfieldHUD Charge Capsule) */
+.ef-stat-pill {
+  position: absolute;
+  right: 280px;
+  top: 48px;
+  z-index: 8;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 14px 5px 10px;
+  border-radius: 999px;
+  background: linear-gradient(155deg, rgba(64, 70, 76, 0.56), rgba(24, 27, 30, 0.78));
+  backdrop-filter: blur(14px) saturate(1.25);
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  color: #ffffff;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.07), 0 14px 30px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+.ef-stat-ico {
+  width: 17px;
+  height: 17px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 5px var(--ef-accent));
+  flex-shrink: 0;
+}
+
+/* Floating Tilted Dual-Face Click-to-Flip Digital Clock Banner (EndfieldHUD ui_main_menu_banner_bg_1 + stacked clock) */
+.ef-clock-card {
+  position: absolute;
+  right: 112px;
+  top: 90px;
+  width: 214px;
+  height: 98px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  transform: rotate(-2.5deg);
+  perspective: 700px;
+  cursor: pointer;
+  z-index: 9;
+  outline: none;
+}
+.ef-clock-flipper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 460ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.ef-clock-card.is-real-face .ef-clock-flipper {
+  transform: rotateX(180deg);
+}
+.ef-clock-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  filter: drop-shadow(0 18px 32px rgba(0, 0, 0, 0.72)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
+  transition: filter 160ms ease;
+}
+.ef-clock-face.is-real { transform: rotateX(180deg); }
+.ef-clock-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  filter: var(--ef-tex-filter);
+  pointer-events: none;
+  z-index: 0;
+}
+.ef-clock-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  padding: 10px 13px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.ef-clock-card:hover .ef-clock-face,
+.ef-clock-card:focus-visible .ef-clock-face {
+  filter: drop-shadow(0 0 8px var(--ef-accent-dim)) drop-shadow(0 12px 26px rgba(0, 0, 0, 0.62));
+}
+.ef-clock-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 2px 8px 2px 7px;
+  background: var(--ef-accent);
+  color: var(--ef-accent-ink);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
+}
+.ef-clock-mid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 3px;
+}
+#ef-clock-hms, #ef-g-hms {
+  font-family: var(--font-mono);
+  font-size: 24px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+  color: #f6f6f6;
+  line-height: 1.05;
+}
+.ef-week-bars {
+  display: flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 18px;
+}
+.ef-wk-bar {
+  width: 4px;
+  height: 11px;
+  background: rgba(255, 255, 255, 0.18);
+  transition: height 160ms ease, background-color 160ms ease;
+}
+.ef-wk-bar.is-active {
+  height: 17px;
+  background: var(--ef-accent);
+}
+.ef-week-bars.is-garden-eq .ef-wk-bar:nth-child(odd) { height: 13px; background: rgba(255, 255, 255, 0.24); }
+.ef-week-bars.is-garden-eq .ef-wk-bar.is-active { height: 17px; background: var(--ef-accent); }
+.ef-clock-foot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  color: rgba(220, 224, 222, 0.72);
+}
+.ef-clock-foot::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -2px;
+  width: 12px;
+  height: 2px;
+  background: var(--ef-accent);
+}
+#ef-g-loc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 118px; }
+.ef-g-stage { color: var(--ef-accent); font-weight: 700; flex-shrink: 0; }
+.ef-rec-dot { color: var(--ef-danger); font-weight: 700; flex-shrink: 0; }
+.ef-clock-face.is-ttk .ef-clock-frame { filter: hue-rotate(-56deg) saturate(1.9) brightness(0.96); }
+.ef-clock-face.is-ttk .ef-clock-top { background: var(--ef-danger); color: #ffffff; }
+.ef-clock-face.is-ttk .ef-clock-foot::before { background: var(--ef-danger); }
+.ef-clock-face.is-ttk .ef-g-stage { color: #ff8086; }
+@media (prefers-reduced-motion: reduce) {
+  .ef-clock-flipper { transition: none !important; }
+}

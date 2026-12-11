@@ -1,0 +1,853 @@
+/* Built-in Optimized Plot UI - V2 for <qy> Garden Story Cards */
+.eg-shell.is-chat-mode {
+  --plot-max-width: 700px;
+  --plot-font-size-base: 16px;
+  --plot-font-color: #444444;
+  --plot-font-family: 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+}
+
+.eg-plot-card {
+  position: relative;
+  background-color: rgba(255, 255, 255, 0.96);
+  border-radius: 16px;
+  box-shadow: 0 8px 26px rgba(4, 18, 12, 0.34);
+  border: 1px solid #e8f5e9;
+  padding: 1.35rem 1.45rem;
+  width: 100%;
+  max-width: var(--plot-max-width);
+  box-sizing: border-box;
+  font-family: var(--plot-font-family);
+  font-size: var(--plot-font-size-base);
+  transition: max-width 0.3s ease, font-size 0.2s ease;
+}
+.eg-plot-card::before,
+.eg-plot-card::after {
+  content: '';
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border-color: #81c784;
+  border-style: solid;
+  pointer-events: none;
+}
+.eg-plot-card::before { top: 10px; left: 10px; border-width: 1.5px 0 0 1.5px; }
+.eg-plot-card::after { bottom: 10px; right: 10px; border-width: 0 1.5px 1.5px 0; }
+
+.eg-plot-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem 1rem;
+  margin-bottom: 0.9rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid #e8f5e9;
+}
+.eg-plot-meta { display: flex; align-items: center; gap: 0.35rem; font-size: 0.88em; }
+.eg-plot-meta .label { color: #388e3c; font-weight: 600; }
+.eg-plot-meta .value { color: #555; }
+
+.eg-plot-text {
+  font-size: 1em;
+  color: var(--plot-font-color, #444444);
+  line-height: 1.88;
+  margin: 0;
+  white-space: pre-wrap;
+  text-align: justify;
+  word-break: break-word;
+}
+.eg-plot-text strong, .eg-plot-text b { color: #388e3c; font-weight: 600; }
+.eg-plot-text em, .eg-plot-text i { color: #555; font-style: italic; text-decoration: underline dotted #81c784; }
+.eg-plot-text del { text-decoration-color: #81c784; opacity: 0.7; }
+.eg-plot-text code { background: #f5f5f5; border: 1px solid #e8f5e9; border-radius: 4px; padding: 0 4px; color: #388e3c; font-family: inherit; font-size: 0.9em; margin: 0 2px; }
+
+/* Name Highlighting */
+.eg-plot-text .h-lgreen { color: #5eb870; font-weight: 700; }
+.eg-plot-text .h-lblue { color: #5ba4f5; font-weight: 700; }
+.eg-plot-text .h-lpink { color: #f07695; font-weight: 700; }
+.eg-plot-text .h-purple { color: #9575cd; font-weight: 700; }
+.eg-plot-text .h-lgrey { color: #78909c; font-weight: 700; }
+.eg-plot-text .h-red { color: #ff5252; font-weight: 700; }
+.eg-plot-text .h-black { color: #222; font-weight: 700; border-bottom: 1px dotted #aaa; }
+.eg-plot-text .h-white { color: #ffffff; font-weight: 700; text-shadow: 0 0 3px #ff85a2, 1px 1px 0 #6d5d6e; }
+
+.eg-plot-text .quote-highlight { color: #388e3c; font-weight: 500; }
+.eg-plot-text .quote-dialogue {
+  background-color: #dceddc;
+  color: #2e7d32;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-weight: 500;
+  display: inline;
+}
+.eg-plot-text details.battle-log {
+  margin: 0.35rem 0;
+  border: 1px dashed #81c784;
+  border-radius: 8px;
+  background-color: #f6fdf6;
+  overflow: hidden;
+  display: block;
+}
+.eg-plot-text details.battle-log summary {
+  padding: 0.35rem 0.9rem;
+  cursor: pointer;
+  font-size: 0.9em;
+  color: #388e3c;
+  font-weight: 700;
+  user-select: none;
+}
+.eg-plot-text .log-content {
+  padding: 0.7rem 0.9rem;
+  border-top: 1px dashed #e8f5e9;
+  color: #388e3c;
+  font-size: 0.93em;
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+
+/* Plot typography settings popover */
+.eg-plot-settings-pop {
+  position: fixed;
+  top: 134px;
+  right: 22px;
+  width: 264px;
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(12px);
+  border: 1.5px solid rgba(76, 175, 109, 0.35);
+  border-radius: 18px;
+  box-shadow: 0 14px 36px rgba(10, 28, 18, 0.35);
+  padding: 14px 16px;
+  z-index: 26;
+  color: #2f3a33;
+  font-family: "Noto Sans SC", "PingFang SC", sans-serif;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.eg-ps-row { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.eg-ps-row.is-inline { flex-direction: row; align-items: center; justify-content: space-between; }
+.eg-ps-row label { color: #2e7d4f; font-weight: 700; display: flex; justify-content: space-between; }
+.eg-ps-row input[type="range"] { width: 100%; accent-color: #4caf6d; cursor: pointer; }
+.eg-ps-row input[type="checkbox"] { width: 17px; height: 17px; accent-color: #4caf6d; cursor: pointer; }
+.eg-ps-row select {
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(46, 125, 79, 0.25);
+  background: #f5fbf7;
+  color: #2f3a33;
+  font-size: 12px;
+}
+
+/* Draggable 6-dot grip on composer */
+.eg-drag-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 2px 0 4px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  color: rgba(159, 247, 200, 0.72);
+  font-size: 10.5px;
+}
+.eg-drag-handle:active { cursor: grabbing; color: #7bf0b2; }
+.eg-grip-dots {
+  display: grid;
+  grid-template-columns: repeat(3, 4px);
+  grid-template-rows: repeat(2, 4px);
+  gap: 3px;
+}
+.eg-grip-dots span {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Text shadow effect variable */
+.eg-plot-text {
+  text-shadow: var(--plot-text-shadow, none);
+}
+
+/* === Theme 2: 少女手账 (Scrapbook Sakura Pink Edition) === */
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-plot-card {
+  background-color: #ffffff;
+  border: 1px solid #ffdde5;
+  border-radius: 24px;
+  box-shadow: 0 6px 24px rgba(255, 182, 193, 0.38);
+  padding: 6px;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-plot-card::before,
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-plot-card::after {
+  display: none;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-plot-inner {
+  background: #fff9fb;
+  border: 3px dashed #ffdde5;
+  border-radius: 20px;
+  padding: 1.35rem 1.45rem;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-plot-hdr {
+  border-bottom: 2px dotted #ffdde5;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-plot-meta .label {
+  color: #ff85a2;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-plot-meta .value {
+  color: #6d5d6e;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-plot-text {
+  color: #7d6870;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-plot-text strong,
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-plot-text b {
+  color: #ff5c85;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-plot-text em,
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-plot-text i {
+  color: #6d5d6e;
+  text-decoration: underline dotted #ff85a2;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-plot-text del {
+  text-decoration-color: #ff85a2;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-plot-text code {
+  background: #ffffff;
+  border-color: #ffdde5;
+  color: #ff85a2;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-plot-text .quote-highlight {
+  color: #ff85a2;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-msg.is-user .eg-bubble {
+  background: rgba(255, 240, 245, 0.96);
+  color: #6d5d6e;
+  border: 1.5px dashed #ffdde5;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-composer {
+  background: #ffffff !important;
+  border: 2px dashed #ffdde5 !important;
+  border-radius: 22px !important;
+  box-shadow: 0 8px 26px rgba(255, 182, 193, 0.36) !important;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-composer::before,
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-composer::after {
+  display: none !important;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-drag-handle {
+  color: #ff85a2 !important;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-input {
+  background: #fff9fb !important;
+  border-color: #ffdde5 !important;
+  color: #6d5d6e !important;
+  caret-color: #ff5c85 !important;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-send-btn {
+  background: linear-gradient(120deg, #ff85a2, #ff5c85) !important;
+  box-shadow: 0 4px 12px rgba(255, 133, 162, 0.32) !important;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-plot-settings-pop {
+  border-color: #ffdde5;
+  box-shadow: 0 12px 34px rgba(255, 182, 193, 0.36);
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-ps-row label {
+  color: #ff5c85;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-ps-row input[type="range"],
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-ps-row input[type="checkbox"] {
+  accent-color: #ff85a2;
+}
+.eg-theme-pills {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+.eg-theme-pill {
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1.5px solid #d4ebd7;
+  background: #f5fbf6;
+  color: #2e7d4f;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.eg-theme-pill.is-on {
+  background: #4caf6d;
+  color: #ffffff;
+  border-color: #4caf6d;
+}
+.eg-theme-pill.is-pink.is-on {
+  background: #ff85a2;
+  color: #ffffff;
+  border-color: #ff85a2;
+}
+.eg-theme-pill.is-minimal.is-on {
+  background: #a995e8;
+  color: #100f1c;
+  border-color: #a995e8;
+}
+.eg-theme-pill.is-dreamy.is-on {
+  background: linear-gradient(120deg, #a77df5, #00e5ff);
+  color: #1a0f2b;
+  border-color: #a77df5;
+}
+
+/* === Full-Screen Scrapbook Skin (Zero leftover green across backdrop, dock, buttons & popover) === */
+#eg-app-portal[data-plot-theme="scrapbook"] .ef-stub-bg {
+  background-color: #fff0f5 !important;
+  background-image:
+    linear-gradient(45deg, #fff9fb 25%, transparent 25%),
+    linear-gradient(-45deg, #fff9fb 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #fff9fb 75%),
+    linear-gradient(-45deg, transparent 75%, #fff9fb 75%) !important;
+  background-size: 24px 24px !important;
+  background-position: 0 0, 0 12px, 12px -12px, -12px 0 !important;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .gt-meteor.is-emerald {
+  background: linear-gradient(90deg, rgba(255, 133, 162, 0), rgba(255, 133, 162, 0.72), rgba(255, 255, 255, 0.95)) !important;
+  box-shadow: 0 0 10px rgba(255, 133, 162, 0.45) !important;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .gt-meteor.is-white {
+  background: linear-gradient(90deg, rgba(255, 179, 193, 0), rgba(255, 179, 193, 0.65), #ffffff) !important;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-msg-meta {
+  color: #8b767c !important;
+  text-shadow: none !important;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-msg-name {
+  color: #ff5c85 !important;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-msg-floor {
+  background: #ffe3ec !important;
+  color: #d9486f !important;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-act-chip {
+  background: #ffffff !important;
+  color: #ff5c85 !important;
+  border-color: #ffb3c1 !important;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-act-chip:hover {
+  background: #fff0f5 !important;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-act-chip.is-alt {
+  background: #fff9fb !important;
+  color: #6d5d6e !important;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-waiting-row {
+  background: #ffe3ec !important;
+  color: #d9486f !important;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-outer-btn {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border-color: #ffb3c1 !important;
+  color: #c94a6a !important;
+  box-shadow: 0 4px 14px rgba(255, 133, 162, 0.22) !important;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-outer-btn:hover {
+  background: #fff0f5 !important;
+  border-color: #ff85a2 !important;
+  color: #ff5c85 !important;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-outer-btn.is-primary {
+  background: linear-gradient(120deg, #ff85a2, #ff5c85) !important;
+  border-color: #ff85a2 !important;
+  color: #ffffff !important;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-app-dock {
+  background: rgba(255, 255, 255, 0.9) !important;
+  border-color: #ffdde5 !important;
+  box-shadow: 0 10px 26px rgba(255, 133, 162, 0.22) !important;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-dock-title {
+  color: #ff5c85 !important;
+  border-bottom-color: #ffdde5 !important;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-dock-btn {
+  background: #fff9fb !important;
+  color: #6d5d6e !important;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-dock-btn:hover {
+  background: #ffe3ec !important;
+  border-color: #ffb3c1 !important;
+  color: #ff5c85 !important;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-dock-btn.is-open {
+  background: #ff85a2 !important;
+  border-color: #ff5c85 !important;
+  color: #ffffff !important;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-plot-settings-pop {
+  background: rgba(255, 255, 255, 0.97) !important;
+  border: 2px dashed #ffdde5 !important;
+  color: #6d5d6e !important;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-plot-settings-pop select {
+  background: #fff9fb !important;
+  border-color: #ffdde5 !important;
+  color: #6d5d6e !important;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-plot-settings-pop .eg-theme-pill {
+  background: #fff9fb;
+  border-color: #ffdde5;
+  color: #8b767c;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-plot-settings-pop .eg-theme-pill.is-pink.is-on {
+  background: #ff85a2;
+  border-color: #ff85a2;
+  color: #ffffff;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-plot-settings-pop .eg-act-chip {
+  background: #fff0f5 !important;
+  border-color: #ffb3c1 !important;
+  color: #ff5c85 !important;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-plot-settings-pop .eg-act-chip:hover {
+  background: #ff85a2 !important;
+  color: #ffffff !important;
+}
+
+
+/* === Theme 3: 简约风格 (Minimal Plot Terminal v1.3 Full-Screen Skin) === */
+#eg-app-portal[data-plot-theme="minimal"] .ef-stub-bg {
+  background-color: #100f1c !important;
+  background-image:
+    radial-gradient(ellipse at center, rgba(169, 149, 232, 0.08) 0%, rgba(16, 15, 28, 0.96) 100%),
+    linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%) !important;
+  background-size: 100% 100%, 100% 3px !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .gt-meteor.is-emerald {
+  background: linear-gradient(90deg, rgba(169, 149, 232, 0), rgba(169, 149, 232, 0.78), #ffffff) !important;
+  box-shadow: 0 0 10px rgba(169, 149, 232, 0.5) !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .gt-meteor.is-white {
+  background: linear-gradient(90deg, rgba(95, 184, 211, 0), rgba(95, 184, 211, 0.72), #ffffff) !important;
+  box-shadow: 0 0 10px rgba(95, 184, 211, 0.45) !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-plot-card {
+  background: rgba(22, 21, 36, 0.88);
+  border: 1px solid rgba(169, 149, 232, 0.32);
+  border-radius: 6px;
+  backdrop-filter: blur(10px);
+  box-shadow: inset 1px 1px 0 0 rgba(0, 0, 0, 0.4), inset -1px -1px 0 0 rgba(255, 255, 255, 0.14), 0 0 28px rgba(0, 0, 0, 0.58);
+  padding: 1.4rem 1.5rem;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-plot-card::before,
+#eg-app-portal[data-plot-theme="minimal"] .eg-plot-card::after {
+  display: none;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-plot-hdr {
+  border-bottom: 1px solid rgba(169, 149, 232, 0.3);
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-plot-meta .label {
+  color: #5fb8d3;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-plot-meta .value {
+  color: #ffffff;
+  text-shadow: 1px 0 1px rgba(255, 0, 128, 0.48), -1px 0 1px rgba(0, 255, 255, 0.48);
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-plot-text {
+  color: #d8cde8;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-plot-text strong,
+#eg-app-portal[data-plot-theme="minimal"] .eg-plot-text b {
+  color: #a995e8;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-plot-text em,
+#eg-app-portal[data-plot-theme="minimal"] .eg-plot-text i {
+  color: #e0ac9d;
+  text-decoration: underline dotted #a995e8;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-plot-text del {
+  text-decoration-color: #857c9c;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-plot-text code {
+  background: rgba(40, 38, 60, 0.72);
+  border-color: rgba(169, 149, 232, 0.34);
+  color: #5fb8d3;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-plot-text .quote-highlight {
+  color: #5fb8d3;
+  text-shadow: 0 0 3px rgba(95, 184, 211, 0.42);
+  font-weight: 600;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-plot-text .h-black {
+  color: #d7dbe6;
+  border-bottom-color: rgba(169, 149, 232, 0.55);
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-msg.is-user .eg-bubble {
+  background: rgba(40, 38, 60, 0.88);
+  color: #efe9fa;
+  border: 1px solid rgba(169, 149, 232, 0.35);
+  border-radius: 8px;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-msg-meta {
+  color: #857c9c !important;
+  text-shadow: none !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-msg-name {
+  color: #a995e8 !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-msg-floor {
+  background: rgba(40, 38, 60, 0.85) !important;
+  color: #5fb8d3 !important;
+  border: 1px solid rgba(169, 149, 232, 0.25);
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-act-chip {
+  background: rgba(40, 38, 60, 0.78) !important;
+  color: #d8cde8 !important;
+  border-color: rgba(169, 149, 232, 0.34) !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-act-chip:hover {
+  background: rgba(55, 52, 80, 0.94) !important;
+  border-color: #a995e8 !important;
+  color: #ffffff !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-act-chip.is-alt {
+  background: rgba(22, 21, 36, 0.9) !important;
+  color: #5fb8d3 !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-waiting-row {
+  background: rgba(40, 38, 60, 0.86) !important;
+  color: #5fb8d3 !important;
+  border: 1px solid rgba(95, 184, 211, 0.34);
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-outer-btn {
+  background: rgba(22, 21, 36, 0.88) !important;
+  border-color: rgba(169, 149, 232, 0.34) !important;
+  color: #d8cde8 !important;
+  box-shadow: inset 1px 1px 0 rgba(0, 0, 0, 0.4), 0 4px 16px rgba(0, 0, 0, 0.45) !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-outer-btn:hover {
+  background: rgba(55, 52, 80, 0.92) !important;
+  border-color: #a995e8 !important;
+  color: #ffffff !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-outer-btn.is-primary {
+  background: linear-gradient(120deg, #8b77d6, #a995e8) !important;
+  border-color: #a995e8 !important;
+  color: #100f1c !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-app-dock {
+  background: rgba(22, 21, 36, 0.88) !important;
+  border-color: rgba(169, 149, 232, 0.32) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55) !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-dock-title {
+  color: #5fb8d3 !important;
+  border-bottom-color: rgba(169, 149, 232, 0.28) !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-dock-btn {
+  background: rgba(40, 38, 60, 0.72) !important;
+  color: #d8cde8 !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-dock-btn:hover {
+  background: rgba(55, 52, 80, 0.92) !important;
+  border-color: #a995e8 !important;
+  color: #ffffff !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-dock-btn.is-open {
+  background: #a995e8 !important;
+  border-color: #a995e8 !important;
+  color: #100f1c !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-composer {
+  background: rgba(22, 21, 36, 0.92) !important;
+  border: 1px solid rgba(169, 149, 232, 0.36) !important;
+  border-radius: 8px !important;
+  box-shadow: inset 1px 1px 0 rgba(0, 0, 0, 0.4), 0 10px 30px rgba(0, 0, 0, 0.58) !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-composer::before,
+#eg-app-portal[data-plot-theme="minimal"] .eg-composer::after {
+  display: none !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-drag-handle {
+  color: #a995e8 !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-input {
+  background: #100f1c !important;
+  border-color: rgba(169, 149, 232, 0.34) !important;
+  color: #d8cde8 !important;
+  caret-color: #5fb8d3 !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-input::placeholder {
+  color: #857c9c !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-send-btn {
+  background: linear-gradient(120deg, #8b77d6, #5fb8d3) !important;
+  color: #100f1c !important;
+  box-shadow: 0 4px 14px rgba(169, 149, 232, 0.32) !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-plot-settings-pop {
+  background: rgba(16, 15, 28, 0.96) !important;
+  border: 1px solid rgba(169, 149, 232, 0.38) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 0 32px rgba(169, 149, 232, 0.22), inset 0 0 14px rgba(0, 0, 0, 0.55) !important;
+  color: #d8cde8 !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-ps-row label {
+  color: #857c9c !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-ps-row label span {
+  color: #5fb8d3 !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-ps-row input[type="range"] {
+  accent-color: #a995e8 !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-ps-row input[type="checkbox"] {
+  accent-color: #5fb8d3 !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-plot-settings-pop select {
+  background: #100f1c !important;
+  border-color: rgba(169, 149, 232, 0.35) !important;
+  color: #d8cde8 !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-plot-settings-pop .eg-theme-pill {
+  background: rgba(40, 38, 60, 0.72);
+  border-color: rgba(169, 149, 232, 0.32);
+  color: #d8cde8;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-plot-settings-pop .eg-theme-pill.is-minimal.is-on {
+  background: #a995e8;
+  border-color: #a995e8;
+  color: #100f1c;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-plot-settings-pop .eg-act-chip {
+  background: rgba(40, 38, 60, 0.86) !important;
+  border-color: rgba(224, 172, 157, 0.45) !important;
+  color: #e0ac9d !important;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-plot-settings-pop .eg-act-chip:hover {
+  background: #e0ac9d !important;
+  color: #100f1c !important;
+}
+
+
+/* === Theme 4: 梦幻风格 (Magical Starfall Edition Full-Screen Skin) === */
+#eg-app-portal[data-plot-theme="dreamy"] .ef-stub-bg {
+  background-color: #1a0f2b !important;
+  background-image:
+    radial-gradient(2px 2px at 14% 20%, #ffffff, rgba(0, 229, 255, 0.7) 55%, transparent 100%),
+    radial-gradient(2px 2px at 78% 16%, #ffffff, rgba(167, 125, 245, 0.8) 55%, transparent 100%),
+    radial-gradient(2.5px 2.5px at 32% 68%, #ffffff, rgba(0, 229, 255, 0.65) 55%, transparent 100%),
+    radial-gradient(2px 2px at 86% 74%, #ffffff, rgba(167, 125, 245, 0.75) 55%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 56% 42%, #ffffff, rgba(122, 156, 255, 0.7) 60%, transparent 100%),
+    radial-gradient(ellipse at 25% 18%, rgba(167, 125, 245, 0.24), transparent 55%),
+    radial-gradient(ellipse at 82% 80%, rgba(0, 229, 255, 0.16), transparent 52%) !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .gt-meteor.is-emerald {
+  background: linear-gradient(90deg, rgba(0, 229, 255, 0), rgba(0, 229, 255, 0.82), #ffffff) !important;
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.65) !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .gt-meteor.is-white {
+  background: linear-gradient(90deg, rgba(167, 125, 245, 0), rgba(167, 125, 245, 0.85), #ffffff) !important;
+  box-shadow: 0 0 12px rgba(167, 125, 245, 0.65) !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-plot-card {
+  background-color: rgba(40, 26, 68, 0.78);
+  border: 2px solid rgba(167, 125, 245, 0.36);
+  border-radius: 20px;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 10px 30px rgba(12, 4, 28, 0.58), 0 0 20px rgba(167, 125, 245, 0.18);
+  padding: 8px;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-plot-card::before,
+#eg-app-portal[data-plot-theme="dreamy"] .eg-plot-card::after {
+  display: none;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-plot-inner {
+  background: rgba(0, 0, 0, 0.22);
+  border: 2px dashed #a77df5;
+  border-radius: 15px;
+  padding: 1.35rem 1.45rem;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-plot-hdr {
+  border-bottom: 2px dotted rgba(167, 125, 245, 0.35);
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-plot-meta .label {
+  color: #00e5ff;
+  text-shadow: 0 0 6px rgba(0, 229, 255, 0.6);
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-plot-meta .value {
+  color: #f0e8ff;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-plot-text {
+  color: #c0b8d8;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-plot-text strong,
+#eg-app-portal[data-plot-theme="dreamy"] .eg-plot-text b {
+  color: #00e5ff;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-plot-text em,
+#eg-app-portal[data-plot-theme="dreamy"] .eg-plot-text i {
+  color: #f0e8ff;
+  text-decoration: underline dotted #a77df5;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-plot-text del {
+  text-decoration-color: #7a9cff;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-plot-text code {
+  background: rgba(26, 15, 43, 0.75);
+  border-color: rgba(167, 125, 245, 0.42);
+  color: #00e5ff;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-plot-text .quote-highlight {
+  color: #00e5ff;
+  text-shadow: 0 0 3px rgba(0, 229, 255, 0.45);
+  font-weight: 500;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-plot-text .h-black {
+  color: #e6defa;
+  border-bottom-color: rgba(167, 125, 245, 0.65);
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-msg.is-user .eg-bubble {
+  background: rgba(40, 26, 68, 0.85);
+  color: #f0e8ff;
+  border: 1.5px dashed rgba(167, 125, 245, 0.65);
+  border-radius: 16px;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-msg-meta {
+  color: #c0b8d8 !important;
+  text-shadow: none !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-msg-name {
+  color: #00e5ff !important;
+  text-shadow: 0 0 5px rgba(0, 229, 255, 0.45);
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-msg-floor {
+  background: rgba(40, 26, 68, 0.88) !important;
+  color: #a77df5 !important;
+  border: 1px solid rgba(167, 125, 245, 0.4);
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-act-chip {
+  background: rgba(40, 26, 68, 0.82) !important;
+  color: #f0e8ff !important;
+  border-color: rgba(167, 125, 245, 0.45) !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-act-chip:hover {
+  background: rgba(167, 125, 245, 0.35) !important;
+  border-color: #00e5ff !important;
+  color: #ffffff !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-act-chip.is-alt {
+  background: rgba(26, 15, 43, 0.9) !important;
+  color: #00e5ff !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-waiting-row {
+  background: rgba(40, 26, 68, 0.88) !important;
+  color: #00e5ff !important;
+  border: 1px dashed rgba(0, 229, 255, 0.45);
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-outer-btn {
+  background: rgba(40, 26, 68, 0.85) !important;
+  border-color: rgba(122, 156, 255, 0.5) !important;
+  color: #f0e8ff !important;
+  box-shadow: 0 4px 16px rgba(12, 4, 28, 0.48) !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-outer-btn:hover {
+  background: rgba(167, 125, 245, 0.36) !important;
+  border-color: #00e5ff !important;
+  color: #ffffff !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-outer-btn.is-primary {
+  background: linear-gradient(120deg, #a77df5, #7a9cff) !important;
+  border-color: #a77df5 !important;
+  color: #1a0f2b !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-app-dock {
+  background: rgba(40, 26, 68, 0.84) !important;
+  border-color: rgba(167, 125, 245, 0.42) !important;
+  box-shadow: 0 10px 28px rgba(12, 4, 28, 0.58) !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-dock-title {
+  color: #00e5ff !important;
+  border-bottom-color: rgba(167, 125, 245, 0.35) !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-dock-btn {
+  background: rgba(26, 15, 43, 0.72) !important;
+  color: #f0e8ff !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-dock-btn:hover {
+  background: rgba(167, 125, 245, 0.34) !important;
+  border-color: #00e5ff !important;
+  color: #ffffff !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-dock-btn.is-open {
+  background: linear-gradient(135deg, #a77df5, #00e5ff) !important;
+  border-color: #00e5ff !important;
+  color: #1a0f2b !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-composer {
+  background: rgba(40, 26, 68, 0.9) !important;
+  border: 2px dashed #a77df5 !important;
+  border-radius: 18px !important;
+  box-shadow: 0 10px 30px rgba(12, 4, 28, 0.62), 0 0 18px rgba(167, 125, 245, 0.22) !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-composer::before,
+#eg-app-portal[data-plot-theme="dreamy"] .eg-composer::after {
+  display: none !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-drag-handle {
+  color: #00e5ff !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-input {
+  background: rgba(26, 15, 43, 0.92) !important;
+  border-color: rgba(167, 125, 245, 0.45) !important;
+  color: #f0e8ff !important;
+  caret-color: #00e5ff !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-input::placeholder {
+  color: #9e91ba !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-send-btn {
+  background: linear-gradient(120deg, #a77df5, #00e5ff) !important;
+  color: #1a0f2b !important;
+  box-shadow: 0 4px 16px rgba(0, 229, 255, 0.28) !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-plot-settings-pop {
+  background: rgba(26, 15, 43, 0.94) !important;
+  border: 2px groove #a77df5 !important;
+  border-radius: 16px !important;
+  box-shadow: 0 0 32px rgba(0, 0, 0, 0.72), 0 0 18px rgba(167, 125, 245, 0.28) !important;
+  color: #f0e8ff !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-ps-row label {
+  color: #f0e8ff !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-ps-row label span {
+  color: #00e5ff !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-ps-row input[type="range"] {
+  accent-color: #a77df5 !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-ps-row input[type="checkbox"] {
+  accent-color: #00e5ff !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-plot-settings-pop select {
+  background: rgba(40, 26, 68, 0.92) !important;
+  border-color: rgba(167, 125, 245, 0.45) !important;
+  color: #f0e8ff !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-plot-settings-pop .eg-theme-pill {
+  background: rgba(40, 26, 68, 0.78);
+  border-color: rgba(167, 125, 245, 0.42);
+  color: #f0e8ff;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-plot-settings-pop .eg-theme-pill.is-dreamy.is-on {
+  background: linear-gradient(120deg, #a77df5, #00e5ff);
+  border-color: #00e5ff;
+  color: #1a0f2b;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-plot-settings-pop .eg-act-chip {
+  background: rgba(255, 123, 156, 0.2) !important;
+  border-color: #ff7b9c !important;
+  color: #ff9eb5 !important;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-plot-settings-pop .eg-act-chip:hover {
+  background: #ff7b9c !important;
+  color: #ffffff !important;
+}

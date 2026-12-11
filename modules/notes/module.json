@@ -1,0 +1,11 @@
+{
+  "id": "notes",
+  "name": "快捷备忘录",
+  "version": "2.0.0",
+  "distId": "lp-v2-mod-notes-4000-8000-000000000104",
+  "distFile": "酒馆助手脚本-模块-备忘录.json",
+  "distName": "花园HUD模块-备忘录 v2",
+  "info": "独立模块：快捷备忘录（也可直接作为新模块开发模板参考）",
+  "css": [],
+  "js": ["main.js"]
+}

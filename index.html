@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-accent="garden-emerald">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <base href="https://qhongyi123.github.io/garden-terminal/">
+  <title>GARDENHUD // GARDEN SYSTEM INTERFACE</title>
+  <link rel="stylesheet" href="styles/hud-base.css">
+  <link rel="stylesheet" href="styles/hud-rings.css">
+  <link rel="stylesheet" href="styles/hud-panels.css">
+  <link rel="stylesheet" href="styles/hud-motion.css">
+  <link rel="stylesheet" href="styles/hud-home.css">
+  <link rel="stylesheet" href="styles/hud-home-honeycomb.css">
+  <link rel="stylesheet" href="styles/hud-app-shell.css">
+  <link rel="stylesheet" href="styles/hud-preset.css">
+  <!-- hud-modules-css:begin -->
+  <link rel="stylesheet" href="modules/garden-terminal/terminal.css">
+  <link rel="stylesheet" href="modules/garden-terminal/momotalk.css">
+  <link rel="stylesheet" href="modules/personal-id/profile.css">
+  <link rel="stylesheet" href="modules/garden-forum/forum.css">
+  <link rel="stylesheet" href="modules/world-map/map.css">
+  <link rel="stylesheet" href="modules/lust-monitor/monitor.css">
+  <link rel="stylesheet" href="modules/enter-garden/garden-chat.css">
+  <link rel="stylesheet" href="modules/enter-garden/plot-ui.css">
+  <link rel="stylesheet" href="modules/enter-garden/app-dock.css">
+  <link rel="stylesheet" href="modules/garden-theme/theme.css">
+  <!-- hud-modules-css:end -->
+</head>
+<body>
+  <div class="ef-stage" id="ef-stage">
+    <div class="ef-hud-rig" id="ef-hud-rig">
+      <div id="ef-backdrop-layer" aria-hidden="true">
+        <svg id="ef-backdrop-svg" aria-hidden="true"></svg>
+        <div id="ef-backdrop-art" aria-hidden="true"></div>
+      </div>
+
+      <div class="ef-brand-block">
+        <div class="ef-brand-title">GARDENHUD</div>
+        <div class="ef-brand-sub">GARDEN SYSTEM INTERFACE</div>
+      </div>
+
+      <div class="ef-hazards" id="ef-hazards">
+        <div class="ef-hazard-pill" id="hz-api" title="点击换一条总部播报 · 每 4~5 分钟自动刷新">
+          <span id="hz-api-txt">▲ 蜜露一层红烧肉余量告急</span>
+          <button type="button" class="ef-hazard-close" data-dismiss="hz-api" aria-label="关闭">×</button>
+        </div>
+        <div class="ef-hazard-pill" id="hz-mvu" title="点击换一条总部播报 · 每 4~5 分钟自动刷新">
+          <span id="hz-mvu-txt">▲ 圣母系统温馨提示：别摸鱼</span>
+          <button type="button" class="ef-hazard-close" data-dismiss="hz-mvu" aria-label="关闭">×</button>
+        </div>
+      </div>
+
+      <div class="ef-stat-pill" id="ef-stat-pill" role="button" tabindex="0" title="点击换一条总部状态 · 每 4~5 分钟自动刷新">
+        <img src="assets/ef/Power_icon.png" class="ef-stat-ico" alt="" draggable="false" aria-hidden="true">
+        <span id="ef-stat-text">圣母系统 · 盯梢中</span>
+      </div>
+
+      <div class="ef-clock-card" id="ef-clock-card" role="button" tabindex="0" aria-label="终端时钟（点击翻转切换花园世界时间与现实时间）" title="点击翻转切换：花园世界时间 ⇄ 现实时间">
+        <div class="ef-clock-flipper">
+          <div class="ef-clock-face is-garden" id="ef-clock-garden">
+            <img class="ef-clock-frame" src="assets/ef/ui_main_menu_banner_bg_1.png" alt="" draggable="false" aria-hidden="true">
+            <div class="ef-clock-inner">
+              <div class="ef-clock-top">
+                <span id="ef-g-date">GARDEN TIME</span>
+                <span id="ef-g-period">GARDEN ⇄</span>
+              </div>
+              <div class="ef-clock-mid">
+                <div id="ef-g-hms">--:--</div>
+                <div class="ef-week-bars is-garden-eq" aria-hidden="true">
+                  <span class="ef-wk-bar"></span><span class="ef-wk-bar"></span><span class="ef-wk-bar is-active"></span><span class="ef-wk-bar"></span><span class="ef-wk-bar"></span><span class="ef-wk-bar"></span><span class="ef-wk-bar"></span>
+                </div>
+              </div>
+              <div class="ef-clock-foot">
+                <span id="ef-g-loc">等待角色卡时间...</span>
+                <span id="ef-g-stage" class="ef-g-stage">● 日常</span>
+              </div>
+            </div>
+          </div>
+          <div class="ef-clock-face is-real" id="ef-clock-real">
+            <img class="ef-clock-frame" src="assets/ef/ui_main_menu_banner_bg_1.png" alt="" draggable="false" aria-hidden="true">
+            <div class="ef-clock-inner">
+              <div class="ef-clock-top">
+                <span id="ef-date-bar">MON DEC 7</span>
+                <span>UTC+8 ⇄</span>
+              </div>
+              <div class="ef-clock-mid">
+                <div id="ef-clock-hms">16:08:41</div>
+                <div class="ef-week-bars" id="ef-week-bars" aria-hidden="true">
+                  <span class="ef-wk-bar"></span><span class="ef-wk-bar"></span><span class="ef-wk-bar"></span><span class="ef-wk-bar"></span><span class="ef-wk-bar"></span><span class="ef-wk-bar"></span><span class="ef-wk-bar"></span>
+                </div>
+              </div>
+              <div class="ef-clock-foot">
+                <span>WORK MODE</span>
+                <span class="ef-rec-dot">● LIVE SYNC</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <nav id="ef-left-arc-nav" class="ef-left-arc-nav" aria-label="主导航"></nav>
+
+      <div class="ef-id-cluster">
+        <button type="button" class="ef-power-btn" id="ef-power-btn" title="收起 HUD (Esc / Ctrl+`)" aria-label="收起 HUD"></button>
+        <div class="ef-id-card-shell">
+          <span class="ef-id-back" aria-hidden="true"></span>
+          <div class="ef-id-card">
+            <div class="ef-id-bg" id="ef-id-bg" aria-hidden="true"></div>
+            <div class="ef-id-avatar" id="ef-id-avatar" aria-hidden="true"></div>
+            <div class="ef-id-meta">
+              <div class="ef-id-name-row">
+                <div class="ef-id-name" id="ef-id-name">Garden Operator</div>
+                <span class="ef-id-tag" id="ef-id-tag">#0000</span>
+              </div>
+              <div class="ef-id-mid">
+                <span class="ef-id-lv" id="ef-id-lv">60</span>
+                <span class="ef-id-auth">Authority<br><strong>MAX</strong></span>
+              </div>
+              <span class="ef-id-bar" aria-hidden="true"></span>
+              <div class="ef-id-uid">UID: <span id="ef-bridge-lbl">1008600001</span></div>
+            </div>
+          </div>
+          <span class="ef-id-right-bar" aria-hidden="true"></span>
+        </div>
+      </div>
+
+      <main class="ef-core-dial" id="ef-core-dial">
+        <div id="ef-profile-bg" aria-hidden="true"></div>
+        <div class="ef-dial-rings" id="ef-dial-rings" aria-hidden="true"></div>
+        <svg id="ef-core-svg" aria-hidden="true"></svg>
+
+        <section class="ef-center-panel" aria-label="核心控制面板">
+          <div class="ef-panel-hdr">
+            <div>
+              <div class="ef-panel-kicker" id="ef-panel-kicker">GHUD / HOME</div>
+              <h1 class="ef-panel-title" id="ef-panel-title">主界面</h1>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button type="button" class="ef-home-back-btn" id="ef-home-back-btn" title="返回主界面" aria-label="返回主界面">← 主界面</button>
+              <span class="ef-panel-kicker" id="ef-panel-code">HOME</span>
+            </div>
+          </div>
+          <div class="ef-dots-scale" aria-hidden="true">
+            <span class="ef-rule-lead"></span>
+            <span class="ef-rule-line"></span>
+            <span class="ef-rule-ticks"></span>
+            <span class="ef-rule-count" id="ef-rule-count">04</span>
+          </div>
+          <div id="ef-center-body"></div>
+        </section>
+
+        <div class="ef-emblem">
+          <div class="ef-emblem-main">GARDEN</div>
+          <div class="ef-emblem-sub" id="ef-emblem-sub">可可爱爱执勤 · 稳稳当当领币</div>
+        </div>
+      </main>
+
+      <aside class="ef-wheel-wrap" aria-label="工具与独立 APP 轮盘">
+        <div class="ef-wheel-header" aria-hidden="true"><img src="assets/ef/deco_arrowline.png" alt="" draggable="false"></div>
+        <div class="ef-right-wheel" id="ef-right-wheel"></div>
+        <div class="ef-wheel-footer" aria-hidden="true"><img src="assets/ef/deco_arrowline.png" alt="" class="ef-wheel-arrow-dn" draggable="false"></div>
+      </aside>
+    </div>
+
+    <div class="ef-footer-hint">ESC / CTRL + ` / CLICK OUTSIDE TO CLOSE</div>
+  </div>
+
+  <button type="button" id="ef-reopen-pill">◆ OPEN GARDENHUD</button>
+  <div id="lp-toast" role="status" aria-live="polite"></div>
+
+  <script src="js/bridge-client.js"></script>
+  <script src="js/hud-bg-queue.js"></script>
+  <script src="js/hud-assets.js"></script>
+  <script src="js/hud-svg.js"></script>
+  <script src="js/hud-module-registry.js"></script>
+  <script src="js/hud-preset-data.js"></script>
+  <script src="js/hud-preset-editor.js"></script>
+  <script src="js/hud-preset-ui.js"></script>
+  <script src="js/hud-views.js"></script>
+  <!-- hud-modules-js:begin -->
+  <script src="modules/garden-terminal/store.js"></script>
+  <script src="modules/garden-terminal/momo-utils.js"></script>
+  <script src="modules/garden-terminal/prompts.js"></script>
+  <script src="modules/garden-terminal/story-listener.js"></script>
+  <script src="modules/garden-terminal/studio.js"></script>
+  <script src="modules/garden-terminal/chat.js"></script>
+  <script src="modules/garden-terminal/social.js"></script>
+  <script src="modules/garden-terminal/main.js"></script>
+  <script src="modules/personal-id/store.js"></script>
+  <script src="modules/personal-id/mvu.js"></script>
+  <script src="modules/personal-id/ui.js"></script>
+  <script src="modules/garden-forum/tags.js"></script>
+  <script src="modules/garden-forum/prompts.js"></script>
+  <script src="modules/garden-forum/views.js"></script>
+  <script src="modules/garden-forum/main.js"></script>
+  <script src="modules/world-map/geo-data.js"></script>
+  <script src="modules/world-map/districts.js"></script>
+  <script src="modules/world-map/painter.js"></script>
+  <script src="modules/world-map/main.js"></script>
+  <script src="modules/lust-monitor/main.js"></script>
+  <script src="modules/notes/main.js"></script>
+  <script src="modules/baoju-net/main.js"></script>
+  <script src="modules/shadow-embrace/main.js"></script>
+  <script src="modules/enter-garden/rewrite-lib.js"></script>
+  <script src="modules/enter-garden/opening-loader.js"></script>
+  <script src="modules/enter-garden/plot-renderer.js"></script>
+  <script src="modules/enter-garden/app-dock.js"></script>
+  <script src="modules/enter-garden/main.js"></script>
+  <script src="modules/miel-go/main.js"></script>
+  <script src="modules/pollen-date/main.js"></script>
+  <script src="modules/flower-net/main.js"></script>
+  <script src="modules/reap-guild/main.js"></script>
+  <script src="modules/garden-theme/main.js"></script>
+  <!-- hud-modules-js:end -->
+  <script src="js/hud-home-honeycomb.js"></script>
+  <script src="js/hud-home.js"></script>
+  <script src="js/hud-app.js"></script>
+</body>
+</html>

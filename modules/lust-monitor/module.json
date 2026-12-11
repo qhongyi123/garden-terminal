@@ -1,0 +1,11 @@
+{
+  "id": "lust-monitor",
+  "name": "引欲状态监控",
+  "version": "2.0.0",
+  "distId": "lp-v2-mod-lust-monitor-4000-8000-000000000106",
+  "distFile": "酒馆助手脚本-模块-引欲状态监控.json",
+  "distName": "花园HUD模块-引欲状态监控 v2",
+  "info": "独立模块：花园 MVU 引欲状态实时监控（引欲人阶位/LSP渴求/以太原液/欲宫寄存/心理活动/引欲DOC/物品/任务/人物），挂载于右侧菜单",
+  "css": ["monitor.css"],
+  "js": ["main.js"]
+}

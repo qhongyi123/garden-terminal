@@ -1,0 +1,11 @@
+{
+  "id": "garden-forum",
+  "name": "花园论坛",
+  "version": "2.0.0",
+  "distId": "lp-v2-mod-forum-4000-8000-000000000102",
+  "distFile": "酒馆助手脚本-模块-花园论坛.json",
+  "distName": "花园HUD模块-花园论坛 v2",
+  "info": "独立模块：花园论坛（四花区/四板块/四级Tag树/任务接取/代入体验），自动挂载到花园HUD主框架",
+  "css": ["forum.css"],
+  "js": ["tags.js", "prompts.js", "views.js", "main.js"]
+}

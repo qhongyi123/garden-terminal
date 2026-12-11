@@ -1,0 +1,265 @@
+/* EndfieldHUD 1:1 Circular World Map Surface + Garden 5-District Tactical Dock */
+.ef-core-dial.is-map-mode .ef-center-panel {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  transform: none;
+  border-radius: 50%;
+  overflow: hidden;
+  padding: 0;
+}
+.ef-core-dial.is-map-mode.is-gt-expanded .ef-center-panel {
+  left: 50%;
+  top: -6px;
+  width: 540px;
+  height: 548px;
+  transform: translateX(-50%);
+  border-radius: 10px;
+  padding: 0;
+}
+.ef-core-dial.is-map-mode .ef-panel-hdr {
+  position: absolute;
+  left: 78px;
+  right: 78px;
+  top: 46px;
+  z-index: 6;
+  pointer-events: none;
+  padding: 0;
+}
+.ef-core-dial.is-map-mode.is-gt-expanded .ef-panel-hdr {
+  left: 16px;
+  right: 16px;
+  top: 12px;
+}
+.ef-core-dial.is-map-mode .ef-dots-scale {
+  display: none;
+}
+.ef-core-dial.is-map-mode #ef-center-body {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  overflow: hidden;
+  display: block;
+}
+
+.wm-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #1f1f1f;
+  overflow: hidden;
+}
+.wm-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.wm-canvas:active { cursor: grabbing; }
+
+.wm-scrim-top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 118px;
+  background: linear-gradient(180deg, rgba(10, 14, 16, 0.82) 0%, rgba(10, 14, 16, 0.44) 62%, rgba(10, 14, 16, 0) 100%);
+  pointer-events: none;
+  z-index: 2;
+}
+.wm-vignette {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 38px rgba(0, 0, 0, 0.72);
+  pointer-events: none;
+  z-index: 2;
+}
+.wm-crosshair {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  margin-left: -11px;
+  margin-top: -11px;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0.45;
+}
+.wm-crosshair::before,
+.wm-crosshair::after {
+  content: "";
+  position: absolute;
+  background: var(--ef-accent);
+}
+.wm-crosshair::before { left: 10px; top: 0; width: 2px; height: 22px; }
+.wm-crosshair::after { top: 10px; left: 0; height: 2px; width: 22px; }
+
+.wm-readout {
+  position: absolute;
+  left: 50%;
+  top: 90px;
+  transform: translateX(-50%);
+  padding: 2px 10px;
+  background: rgba(14, 18, 20, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-left: 2.5px solid var(--ef-accent);
+  color: var(--ef-accent);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 5;
+}
+.ef-core-dial.is-map-mode.is-gt-expanded .wm-readout { top: 50px; }
+
+.wm-hover-tip {
+  position: absolute;
+  padding: 3px 8px;
+  background: rgba(12, 15, 18, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 3px;
+  color: #e6ece8;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 7;
+}
+.wm-hover-tip.is-unlocked {
+  border-color: var(--ef-accent);
+  color: var(--ef-accent);
+}
+
+.wm-zoom-col {
+  position: absolute;
+  left: 44px;
+  top: 50%;
+  transform: translateY(-54%);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  z-index: 6;
+}
+.ef-core-dial.is-map-mode.is-gt-expanded .wm-zoom-col { left: 16px; }
+.wm-ctrl-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: rgba(16, 20, 22, 0.86);
+  color: #f0f4f2;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease;
+}
+.wm-ctrl-btn:hover,
+.wm-ctrl-btn.is-on {
+  background: var(--ef-accent);
+  border-color: var(--ef-accent);
+  color: var(--ef-accent-ink);
+}
+
+.wm-bottom-dock {
+  position: absolute;
+  left: 50%;
+  bottom: 112px;
+  transform: translateX(-50%);
+  width: 376px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: center;
+  z-index: 6;
+}
+.ef-core-dial.is-map-mode.is-gt-expanded .wm-bottom-dock {
+  bottom: 14px;
+  width: 504px;
+}
+
+.wm-dist-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.wm-dist-chip {
+  position: relative;
+  padding: 3px 7px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(14, 18, 20, 0.88);
+  color: #e4eae6;
+  font-family: var(--font-ui);
+  font-size: 9.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease;
+}
+.wm-dist-chip:hover { border-color: var(--ef-accent); color: #ffffff; }
+.wm-dist-chip.is-active {
+  background: var(--ef-accent);
+  border-color: var(--ef-accent);
+  color: var(--ef-accent-ink);
+}
+.wm-dist-chip.is-mvu::after {
+  content: "";
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #ff5c63;
+}
+
+.wm-ip-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  max-width: 344px;
+  padding: 3px 8px;
+  border-radius: 3px;
+  background: rgba(12, 16, 18, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: #dce6e0;
+}
+.wm-ip-link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wm-forum-go {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 2px;
+  border: 1px solid var(--ef-accent);
+  background: rgba(16, 224, 143, 0.14);
+  color: var(--ef-accent);
+  font-family: var(--font-ui);
+  font-size: 9.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.wm-forum-go:hover {
+  background: var(--ef-accent);
+  color: var(--ef-accent-ink);
+}

@@ -1,0 +1,11 @@
+{
+  "id": "garden-terminal",
+  "name": "花园终端",
+  "version": "3.0.0",
+  "distId": "lp-v2-mod-terminal-4000-8000-000000000101",
+  "distFile": "酒馆助手脚本-模块-花园终端.json",
+  "distName": "花园HUD模块-花园终端 v3",
+  "info": "独立模块：花园终端 × Garden 剧场（联络/正文自动监听与防误加死人/私聊/群聊/剧场回放与长图分享卡/发现/动态/多差分档案/世界书同步）",
+  "css": ["terminal.css", "momotalk.css"],
+  "js": ["store.js", "momo-utils.js", "prompts.js", "story-listener.js", "studio.js", "chat.js", "social.js", "main.js"]
+}

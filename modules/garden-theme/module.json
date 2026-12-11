@@ -1,0 +1,10 @@
+{
+  "id": "garden-theme",
+  "name": "花园主题",
+  "description": "花园 HUD 外观主题、强调色、3D 视差、工业斜切、背景壁纸与悬浮窗图标定制",
+  "version": "1.0.0",
+  "enabled": true,
+  "order": 52,
+  "styles": ["theme.css"],
+  "scripts": ["main.js"]
+}

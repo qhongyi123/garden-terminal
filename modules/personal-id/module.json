@@ -1,0 +1,11 @@
+{
+  "id": "personal-id",
+  "name": "个人名片 MVU",
+  "version": "2.0.0",
+  "distId": "lp-v2-mod-profile-4000-8000-000000000103",
+  "distFile": "酒馆助手脚本-模块-个人名片MVU.json",
+  "distName": "花园HUD模块-个人名片MVU v2",
+  "info": "独立模块：个人身份名片（头像/主题壁纸/五势力权限体系/执勤统计/左下角名片实时同步；引欲状态监控已拆分为独立模块），自动挂载到花园HUD主框架",
+  "css": ["profile.css"],
+  "js": ["store.js", "mvu.js", "ui.js"]
+}

@@ -1,0 +1,214 @@
+:root,
+[data-accent="garden-emerald"] {
+  /* Default Garden Utopia Holographic Emerald (#10E08F) */
+  --ef-accent: #10e08f;
+  --ef-accent-hot: #54f7b6;
+  --ef-accent-low: #0ba86a;
+  --ef-accent-dim: rgba(16, 224, 143, 0.28);
+  --ef-accent-ink: #071610;
+  --ef-gold-a: rgba(24, 212, 142, 0.88);
+  --ef-gold-b: rgba(12, 138, 92, 0.84);
+  --ef-holo-glow: rgba(16, 224, 143, 0.09);
+  --ef-tex-filter: hue-rotate(96deg) saturate(1.25) brightness(1.04);
+  --ef-bg: radial-gradient(circle at 50% 48%, rgba(14, 22, 22, 0.72) 0%, rgba(8, 11, 14, 0.86) 52%, rgba(3, 5, 7, 0.94) 100%);
+  --ef-dial-bg: radial-gradient(circle at 50% 44%, rgba(12, 18, 19, 0.86) 0%, rgba(7, 11, 13, 0.93) 60%, rgba(3, 5, 7, 0.97) 100%);
+  --ef-plate-hi: #e4e5e0;
+  --ef-plate: #d3d4cf;
+  --ef-plate-lo: #c6c7c2;
+  --ef-silver: linear-gradient(180deg, #e4e5e0 0%, #d3d4cf 62%, #c6c7c2 100%);
+  --ef-silver-hi: linear-gradient(180deg, #f0f1ec 0%, #dedfd9 100%);
+  --ef-ink-dark: #121212;
+  --ef-ink-light: #f4f4f4;
+  --ef-muted: #9a9a9a;
+  --ef-danger: #e5383b;
+  --ef-orange: #f97501;
+  --ef-slant: -2.4deg;
+  --hud-scale: 1;
+  --ease-snap: cubic-bezier(0.16, 1, 0.3, 1);
+  --font-ui: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "Consolas", ui-monospace, monospace;
+}
+
+[data-accent="ef-yellow"] {
+  --ef-accent: #fffa00;
+  --ef-accent-hot: #fffc6b;
+  --ef-accent-low: #e9cf12;
+  --ef-accent-dim: rgba(255, 250, 0, 0.25);
+  --ef-accent-ink: #121212;
+  --ef-gold-a: rgba(226, 206, 84, 0.92);
+  --ef-gold-b: rgba(168, 150, 56, 0.86);
+  --ef-holo-glow: rgba(255, 250, 0, 0.08);
+  --ef-tex-filter: none;
+}
+
+[data-accent="ef-cyan"] {
+  --ef-accent: #22a6f2;
+  --ef-accent-hot: #6cc9ff;
+  --ef-accent-low: #0b7dc0;
+  --ef-accent-dim: rgba(34, 166, 242, 0.25);
+  --ef-accent-ink: #07141f;
+  --ef-gold-a: rgba(46, 174, 244, 0.9);
+  --ef-gold-b: rgba(18, 118, 178, 0.86);
+  --ef-holo-glow: rgba(34, 166, 242, 0.09);
+  --ef-tex-filter: hue-rotate(142deg) saturate(1.3) brightness(1.05);
+}
+
+body.no-slant { --ef-slant: 0deg; }
+
+* { box-sizing: border-box; }
+
+button, .ef-arc-plate-btn, .ef-wedge-plate, .ef-app-sq, .ef-power-btn, .ef-act-btn {
+  -webkit-tap-highlight-color: transparent;
+}
+.ef-arc-plate-btn:focus, .ef-wedge-plate:focus, .ef-app-sq:focus, .ef-power-btn:focus, .ef-act-btn:focus, button:focus {
+  outline: none;
+}
+.ef-arc-plate-btn:focus-visible, .ef-wedge-plate:focus-visible, .ef-app-sq:focus-visible, .ef-power-btn:focus-visible {
+  filter: drop-shadow(0 0 6px var(--ef-accent));
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: var(--font-ui);
+  color: var(--ef-ink-light);
+  background: transparent;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+body.is-standalone {
+  background: radial-gradient(circle at 50% 45%, #1c1e20 0%, #111214 62%, #08090a 100%);
+}
+
+.ef-stage {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ef-bg);
+  background-size: cover;
+  background-position: center;
+  backdrop-filter: blur(10px) saturate(0.92) brightness(0.76);
+  -webkit-backdrop-filter: blur(10px) saturate(0.92) brightness(0.76);
+  overflow: hidden;
+}
+.ef-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 50%, var(--ef-holo-glow) 0%, transparent 56%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.022) 0 1px, transparent 1px 4px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+#ef-backdrop-layer {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1440px;
+  height: 900px;
+  margin-left: -720px;
+  margin-top: -450px;
+  transform-origin: center center;
+  pointer-events: none;
+  z-index: 0;
+  will-change: translate;
+}
+
+#ef-backdrop-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.ef-hud-rig {
+  position: relative;
+  width: 1120px;
+  height: 700px;
+  transform: scale(var(--hud-scale));
+  transform-origin: center center;
+  isolation: isolate;
+  z-index: 2;
+  will-change: transform;
+}
+
+@keyframes efBootIn {
+  from { opacity: 0; transform: scale(calc(var(--hud-scale) * 0.9)); }
+  to { opacity: 1; transform: scale(var(--hud-scale)); }
+}
+
+@keyframes efSpinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes efSpinCCW {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes efWatchSway {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-16deg); }
+}
+
+@keyframes efHoloPulse {
+  0%, 100% { opacity: 0.58; }
+  50% { opacity: 1; }
+}
+
+@keyframes efEqPulse {
+  0%, 100% { transform: scaleY(0.32); }
+  50% { transform: scaleY(1); }
+}
+
+.ef-footer-hint {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: rgba(244, 244, 244, 0.44);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+#ef-reopen-pill {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 20;
+  display: none;
+  padding: 9px 16px;
+  border: 1px solid var(--ef-accent);
+  background: rgba(17, 17, 17, 0.94);
+  color: var(--ef-accent);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+body.is-closed-preview #ef-reopen-pill { display: block; }
+body.is-closed-preview .ef-stage { opacity: 0; pointer-events: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ef-hud-rig, .ef-spin-ring, .ef-eq-bar, .ef-wk-bar,
+  .ef-orbit-cw, .ef-orbit-ccw, .ef-orbit-outer, .ef-node-pulse,
+  .ef-ring-mid, .ef-ring-out, .ef-ring-out1, .ef-ring-tri-orbit,
+  .ef-tri-self-a, .ef-tri-self-b, .ef-tri-self-c,
+  .ef-dash-cw, .ef-tick-spin, .ef-arc-cw, .ef-arc-ccw, .ef-dots-drift, .ef-inner-cw { animation: none !important; transition: none !important; }
+  .ef-deco-out-rotor, .ef-outring-rotor { animation: none !important; transform: rotate(-14.5deg) !important; }
+  #ef-backdrop-layer, #ef-dial-rings, #ef-bottom-wedges, #ef-left-arc-nav, .ef-wheel-wrap, .ef-clock-card, .ef-id-cluster, .ef-brand-block, .ef-hazards, .ef-stat-pill { translate: none !important; }
+}

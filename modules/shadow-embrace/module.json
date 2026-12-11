@@ -1,0 +1,8 @@
+{
+  "id": "shadow-embrace",
+  "name": "暗影之拥",
+  "version": "1.0.0",
+  "info": "独立 APP 空壳：暗影之拥（待开发）",
+  "css": [],
+  "js": ["main.js"]
+}

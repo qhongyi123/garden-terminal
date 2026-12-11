@@ -1,0 +1,211 @@
+/* GARDENHUD Home Screen: Full-Circle Watch Dial Mode (Carousel + Mode Switcher) */
+.ef-home-back-btn {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px solid var(--ef-accent-dim);
+  background: rgba(16, 224, 143, 0.12);
+  color: var(--ef-accent-hot);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 0 100%);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.ef-home-back-btn.is-visible { display: inline-flex; }
+.ef-home-back-btn:hover {
+  background: var(--ef-accent);
+  border-color: var(--ef-accent);
+  color: var(--ef-accent-ink);
+}
+
+/* Home Mode: hide bottom wedges, panel header, scale rule & emblem; fill full 536px circle */
+.ef-core-dial.is-home-mode .ef-bottom-wedges,
+.ef-core-dial.is-home-mode .ef-panel-hdr,
+.ef-core-dial.is-home-mode .ef-dots-scale,
+.ef-core-dial.is-home-mode .ef-emblem {
+  display: none !important;
+}
+.ef-core-dial.is-home-mode .ef-center-panel {
+  left: 0;
+  top: 0;
+  transform: none;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.ef-core-dial.is-home-mode #ef-center-body {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.ef-home-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  user-select: none;
+  touch-action: pan-y;
+}
+
+.ef-home-view-host {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+/* Carousel mode: bounded by the full 536px circular dial */
+.ef-home-carousel {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ef-home-nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 38px;
+  height: 68px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(10, 16, 17, 0.58);
+  color: rgba(235, 244, 240, 0.84);
+  font-size: 22px;
+  font-weight: 700;
+  cursor: pointer;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 99px;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+#ef-home-prev { left: 26px; }
+#ef-home-next { right: 26px; }
+.ef-home-nav-btn:hover {
+  border-color: var(--ef-accent);
+  background: var(--ef-accent-dim);
+  color: #fff;
+  transform: translateY(-50%) scale(1.06);
+}
+
+.ef-home-cover {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.22s var(--ease-snap);
+  will-change: transform;
+}
+.ef-home-cover.is-dragging { transition: none; cursor: grabbing; }
+.ef-home-cover.is-enter-left { animation: efHomeSlideLeft 0.22s var(--ease-snap); }
+.ef-home-cover.is-enter-right { animation: efHomeSlideRight 0.22s var(--ease-snap); }
+
+@keyframes efHomeSlideLeft {
+  from { opacity: 0.3; transform: translateX(48px) scale(0.95); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes efHomeSlideRight {
+  from { opacity: 0.3; transform: translateX(-48px) scale(0.95); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+/* Dead-center inside the 536px concentric dial */
+.ef-home-cover-art {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 156px;
+  height: 156px;
+  border-radius: 50%;
+  border: 2px solid var(--ef-accent-dim);
+  background:
+    radial-gradient(circle at 36% 28%, rgba(255, 255, 255, 0.18) 0%, rgba(22, 34, 34, 0.86) 52%, rgba(8, 13, 14, 0.96) 100%);
+  box-shadow:
+    0 18px 42px rgba(0, 0, 0, 0.62),
+    0 0 36px var(--ef-accent-dim),
+    inset 0 2px 3px rgba(255, 255, 255, 0.24);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s var(--ease-snap), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.ef-home-cover:hover .ef-home-cover-art {
+  transform: translate(-50%, -50%) scale(1.05);
+  border-color: var(--ef-accent);
+  box-shadow:
+    0 20px 46px rgba(0, 0, 0, 0.68),
+    0 0 46px var(--ef-accent-dim),
+    inset 0 2px 4px rgba(255, 255, 255, 0.32);
+}
+.ef-home-cover-art img {
+  width: 78px;
+  height: 78px;
+  object-fit: contain;
+  filter: var(--ef-tex-filter) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
+}
+.ef-home-cover-art svg {
+  width: 72px;
+  height: 72px;
+  color: var(--ef-accent);
+}
+
+.ef-home-cover-name {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 96px);
+  transform: translateX(-50%);
+  width: 82%;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: 1.6px;
+  color: #f6faf7;
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.78);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ef-home-dots {
+  position: absolute;
+  left: 50%;
+  bottom: 42px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  z-index: 12;
+}
+.ef-home-dot {
+  width: 8px;
+  height: 8px;
+  border: 0;
+  padding: 0;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.26);
+  cursor: pointer;
+  transition: width 0.2s var(--ease-snap), background 0.2s ease;
+}
+.ef-home-dot.is-active {
+  width: 24px;
+  background: var(--ef-accent);
+  box-shadow: 0 0 10px var(--ef-accent);
+}

@@ -1,0 +1,8 @@
+{
+  "id": "baoju-net",
+  "name": "爆菊网",
+  "version": "1.0.0",
+  "info": "独立 APP 空壳：爆菊网（待开发）",
+  "css": [],
+  "js": ["main.js"]
+}

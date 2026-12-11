@@ -1,0 +1,8 @@
+{
+  "id": "pollen-date",
+  "name": "花粉",
+  "version": "1.0.0",
+  "info": "独立 APP 空壳：花粉（同花区私密匹配与约会，待开发）",
+  "css": [],
+  "js": ["main.js"]
+}

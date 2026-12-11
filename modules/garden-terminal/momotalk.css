@@ -1,0 +1,498 @@
+/* Garden Terminal — Soft Botanical Mint Theme + Floating Morphing Window + Meteor Backdrop */
+#gt-app-portal {
+  position: fixed;
+  inset: 0;
+  z-index: 420;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow: hidden;
+  font-family: "Noto Sans SC", "PingFang SC", -apple-system, "Microsoft YaHei", system-ui, sans-serif;
+  user-select: text;
+}
+
+/* White & Emerald Meteor Streak Backdrop */
+.gt-meteor-bg {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 45%, rgba(28, 68, 46, 0.40) 0%, rgba(10, 22, 16, 0.66) 100%);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  overflow: hidden;
+  pointer-events: none;
+  animation: gtBackdropIn 360ms ease both;
+}
+#gt-app-portal.is-closing .gt-meteor-bg { animation: gtBackdropOut 280ms ease both; }
+@keyframes gtBackdropIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gtBackdropOut { from { opacity: 1; } to { opacity: 0; } }
+
+.gt-meteor {
+  position: absolute;
+  top: var(--my, 12%);
+  left: var(--mx, 80%);
+  width: var(--mlen, 160px);
+  height: 2px;
+  border-radius: 99px;
+  opacity: 0;
+  transform: rotate(-32deg) translate3d(0, 0, 0);
+  animation: gtMeteorShoot var(--mdur, 4.4s) linear var(--mdel, 0s) infinite;
+}
+.gt-meteor.is-white {
+  background: linear-gradient(90deg, rgba(244, 255, 250, 0.95) 0%, rgba(226, 250, 240, 0.45) 38%, rgba(255, 255, 255, 0) 100%);
+  box-shadow: 0 0 10px rgba(240, 255, 248, 0.75);
+}
+.gt-meteor.is-emerald {
+  background: linear-gradient(90deg, rgba(84, 247, 182, 0.95) 0%, rgba(76, 175, 109, 0.50) 42%, rgba(76, 175, 109, 0) 100%);
+  box-shadow: 0 0 12px rgba(76, 175, 109, 0.78);
+}
+@keyframes gtMeteorShoot {
+  0% { opacity: 0; transform: rotate(-32deg) translate3d(140px, 0, 0); }
+  10% { opacity: 0.92; }
+  62% { opacity: 0.78; }
+  100% { opacity: 0; transform: rotate(-32deg) translate3d(-680px, 0, 0); }
+}
+
+/* Floating Non-Fullscreen Morphing Window (Author Botanical Mint Palette) */
+.gt-momo-window {
+  --bg: #eef7f1;
+  --card: #ffffff;
+  --green: #4caf6d;
+  --green-deep: #2e7d4f;
+  --green-soft: #d8f0df;
+  --coral: #f4795b;
+  --ink: #2f3a33;
+  --ink-soft: #7d8a82;
+  --radius-card: 22px;
+  --radius-chip: 12px;
+  --shadow: 0 6px 24px rgba(47, 90, 63, 0.08);
+  --border-soft: rgba(47, 90, 63, 0.09);
+
+  position: relative;
+  z-index: 2;
+  width: min(92vw, 430px);
+  height: min(84vh, 760px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: var(--radius-card);
+  border: 1px solid rgba(255, 255, 255, 0.58);
+  box-shadow: 0 24px 64px rgba(20, 48, 32, 0.38), 0 0 28px rgba(76, 175, 109, 0.16);
+  overflow: hidden;
+  will-change: transform, opacity, border-radius;
+}
+.gt-momo-window[data-orientation="landscape"] {
+  width: min(90vw, 960px);
+  height: min(84vh, 660px);
+}
+#gt-app-portal.is-entering .gt-momo-window {
+  animation: gtMorphIn 440ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+#gt-app-portal.is-closing .gt-momo-window {
+  animation: gtMorphOut 280ms cubic-bezier(0.5, 0, 0.2, 1) both;
+}
+@keyframes gtMorphIn {
+  0% { opacity: 0.12; transform: scale(0.56); border-radius: 240px; }
+  55% { opacity: 1; }
+  100% { opacity: 1; transform: scale(1); border-radius: var(--radius-card); }
+}
+@keyframes gtMorphOut {
+  0% { opacity: 1; transform: scale(1); border-radius: var(--radius-card); }
+  100% { opacity: 0; transform: scale(0.56); border-radius: 240px; }
+}
+.gt-momo-window * { box-sizing: border-box; }
+
+/* Botanical Green Top Header */
+.gt-momo-header {
+  height: 52px;
+  padding: 0 16px;
+  background: linear-gradient(100deg, var(--green-deep) 0%, var(--green) 100%);
+  color: #f6fcf8;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+  box-shadow: 0 4px 16px rgba(46, 125, 79, 0.16);
+}
+.gt-momo-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: 0.4px;
+}
+.gt-momo-logo {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-chip);
+  background: rgba(255, 255, 255, 0.22);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+}
+.gt-momo-sub {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--radius-chip);
+  background: rgba(255, 255, 255, 0.18);
+  color: #f6fcf8;
+}
+.gt-momo-back {
+  border: 1px solid rgba(255, 255, 255, 0.30);
+  background: rgba(255, 255, 255, 0.16);
+  color: #f6fcf8;
+  border-radius: var(--radius-chip);
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 150ms ease;
+}
+.gt-momo-back:hover { background: rgba(255, 255, 255, 0.28); }
+
+/* Body Layout: Portrait (bottom rail) vs Landscape (left rail) */
+.gt-momo-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column-reverse;
+  overflow: hidden;
+}
+.gt-momo-window[data-orientation="landscape"] .gt-momo-body { flex-direction: row; }
+
+/* Soft Mint Navigation Rail */
+.gt-momo-rail {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-around;
+  background: #e4f2e9;
+  border-top: 1px solid var(--border-soft);
+  padding: 6px 8px;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.gt-momo-window[data-orientation="landscape"] .gt-momo-rail {
+  flex-direction: column;
+  justify-content: flex-start;
+  width: 74px;
+  border-top: 0;
+  border-right: 1px solid var(--border-soft);
+  padding: 14px 8px;
+  gap: 8px;
+}
+.gt-momo-rail-btn {
+  position: relative;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  border-radius: var(--radius-chip);
+  padding: 8px 10px;
+  min-width: 54px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 150ms ease, color 150ms ease, transform 150ms ease;
+}
+.gt-momo-rail-btn:hover { background: rgba(76, 175, 109, 0.10); color: var(--green-deep); }
+.gt-momo-rail-btn.is-active {
+  background: var(--green-soft);
+  color: var(--green-deep);
+  box-shadow: inset 0 0 0 1px rgba(76, 175, 109, 0.28);
+}
+.gt-momo-rail-ico { font-size: 17px; line-height: 1; }
+.gt-momo-rail-lbl { font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }
+
+/* Main Workspace Canvas (Zero Scrollbars) */
+.gt-momo-stage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  padding: 14px 16px;
+  overflow: hidden;
+}
+#gt-app-portal .gt-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0;
+}
+#gt-app-portal *::-webkit-scrollbar { display: none; width: 0; height: 0; }
+#gt-app-portal * { scrollbar-width: none; -ms-overflow-style: none; }
+
+/* Author Botanical Mint Component Styling */
+#gt-app-portal .gt-card,
+#gt-app-portal .gt-contact-row,
+#gt-app-portal .gt-moment-card,
+#gt-app-portal .gt-profile-card,
+#gt-app-portal .gt-discover-card {
+  background: var(--card) !important;
+  color: var(--ink) !important;
+  border: 1px solid var(--border-soft) !important;
+  border-radius: var(--radius-card) !important;
+  box-shadow: var(--shadow) !important;
+  backdrop-filter: none !important;
+}
+#gt-app-portal .gt-contact-row:hover,
+#gt-app-portal .gt-card:hover {
+  border-color: rgba(76, 175, 109, 0.42) !important;
+}
+#gt-app-portal h1,
+#gt-app-portal h2,
+#gt-app-portal h3,
+#gt-app-portal .gt-card-title,
+#gt-app-portal .gt-section-title,
+#gt-app-portal .gt-contact-name {
+  color: var(--green-deep) !important;
+}
+#gt-app-portal .gt-card-sub,
+#gt-app-portal .gt-sub,
+#gt-app-portal .gt-muted,
+#gt-app-portal .gt-empty {
+  color: var(--ink-soft) !important;
+}
+#gt-app-portal .gt-empty {
+  background: var(--card);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
+  padding: 30px 16px;
+}
+#gt-app-portal .gt-toolbar,
+#gt-app-portal .gt-chat-hdr {
+  background: var(--card);
+  border: 1px solid var(--border-soft);
+  border-radius: 16px;
+  padding: 9px 12px;
+  box-shadow: var(--shadow);
+  color: var(--ink);
+}
+#gt-app-portal input,
+#gt-app-portal textarea,
+#gt-app-portal select {
+  background: var(--card) !important;
+  color: var(--ink) !important;
+  border: 1px solid rgba(47, 90, 63, 0.16) !important;
+  border-radius: var(--radius-chip) !important;
+}
+#gt-app-portal input:focus,
+#gt-app-portal textarea:focus {
+  border-color: var(--green) !important;
+  outline: none;
+}
+#gt-app-portal .gt-mini-btn {
+  background: var(--green-soft) !important;
+  color: var(--green-deep) !important;
+  border: 0 !important;
+  border-radius: var(--radius-chip) !important;
+  padding: 5px 11px !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+}
+#gt-app-portal .gt-mini-btn:hover {
+  background: var(--green) !important;
+  color: #ffffff !important;
+}
+#gt-app-portal .gt-mini-btn.is-danger {
+  background: rgba(244, 121, 91, 0.16) !important;
+  color: #c95236 !important;
+}
+#gt-app-portal .gt-mini-btn.is-danger:hover {
+  background: var(--coral) !important;
+  color: #ffffff !important;
+}
+#gt-app-portal .ef-act-btn {
+  background: var(--green) !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  border-radius: var(--radius-chip) !important;
+  font-weight: 700 !important;
+}
+#gt-app-portal .ef-act-btn:hover { background: var(--green-deep) !important; }
+
+/* Coral Accent strictly for active/unread badges & reminders */
+#gt-app-portal .gt-badge,
+#gt-app-portal .gt-unread,
+#gt-app-portal .gt-dot-alert {
+  background: var(--coral) !important;
+  color: #ffffff !important;
+  border-radius: var(--radius-chip) !important;
+}
+
+/* Chat Bubbles: Clean White Card for Character, Main Green for Player */
+#gt-app-portal .gt-bub,
+#gt-app-portal .gt-msg-bub {
+  border-radius: 16px !important;
+  background: var(--card) !important;
+  color: var(--ink) !important;
+  border: 1px solid var(--border-soft) !important;
+  box-shadow: var(--shadow) !important;
+}
+#gt-app-portal .gt-msg-row.is-me .gt-bub,
+#gt-app-portal .gt-msg-row.is-me .gt-msg-bub,
+#gt-app-portal .gt-bub.is-me {
+  background: var(--green) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gt-meteor, #gt-app-portal.is-entering .gt-momo-window, #gt-app-portal.is-closing .gt-momo-window, .gt-meteor-bg {
+    animation: none !important;
+  }
+}
+
+/* Eliminate ALL Dark/Black Surfaces Inside Studio (.mt-*) & Subviews (.gt-*) */
+#gt-app-portal .gt-card.is-dark,
+#gt-app-portal .gt-listener-bar,
+#gt-app-portal .gt-filter-pop,
+#gt-app-portal .gt-inbox-bar,
+#gt-app-portal .gt-dead-bin,
+#gt-app-portal .gt-avatar-strip,
+#gt-app-portal .mt-toolbar,
+#gt-app-portal .mt-drawer,
+#gt-app-portal .mt-footer,
+#gt-app-portal .mt-cand-bar,
+#gt-app-portal .mt-custom-form,
+#gt-app-portal .mt-sticker-pop {
+  background: var(--card) !important;
+  color: var(--ink) !important;
+  border: 1px solid var(--border-soft) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--shadow) !important;
+  backdrop-filter: none !important;
+}
+
+#gt-app-portal .mt-stage,
+#gt-app-portal .mt-stage.theme-garden,
+#gt-app-portal .gt-chat-msgs {
+  background: linear-gradient(160deg, #f5fbf7 0%, #e7f4ec 100%) !important;
+  color: var(--ink) !important;
+  border: 1px solid rgba(76, 175, 109, 0.22) !important;
+  border-radius: var(--radius-card) !important;
+  box-shadow: inset 0 2px 10px rgba(47, 90, 63, 0.04) !important;
+}
+#gt-app-portal .mt-stage.theme-momotalk {
+  background: #f8fbf9 !important;
+  color: var(--ink) !important;
+}
+#gt-app-portal .mt-stage.theme-yuzutalk {
+  background: #f8f4ea !important;
+  color: var(--ink) !important;
+}
+#gt-app-portal .mt-empty,
+#gt-app-portal .mt-name,
+#gt-app-portal .gt-msg-who {
+  color: var(--ink-soft) !important;
+}
+
+/* Studio Candidate Chips, Role Buttons & Controls */
+#gt-app-portal .mt-cand-chip,
+#gt-app-portal .mt-cand-add,
+#gt-app-portal .mt-cand-av,
+#gt-app-portal .mt-stk-btn,
+#gt-app-portal .mt-stk-add,
+#gt-app-portal .mt-act,
+#gt-app-portal .gt-listen-pill,
+#gt-app-portal .gt-inbox-row,
+#gt-app-portal .gt-av-plus {
+  background: var(--bg) !important;
+  color: var(--ink) !important;
+  border: 1px solid rgba(47, 90, 63, 0.14) !important;
+  border-radius: var(--radius-chip) !important;
+}
+#gt-app-portal .mt-cand-chip:hover,
+#gt-app-portal .mt-cand-add:hover,
+#gt-app-portal .mt-cand-av:hover,
+#gt-app-portal .mt-act:hover {
+  background: var(--green-soft) !important;
+  color: var(--green-deep) !important;
+  border-color: var(--green) !important;
+}
+#gt-app-portal .mt-cand-chip.is-active,
+#gt-app-portal .mt-cand-av.is-active,
+#gt-app-portal .gt-listen-pill.is-on,
+#gt-app-portal .mt-act.is-on {
+  background: var(--green) !important;
+  color: #ffffff !important;
+  border-color: var(--green) !important;
+}
+#gt-app-portal .mt-cand-lbl { color: inherit !important; }
+#gt-app-portal .mt-cand-x {
+  background: rgba(47, 90, 63, 0.10) !important;
+  color: var(--ink-soft) !important;
+}
+#gt-app-portal .mt-cand-x:hover,
+#gt-app-portal .mt-act.is-del:hover {
+  background: var(--coral) !important;
+  color: #ffffff !important;
+}
+#gt-app-portal .mt-sel-btn,
+#gt-app-portal .gt-av {
+  background: var(--green-soft) !important;
+  color: var(--green-deep) !important;
+  border: 1.5px solid rgba(76, 175, 109, 0.36) !important;
+}
+
+/* Studio & Chat Bubbles + Story/Choice/System Cards */
+#gt-app-portal .gt-msg.is-peer .gt-bubble,
+#gt-app-portal .mt-stage.theme-garden .mt-row.is-char .mt-bubble,
+#gt-app-portal .mt-stage.theme-momotalk .mt-row.is-char .mt-bubble,
+#gt-app-portal .mt-stage.theme-yuzutalk .mt-row.is-char .mt-bubble {
+  background: var(--card) !important;
+  color: var(--ink) !important;
+  border: 1px solid var(--border-soft) !important;
+  box-shadow: var(--shadow) !important;
+}
+#gt-app-portal .gt-msg.is-user .gt-bubble,
+#gt-app-portal .mt-stage.theme-garden .mt-row.is-user .mt-bubble,
+#gt-app-portal .mt-stage.theme-momotalk .mt-row.is-user .mt-bubble,
+#gt-app-portal .mt-stage.theme-yuzutalk .mt-row.is-user .mt-bubble {
+  background: var(--green) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
+#gt-app-portal .mt-stage.theme-garden .mt-story-card,
+#gt-app-portal .mt-stage.theme-garden .mt-choice-card,
+#gt-app-portal .mt-story-card,
+#gt-app-portal .mt-choice-card {
+  background: var(--card) !important;
+  color: var(--ink) !important;
+  border: 1px solid rgba(76, 175, 109, 0.28) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--shadow) !important;
+}
+#gt-app-portal .mt-stage.theme-garden .mt-story-btn,
+#gt-app-portal .mt-stage.theme-garden .mt-choice-btn,
+#gt-app-portal .mt-story-btn,
+#gt-app-portal .mt-choice-btn {
+  background: var(--green-soft) !important;
+  color: var(--green-deep) !important;
+  border: 1px solid rgba(76, 175, 109, 0.28) !important;
+  border-radius: var(--radius-chip) !important;
+}
+#gt-app-portal .mt-sys-pill {
+  background: var(--green-soft) !important;
+  color: var(--green-deep) !important;
+  border: 0 !important;
+}
+#gt-app-portal .gt-dead-notice {
+  background: rgba(244, 121, 91, 0.14) !important;
+  color: #b8482d !important;
+  border-color: rgba(244, 121, 91, 0.32) !important;
+}
