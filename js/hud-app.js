@@ -467,6 +467,14 @@
     const prevMod = activeModuleId && modules ? modules.get(activeModuleId) : null;
     const match = modules ? modules.resolveRoute(sec) : null;
     const nextMod = match ? match.mod : null;
+    if (nextMod && window.LPHudBehavior && typeof window.LPHudBehavior.isAppAllowedInCurrentMode === 'function') {
+      if (!window.LPHudBehavior.isAppAllowedInCurrentMode(nextMod.id, sec)) {
+        if (typeof window.LPHudBehavior.showWipModal === 'function') {
+          window.LPHudBehavior.showWipModal(nextMod.name || nextMod.id);
+        }
+        return;
+      }
+    }
     if (prevMod && prevMod !== nextMod && typeof prevMod.onLeave === 'function') {
       try { prevMod.onLeave(buildCtx()); } catch (_) {}
     }

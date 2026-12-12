@@ -729,19 +729,25 @@
   const QUICK_SETTINGS_KEY = 'garden_hud_quick_settings_v1';
 
   function loadQuickSettings() {
-    const def = { backdropExit: false };
+    const def = { backdropExit: false, developerMode: false };
     try {
       const raw = localStorage.getItem(QUICK_SETTINGS_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed.backdropExit === 'boolean') def.backdropExit = parsed.backdropExit;
+        if (parsed && typeof parsed.developerMode === 'boolean') def.developerMode = parsed.developerMode;
       }
     } catch (_) {}
     return def;
   }
 
   function saveQuickSettings(st) {
-    try { localStorage.setItem(QUICK_SETTINGS_KEY, JSON.stringify({ backdropExit: Boolean(st.backdropExit) })); } catch (_) {}
+    try {
+      localStorage.setItem(QUICK_SETTINGS_KEY, JSON.stringify({
+        backdropExit: Boolean(st.backdropExit),
+        developerMode: Boolean(st.developerMode)
+      }));
+    } catch (_) {}
   }
 
   function syncFooterHint() {
@@ -756,21 +762,73 @@
   }
 
   function setBackdropExitEnabled(enabled) {
-    const next = { backdropExit: Boolean(enabled) };
-    saveQuickSettings(next);
+    const cur = loadQuickSettings();
+    cur.backdropExit = Boolean(enabled);
+    saveQuickSettings(cur);
     syncFooterHint();
-    return next.backdropExit;
+    return cur.backdropExit;
+  }
+
+  function isDeveloperModeEnabled() {
+    return loadQuickSettings().developerMode;
+  }
+
+  function setDeveloperModeEnabled(enabled) {
+    const cur = loadQuickSettings();
+    cur.developerMode = Boolean(enabled);
+    saveQuickSettings(cur);
+    return cur.developerMode;
+  }
+
+  function isAppAllowedInCurrentMode(modId, route) {
+    if (isDeveloperModeEnabled()) return true;
+    const id = String(modId || '').trim();
+    const r = String(route || '').trim();
+    return id === 'enter-garden' || r.indexOf('eg:') === 0;
+  }
+
+  function showWipModal(appName) {
+    if (typeof document === 'undefined' || !document.body) return;
+    const old = document.getElementById('ef-wip-modal');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    const label = String(appName || '该应用').split('\n')[0].trim() || '该应用';
+    const wrap = document.createElement('div');
+    wrap.id = 'ef-wip-modal';
+    wrap.className = 'ef-wip-modal';
+    wrap.innerHTML =
+      '<div class="ef-wip-card" role="dialog" aria-modal="true" aria-label="功能开发中">' +
+        '<div class="ef-wip-kicker">UNDER DEVELOPMENT</div>' +
+        '<div class="ef-wip-title">🚧 「' + esc(label) + '」还在开发中</div>' +
+        '<div class="ef-wip-desc">该应用暂未开放进入，目前仅 <strong>「进入花园」</strong> APP 可正常使用。<br>如需体验开发中功能，可前往主界面左下角 <strong>设置 → 开发者模式</strong> 开启。</div>' +
+        '<button type="button" class="ef-wip-btn" id="ef-wip-close">知道了</button>' +
+      '</div>';
+    const close = () => {
+      if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+      document.removeEventListener('keydown', onKey);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); close(); }
+    };
+    wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });
+    wrap.querySelector('#ef-wip-close').onclick = close;
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(wrap);
   }
 
   window.LPHudBehavior = {
     isBackdropExitEnabled,
     setBackdropExitEnabled,
+    isDeveloperModeEnabled,
+    setDeveloperModeEnabled,
+    isAppAllowedInCurrentMode,
+    showWipModal,
     syncFooterHint
   };
 
   function renderSettings(body, ctx) {
     function paint() {
       const enabled = isBackdropExitEnabled();
+      const devOn = isDeveloperModeEnabled();
       body.innerHTML = [
         '<div class="ef-bar-row" data-tag="SET-01">' +
           '<span class="ef-bar-lbl">点按空白退出</span>' +
@@ -779,12 +837,19 @@
             '<button type="button" id="v-bg-exit-off" class="' + (!enabled ? 'is-on' : '') + '">关闭</button>' +
           '</div>' +
         '</div>',
-        '<div class="ef-bar-row" data-tag="SET-02" style="flex-direction:column;align-items:flex-start;gap:4px">' +
-          '<span class="ef-bar-lbl">说明</span>' +
+        '<div class="ef-bar-row" data-tag="SET-02">' +
+          '<span class="ef-bar-lbl">开发者模式</span>' +
+          '<div class="ef-toggle">' +
+            '<button type="button" id="v-dev-mode-on" class="' + (devOn ? 'is-on' : '') + '">开启</button>' +
+            '<button type="button" id="v-dev-mode-off" class="' + (!devOn ? 'is-on' : '') + '">关闭</button>' +
+          '</div>' +
+        '</div>',
+        '<div class="ef-bar-row" data-tag="SET-03" style="flex-direction:column;align-items:flex-start;gap:4px">' +
+          '<span class="ef-bar-lbl">当前状态说明</span>' +
           '<span style="font-size:11px;line-height:1.5;color:#2b302d;font-weight:600">' +
-            (enabled
-              ? '已开启：点按空白处可从主界面退出至酒馆，或从 APP 返回主界面。'
-              : '已关闭：点按空白处不会触发退出，请通过界面内的关闭 / 返回按钮操作。') +
+            (devOn
+              ? '开发者模式已开启：所有侧栏与对话内 APP 均可直接进入调试。'
+              : '开发者模式已关闭（默认）：仅「进入花园」APP 可用，其余 APP 点击将提示还在开发中。') +
           '</span>' +
         '</div>'
       ].join('');
@@ -805,6 +870,24 @@
           setBackdropExitEnabled(false);
           paint();
           if (ctx && ctx.showToast) ctx.showToast('SETTINGS // 点按空白退出：已关闭');
+        };
+      }
+      const devOnBtn = document.getElementById('v-dev-mode-on');
+      const devOffBtn = document.getElementById('v-dev-mode-off');
+      if (devOnBtn) {
+        devOnBtn.onclick = () => {
+          if (isDeveloperModeEnabled()) return;
+          setDeveloperModeEnabled(true);
+          paint();
+          if (ctx && ctx.showToast) ctx.showToast('SETTINGS // 开发者模式：已开启');
+        };
+      }
+      if (devOffBtn) {
+        devOffBtn.onclick = () => {
+          if (!isDeveloperModeEnabled()) return;
+          setDeveloperModeEnabled(false);
+          paint();
+          if (ctx && ctx.showToast) ctx.showToast('SETTINGS // 开发者模式：已关闭');
         };
       }
     }

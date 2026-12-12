@@ -68,8 +68,11 @@
     return [
       '<base href="' + OPENING_BASE_URL + '">',
       '<style>',
-      'html,body{margin:0!important;padding:0!important;width:100%!important;min-height:100%!important;background:#f4fbf6!important;scrollbar-width:none;-ms-overflow-style:none}',
-      'body>*,.container,.app-container,.main-container,#app{max-width:100%!important;width:100%!important;margin:0!important;border-radius:0!important;box-shadow:none!important}',
+      'html,body{margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden!important;background:#f4fbf6!important;scrollbar-width:none;-ms-overflow-style:none}',
+      'body>*,.container,.app-container,.main-container,#app{max-width:100%!important;width:100%!important;height:100%!important;margin:0!important;border-radius:0!important;box-shadow:none!important}',
+      '.tab-content{overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;min-height:0!important}',
+      '.card-grid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(148px,1fr))!important;gap:10px!important;column-count:unset!important;column-gap:unset!important;align-items:start!important;flex:none!important;width:100%!important;height:auto!important;overflow:visible!important}',
+      '.card-grid .start-card,.card-grid .collection-card{width:100%!important;margin:0!important;break-inside:auto!important;-webkit-column-break-inside:auto!important}',
       '::-webkit-scrollbar{display:none}',
       '</style>',
       '<script>',

@@ -270,6 +270,14 @@
   }
 
   function toggleFloatApp(app, portalEl, ctx) {
+    if (window.LPHudBehavior && typeof window.LPHudBehavior.isAppAllowedInCurrentMode === 'function') {
+      if (!window.LPHudBehavior.isAppAllowedInCurrentMode(app && app.id, app && app.route)) {
+        if (typeof window.LPHudBehavior.showWipModal === 'function') {
+          window.LPHudBehavior.showWipModal((app && (app.fullName || app.name)) || '该应用');
+        }
+        return;
+      }
+    }
     if (openWindows.has(app.id)) {
       closeFloatApp(app.id);
       return;
