@@ -19,6 +19,8 @@
     '脱身': ['破局', '羁绊', '情欲', '屈从'],
     '失败': ['激怒', '情欲', '屈从', '失控']
   };
+  const ATTITUDE_WEIGHT_KEYS = ['破局', '羁绊', '激怒', '情欲', '失控', '制服', '和解', '屈从'];
+  const RESTRICTED_KEYWORDS = ['情欲', '和解'];
 
   const ALL_KEYWORDS = ['制胜', '战败', '失败', '脱身', '破局', '羁绊', '激怒', '情欲', '屈从', '失控', '制服', '和解'];
 
@@ -57,7 +59,15 @@
     { id: 'free', label: '自由发挥', desc: '各自凭临场直觉作战，灵活分散牵制' }
   ];
 
-  function getAttitudeWeights(label) {
+  function getAttitudeWeights(label, customWeights) {
+    if (customWeights !== undefined) {
+      const entries = Object.entries(customWeights || {});
+      if (entries.length < 1 || entries.length > 3 || entries.some(([keyword, weight]) =>
+        !ATTITUDE_WEIGHT_KEYS.includes(keyword) || !Number.isSafeInteger(weight) || weight <= 0)) {
+        throw new Error('自定义态度须选择一至三个不同关键词，并设置正整数权重');
+      }
+      return Object.fromEntries(entries);
+    }
     const found = COMBAT_ATTITUDES.find((a) => a.label === label || a.id === label);
     return (found && found.weights) ? found.weights : {};
   }
@@ -115,15 +125,16 @@
   }
 
   // 第一阶段：按 70% 基础均分 + 30% 态度定向加权，从联合池无放回抽取 3 个不重复的「基础导向-加权关键词」
-  function rollCombatTargets(gap, combatAttitude, rng) {
+  function rollCombatTargets(gap, combatAttitude, rng, customWeights) {
     const rand = typeof rng === 'function' ? rng : Math.random;
-    const attWeights = getAttitudeWeights(combatAttitude);
+    const attWeights = getAttitudeWeights(combatAttitude, customWeights);
     const candidates = [];
 
     BASE_ORIENTATIONS.forEach((base) => {
       const baseW = (gap && gap.baseWeights && gap.baseWeights[base]) || 0;
       if (baseW <= 0) return;
       let pool = (ORIENTATION_POOLS[base] || []).slice();
+      pool = pool.filter((keyword) => !RESTRICTED_KEYWORDS.includes(keyword) || (attWeights[keyword] || 0) > 0);
       if (!gap.isMultiAlly) pool = pool.filter((k) => k !== '羁绊');
       if (!pool.length) return;
 
@@ -175,7 +186,7 @@
     const gap = evaluatePowerGap(combat.allies, combat.enemies, user);
     const targets = (Array.isArray(opts.targets) && opts.targets.length === 3)
       ? opts.targets
-      : rollCombatTargets(gap, opts.combatAttitude || '稳重周全', opts.rng);
+      : rollCombatTargets(gap, opts.combatAttitude || '稳重周全', opts.rng, opts.attitudeWeights);
 
     const allyList = Object.entries(combat.allies || {}).map(([n, lv]) => n + '(' + lv + '级)').join('、') || '主角';
     const enemyList = Object.entries(combat.enemies || {}).map(([n, lv]) => n + '(' + lv + '级)').join('、') || '未知强敌';
@@ -237,6 +248,20 @@
 
     const baseCodeLegend = presentBaseCodes.map((bc) => bc + '（' + CODE_TO_BASE[bc] + '）').join('、');
 
+    const choiceExample = (target) => ({
+      label: '4~10字卡名', desc: '20~45字行动说明',
+      transition: '45~85字过渡衔接描写', target
+    });
+    const negotiationSchema = JSON.stringify([
+      choiceExample('EV_BATTLE'), ...failTargets.map((target) => choiceExample(target.id))
+    ]);
+    const keywordEventsSchema = JSON.stringify(Object.fromEntries(targets.map((target) => [
+      target.keyId, {
+        title: '事件名', desc: '60~110字描述',
+        choices: [choiceExample(target.id), choiceExample(target.id), choiceExample(target.id)]
+      }
+    ])));
+
     const sys = [
       '你是《花园巡防官》战斗模拟引擎，负责根据系统已抽取完成的战斗结果组合，生成连贯的战斗事件、过渡衔接描写与战斗模拟结果。你必须只输出一个合法 JSON 对象，严禁输出 JSON 以外的任何多余解释。',
       '',
@@ -263,12 +288,16 @@
       kwEventRules,
       '4. results（3 个战斗结果 RES_1、RES_2、RES_3）：',
       '   - 严格对应 C1、C2、C3，各写 title（结局名）与 log（90~160 字战斗结果播报，交代最终局面、代价、双方状态与后续伏笔）。',
+      '   - RES_1、RES_2、RES_3 都必须完整填写 title 与 log，即使本次玩家不会进入该分支，也不能留空或写空对象。',
+      '   - log 是直接接在最后一次行动之后的小说正文：用现场动作、声音、环境变化与人物反应呈现交锋如何结束，并留下能衔接下一幕的具体细节。描述应与所有通向该结果的路径兼容。',
+      '   - 结果正文不能写成结算播报或规则总结，也不能只重复最后一次行动。伤势、消耗与物品变化必须有剧情依据。',
+      '   - 基础导向、关键词、组合和节点代号仅用于内部组织数据。所有面向玩家的 title、label、desc、transition、logPrefix、log 都用自然的剧情语言，不标注内部分类、组合标签或跳转代号。',
       '',
       '【过渡衔接硬要求】',
       '- 每一张选项卡（EV_NEG、EV_BATTLE、EV_K1~EV_K3 的全部 choices）都必须写 transition（45~85 字过渡衔接描写）：写明玩家点下该卡后，双方的即时动作、情绪与局势变化，自然把读者从当前事件丝滑过渡到目标事件或目标结果（选开战要有开战描写，选失败要有落败描写，跳转关键词事件或结局要有对应的转折描写）。',
       '',
       '【输出 JSON 结构】',
-      '{"sceneTitle":"战局标题","EV_NEG":{"title":"交涉事件名","desc":"60~110字对峙描述","logPrefix":"25~45字对峙开端","choices":[{"label":"4~10字卡名","desc":"20~45字行动说明","transition":"45~85字过渡衔接描写","target":"EV_BATTLE"}]},"EV_BATTLE":{"title":"开战事件名","desc":"60~110字交锋描述","choices":' + battleChoicesSchema + '},"keywordEvents":{"EV_K1":{"title":"事件名","desc":"60~110字描述","choices":[{"label":"卡名","desc":"说明","transition":"45~85字过渡衔接描写","target":"RES_1"}]},"EV_K2":{},"EV_K3":{}},"results":{"RES_1":{"title":"结局名","log":"90~160字结局播报"},"RES_2":{},"RES_3":{}}}'
+      '{"sceneTitle":"战局标题","EV_NEG":{"title":"交涉事件名","desc":"60~110字对峙描述","logPrefix":"25~45字对峙开端","choices":' + negotiationSchema + '},"EV_BATTLE":{"title":"开战事件名","desc":"60~110字交锋描述","choices":' + battleChoicesSchema + '},"keywordEvents":' + keywordEventsSchema + ',"results":{"RES_1":{"title":"结局名","log":"90~160字剧情收束"},"RES_2":{"title":"结局名","log":"90~160字剧情收束"},"RES_3":{"title":"结局名","log":"90~160字剧情收束"}}}'
     ].join('\n');
 
     const usr = [
@@ -372,9 +401,12 @@
         base: t.base,
         keyword: t.keyword,
         label: t.label,
-        title: String(rObj.title || (t.base + ' · ' + t.keyword)),
-        log: String(rObj.log || ('战局最终走向了「' + t.label + '」。'))
+        title: String(rObj.title || '尘埃落定'),
+        log: typeof rObj.log === 'string' ? rObj.log.trim() : ''
       };
+      if (!results[t.id].log || results[t.id].log === '战局最终走向了「' + t.label + '」。') {
+        throw new Error('战斗结果 ' + t.id + ' 缺少有效的剧情收束描写，请重新推演');
+      }
     });
 
     // 2. EV_NEG (1 fixed EV_BATTLE + 1 direct card per B_FAIL target)
@@ -392,8 +424,8 @@
     failTargets.forEach((ft) => {
       const matched = rawNegChoices.find((c) => c && (c.target === ft.id || c.target === ('r' + ft.id.slice(-1))));
       negChoices.push({
-        label: String((matched && matched.label) || ('放弃抵抗 · ' + ft.keyword)),
-        desc: String((matched && matched.desc) || ('在交涉阶段直接示弱退让，局势滑向「' + ft.label + '」。')),
+        label: String((matched && matched.label) || '放下戒备'),
+        desc: String((matched && matched.desc) || '缓缓垂下双手，尝试让对方停下逼近的脚步。'),
         transition: String((matched && (matched.transition || matched.log)) || '你缓缓垂下防备姿态，交涉当场急转直下，敌方步步逼近将你彻底压制。'),
         target: ft.id,
         iconKey: pickIconKey(ft.keyword, '战败')
@@ -474,7 +506,7 @@
           ? targetByKeyId[tgt].keyword
           : (targetByResId[tgt] ? targetByResId[tgt].keyword : t.keyword);
         return {
-          label: String((c && c.label) || (t.keyword + '抉择 ' + (j + 1))),
+          label: String((c && c.label) || ('临机应变 ' + (j + 1))),
           desc: String((c && c.desc) || '抓住眼前瞬间做出应对。'),
           transition: String((c && (c.transition || c.log)) || '你果断出手，这一步瞬间撬动了眼前的战局走向。'),
           target: tgt,
@@ -484,7 +516,7 @@
       if (!cleaned.some((c) => validResIds.has(c.target))) {
         if (cleaned.length >= 3) cleaned[cleaned.length - 1].target = t.id;
         else cleaned.push({
-          label: '定鼎一击 · ' + t.keyword,
+          label: '定鼎一击',
           desc: '顺着当前局势顺水推舟，一锤定音。',
           transition: '局势在这一瞬彻底尘埃落定，双方胜负已然分晓。',
           target: t.id,
@@ -498,8 +530,8 @@
         baseCode: t.baseCode,
         base: t.base,
         keyword: t.keyword,
-        title: String(rawK.title || ('关键节点 · ' + t.keyword)),
-        desc: String(rawK.desc || ('战局围绕「' + t.keyword + '」骤然收紧，你的下一手将决定最终走向。')),
+        title: String(rawK.title || '瞬息之间'),
+        desc: String(rawK.desc || '交锋间隙稍纵即逝，你必须立刻决定接下来的行动。'),
         choices: cleaned
       };
     });
@@ -568,7 +600,7 @@
           list = [fallback];
         } else {
           list = [{
-            label: '收束局势 · ' + node.keyword,
+            label: '收束局势',
             desc: '顺着眼下局势顺水推舟，迎来最终结果。',
             transition: '双方动作在瞬间定格，这场交锋终于分出了结果。',
             target: node.resultId,
@@ -656,6 +688,54 @@
   }
 
   // 最终战报：严格按 1.交涉阶段（含开战/失败过渡） → 2.交锋经过（含每步过渡） → 3.战斗结果 组合
+  function validateBattleData(raw, targets, maxChainLength) {
+    const obj = typeof raw === 'string' ? extractJsonObject(raw) : raw;
+    const requireText = (value, field) => {
+      if (typeof value !== 'string' || !value.trim()) throw new Error(field + ' 缺少正文');
+    };
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('回复缺少战斗 JSON 对象');
+    const nodes = [
+      ['EV_NEG', obj.EV_NEG], ['EV_BATTLE', obj.EV_BATTLE],
+      ...targets.map((target) => [target.keyId, obj.keywordEvents && obj.keywordEvents[target.keyId]])
+    ];
+    const validTargets = new Set(['EV_BATTLE', ...targets.map((t) => t.keyId), ...targets.map((t) => t.id)]);
+    const bases = new Set(targets.map((t) => t.baseCode));
+    for (const [id, node] of nodes) {
+      requireText(node && node.title, id + '.title');
+      requireText(node && node.desc, id + '.desc');
+      if (!Array.isArray(node.choices) || !node.choices.length) throw new Error(id + ' 缺少选项');
+      const expectedCount = id === 'EV_NEG' ? 1 + targets.filter((t) => t.baseCode === 'B_FAIL').length
+        : (id === 'EV_BATTLE' && bases.size > 1 ? bases.size : 3);
+      if (node.choices.length !== expectedCount) throw new Error(id + ' 选项数量应为 ' + expectedCount);
+      for (const choice of node.choices) {
+        requireText(choice && choice.label, id + '.label');
+        requireText(choice && choice.desc, id + '.choice.desc');
+        requireText(choice && choice.transition, id + '.transition');
+        if (id === 'EV_BATTLE') {
+          if (!bases.has(choice.baseCode)) throw new Error(id + ' 选项基础导向无效');
+        } else if (!validTargets.has(choice.target) || choice.target === id ||
+          (id !== 'EV_NEG' && choice.target === 'EV_BATTLE') ||
+          (id === 'EV_NEG' && choice.target !== 'EV_BATTLE' && !targets.some((t) => t.baseCode === 'B_FAIL' && t.id === choice.target))) {
+          throw new Error(id + ' 选项跳转目标无效');
+        }
+      }
+    }
+    requireText(obj.EV_NEG.logPrefix, 'EV_NEG.logPrefix');
+    if ([...bases].some((base) => !obj.EV_BATTLE.choices.some((choice) => choice.baseCode === base))) {
+      throw new Error('开战事件未覆盖本局基础导向');
+    }
+    if (!obj.EV_NEG.choices.some((choice) => choice.target === 'EV_BATTLE')) throw new Error('交涉事件缺少开战选项');
+    for (const target of targets) {
+      const result = obj.results && obj.results[target.id];
+      requireText(result && result.title, target.id + '.title');
+      requireText(result && result.log, target.id + '.log');
+      if (!obj.keywordEvents[target.keyId].choices.some((choice) => choice.target === target.id)) {
+        throw new Error(target.keyId + ' 缺少直达对应结果的选项');
+      }
+    }
+    return normalizeBattleData(obj, targets, maxChainLength);
+  }
+
   function buildEditableReport(opts) {
     const res = opts.result || {};
     const logs = opts.logs || {};
@@ -674,6 +754,7 @@
     BASE_CODES,
     CODE_TO_BASE,
     ORIENTATION_POOLS,
+    ATTITUDE_WEIGHT_KEYS,
     ALL_KEYWORDS,
     KEYWORD_GLOSSARY,
     LEVEL_POWER,
@@ -684,6 +765,7 @@
     buildPreGenMessages,
     normalizeBattleData,
     createBattleSession,
+    validateBattleData,
     buildEditableReport
   };
 })();

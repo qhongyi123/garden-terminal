@@ -800,11 +800,15 @@
         '</div>';
     }
 
-    const combatPrepHtml = (!isGenerating && window.LPGardenCombatUI && window.LPGardenCombatUI.isPendingCombat())
+    const combatInlineStatus = window.LPGardenCombatUI && window.LPGardenCombatUI.isInlineStatus();
+    const combatPrepHtml = ((!isGenerating || combatInlineStatus) && window.LPGardenCombatUI && window.LPGardenCombatUI.isPendingCombat())
       ? window.LPGardenCombatUI.renderPreBattleCardHtml()
       : '';
+    const combatStatusFloor = combatPrepHtml && combatInlineStatus
+      ? state.messages.findLastIndex((message) => !message.isUser)
+      : -1;
 
-    stream.innerHTML = state.messages.map((m) => {
+    stream.innerHTML = state.messages.map((m, messageIndex) => {
       const idx = Number(m.index);
       const swCnt = Number(m.swipeCount) || 1;
       const swId = Number(m.swipeId) || 0;
@@ -826,9 +830,10 @@
           (m.sendDate ? '<span>' + esc(m.sendDate) + '</span>' : '') +
         '</div>' +
         bubbleHtml +
+        (messageIndex === combatStatusFloor ? combatPrepHtml : '') +
         acts +
       '</article>';
-    }).join('') + bottomStatusHtml + combatPrepHtml;
+    }).join('') + bottomStatusHtml + (combatStatusFloor < 0 ? combatPrepHtml : '');
 
     if (combatPrepHtml && window.LPGardenCombatUI) {
       window.LPGardenCombatUI.bindPreBattleEvents(stream);
@@ -923,7 +928,13 @@
         getHost: () => portalEl,
         getBridge: () => hudCtxRef && hudCtxRef.bridge,
         showToast: (msg) => { if (hudCtxRef && hudCtxRef.showToast) hudCtxRef.showToast(msg); },
-        getRecentPlot: () => state.messages.slice(-4).map((m) => (m.name || '') + '：' + String(m.text || '').slice(0, 400)).join('\n\n'),
+        getRecentPlot: () => state.messages.slice(-6).map((m) => {
+          const clean = String(m.text || '')
+            .replace(/<UpdateVariable>[\s\S]*?<\/UpdateVariable>/gi, '')
+            .replace(/<thinking>[\s\S]*?<\/thinking>/gi, '')
+            .trim();
+          return (m.name || '') + '：' + (clean.length > 1400 ? clean.slice(-1400) : clean);
+        }).filter(Boolean).join('\n\n'),
         onRefresh: () => { if (isOpen) paint(true); },
         onSendReport: sendReportAsUser
       });

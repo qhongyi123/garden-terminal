@@ -38,18 +38,24 @@
     phase: 'idle', // 'idle' | 'loading' | 'events' | 'result' | 'error'
     selectedAttitude: '稳重周全',
     customAttitude: '',
+    customAttitudes: [],
+    customWeights: {},
     selectedCommand: '统筹协同',
     customCommand: '',
     battle: null,
     session: null,
     reportDraft: '',
     errorMsg: '',
+    retrying: false,
     sendingReport: false,
     pickingAnim: false
   };
 
   let modalEl = null;
   let callbacks = null;
+  let generationId = 0;
+  let attitudeDialog = null;
+  const CUSTOM_ATTITUDES_KEY = 'lp_combat_custom_attitudes_v1';
 
   function getEng() {
     return window.LPGardenCombatEngine || null;
@@ -67,6 +73,67 @@
     return String(cState.customCommand || '').trim() || cState.selectedCommand || '统筹协同';
   }
 
+  function closeAttitudeDialog() {
+    if (attitudeDialog) attitudeDialog.remove();
+    attitudeDialog = null;
+  }
+
+  function openAttitudeDialog() {
+    closeAttitudeDialog();
+    const eng = getEng();
+    const keys = eng.ATTITUDE_WEIGHT_KEYS || Array.from(new Set(Object.values(eng.ORIENTATION_POOLS).flat()));
+    const host = callbacks?.getHost?.();
+    if (!host) return;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'eg-cb-attitude-dialog';
+    dialog.setAttribute('aria-labelledby', 'eg-cb-attitude-title');
+    const options = '<option value="">不选择</option>' + keys.map((key) =>
+      '<option value="' + esc(key) + '">' + esc(key) + '</option>').join('');
+    dialog.innerHTML = '<form class="eg-cb-attitude-form">' +
+      '<h3 id="eg-cb-attitude-title">自定义战斗态度</h3>' +
+      '<label>态度名称<input class="eg-cb-in" name="attitude-name" maxlength="40" required autocomplete="off"></label>' +
+      '<p>最多选择三个不同关键词，也可以只选一个。态度权重按比例生效，数值越大越倾向该关键词。</p>' +
+      '<div class="eg-cb-weight-grid"><span>关键词</span><span>态度权重</span>' +
+      [0, 1, 2].map((index) => '<select class="eg-cb-in" name="keyword-' + index + '" aria-label="第' + (index + 1) + '个倾向">' + options + '</select>' +
+        '<input class="eg-cb-in" type="number" name="weight-' + index + '" min="1" step="1" value="1" aria-label="第' + (index + 1) + '个倾向权重">').join('') +
+      '</div><p class="eg-cb-attitude-error" role="alert"></p>' +
+      '<div class="eg-cb-ftr"><button type="button" class="eg-cb-hud-btn" data-attitude-cancel>取消</button>' +
+      '<button type="submit" class="eg-cb-hud-btn is-primary">保存并选用</button></div></form>';
+    host.appendChild(dialog);
+    attitudeDialog = dialog;
+    const form = dialog.querySelector('form');
+    const error = dialog.querySelector('[role="alert"]');
+    dialog.querySelector('[data-attitude-cancel]').onclick = closeAttitudeDialog;
+    dialog.addEventListener('cancel', (event) => { event.preventDefault(); closeAttitudeDialog(); });
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      const label = form.elements.namedItem('attitude-name').value.trim();
+      const weights = {};
+      if (!label) { error.textContent = '请填写态度名称'; return; }
+      if (eng.COMBAT_ATTITUDES.some((entry) => entry.label === label) ||
+          cState.customAttitudes.some((entry) => entry.label === label)) {
+        error.textContent = '这个态度名称已经存在'; return;
+      }
+      for (let index = 0; index < 3; index++) {
+        const key = form.elements.namedItem('keyword-' + index).value;
+        if (!key) continue;
+        const weight = Number(form.elements.namedItem('weight-' + index).value);
+        if (!keys.includes(key)) { error.textContent = '请选择有效的关键词'; return; }
+        if (Object.hasOwn(weights, key)) { error.textContent = '请为每一项选择不同的词'; return; }
+        if (!Number.isSafeInteger(weight) || weight <= 0) { error.textContent = '态度权重须为正整数'; return; }
+        weights[key] = weight;
+      }
+      if (!Object.keys(weights).length) { error.textContent = '请至少选择一个词并设置态度权重'; return; }
+      cState.customAttitudes.push({ label, weights });
+      cState.customAttitude = label;
+      cState.customWeights = { ...weights };
+      try { localStorage.setItem(CUSTOM_ATTITUDES_KEY, JSON.stringify(cState.customAttitudes)); } catch (_) {}
+      closeAttitudeDialog();
+      callbacks?.onRefresh?.();
+    };
+    dialog.showModal();
+  }
+
   function renderTeamChips(teamObj, cls) {
     const entries = Object.entries(teamObj || {});
     if (!entries.length) return '<span class="eg-cb-empty">待定</span>';
@@ -78,11 +145,25 @@
   function renderPreBattleCardHtml() {
     const eng = getEng();
     if (!eng || !isPendingCombat()) return '';
+    if (isInlineStatus()) {
+      const loading = cState.phase === 'loading';
+      const message = loading
+        ? (cState.retrying ? '回复不合规，正在重试（第 2 次，共 2 次）…' : '正在推演战局事件图与结局…')
+        : cState.errorMsg;
+      return '<section class="eg-cb-prep eg-cb-generation" role="' + (loading ? 'status' : 'alert') + '" aria-live="polite">' +
+        '<div class="eg-cb-prep-title">' + (loading ? '战斗推演中' : '战斗推演失败') + '</div>' +
+        '<div class="eg-cb-generation-text">' + esc(message) + '</div>' +
+        (!loading ? '<div class="eg-cb-ftr"><button type="button" class="eg-cb-hud-btn" id="eg-cb-back-prep">返回迎战面板</button><button type="button" class="eg-cb-hud-btn" id="eg-cb-retry-gen">重新推演</button></div>' : '') +
+        '</section>';
+    }
     const gap = eng.evaluatePowerGap(cState.combat.allies, cState.combat.enemies, cState.user);
     const attBtns = eng.COMBAT_ATTITUDES.map((a) => {
       const on = !cState.customAttitude.trim() && cState.selectedAttitude === a.label;
       return '<button type="button" class="eg-cb-att is-' + a.tone + (on ? ' is-on' : '') + '" data-cb-att="' + esc(a.label) + '" title="' + esc(a.desc) + '">' + esc(a.label) + '</button>';
-    }).join('');
+    }).join('') + cState.customAttitudes.map((entry) =>
+      '<button type="button" class="eg-cb-att is-gray' + (cState.customAttitude === entry.label ? ' is-on' : '') +
+      '" data-cb-custom="' + esc(entry.label) + '">' + esc(entry.label) + '</button>').join('') +
+      '<button type="button" class="eg-cb-att is-green eg-cb-att-add" id="eg-cb-add-att" aria-label="添加自定义战斗态度">＋</button>';
     const cmdHtml = gap.isMultiAlly
       ? '<div class="eg-cb-group">' +
           '<div class="eg-cb-lbl">指挥态度（多人队伍）</div>' +
@@ -109,7 +190,6 @@
         '<div class="eg-cb-group">' +
           '<div class="eg-cb-lbl">战斗态度</div>' +
           '<div class="eg-cb-pills">' + attBtns + '</div>' +
-          '<input type="text" class="eg-cb-in" id="eg-cb-custom-att" placeholder="或自定义战斗态度（如：假装不敌诱敌深入）…" value="' + esc(cState.customAttitude) + '">' +
         '</div>' +
         cmdHtml +
         '<div class="eg-cb-prep-ftr">' +
@@ -119,27 +199,38 @@
     );
   }
 
+  function isInlineStatus() {
+    return cState.phase === 'loading' || cState.phase === 'error';
+  }
+
   function bindPreBattleEvents(container) {
     if (!container) return;
+    const back = container.querySelector('#eg-cb-back-prep');
+    if (back) back.onclick = () => { cState.phase = 'idle'; renderModal(); callbacks?.onRefresh?.(); };
+    const retry = container.querySelector('#eg-cb-retry-gen');
+    if (retry) retry.onclick = startBattle;
     const prep = container.querySelector('#eg-cb-prep');
     if (!prep) return;
     prep.querySelectorAll('[data-cb-att]').forEach((btn) => {
       btn.onclick = () => {
         cState.selectedAttitude = btn.getAttribute('data-cb-att') || '稳重周全';
         cState.customAttitude = '';
-        const inp = prep.querySelector('#eg-cb-custom-att');
-        if (inp) inp.value = '';
+        cState.customWeights = {};
+        callbacks?.onRefresh?.();
         prep.querySelectorAll('[data-cb-att]').forEach((b) => b.classList.toggle('is-on', b === btn));
       };
     });
-    const attIn = prep.querySelector('#eg-cb-custom-att');
-    if (attIn) {
-      attIn.oninput = () => {
-        cState.customAttitude = attIn.value;
-        const hasCustom = Boolean(attIn.value.trim());
-        prep.querySelectorAll('[data-cb-att]').forEach((b) => b.classList.toggle('is-on', !hasCustom && b.getAttribute('data-cb-att') === cState.selectedAttitude));
+    const addAttitude = prep.querySelector('#eg-cb-add-att');
+    if (addAttitude) addAttitude.onclick = openAttitudeDialog;
+    prep.querySelectorAll('[data-cb-custom]').forEach((button) => {
+      button.onclick = () => {
+        const entry = cState.customAttitudes.find((item) => item.label === button.getAttribute('data-cb-custom'));
+        if (!entry) return;
+        cState.customAttitude = entry.label;
+        cState.customWeights = { ...entry.weights };
+        callbacks?.onRefresh?.();
       };
-    }
+    });
     prep.querySelectorAll('[data-cb-cmd]').forEach((btn) => {
       btn.onclick = () => {
         cState.selectedCommand = btn.getAttribute('data-cb-cmd') || '统筹协同';
@@ -187,40 +278,13 @@
     const host = callbacks.getHost();
     const modal = ensureModal(host);
     if (!modal) return;
-    if (cState.phase === 'idle') {
+    if (cState.phase === 'idle' || isInlineStatus()) {
       modal.style.display = 'none';
       modal.innerHTML = '';
       return;
     }
     modal.style.display = 'flex';
     const eng = getEng();
-
-    if (cState.phase === 'loading') {
-      modal.innerHTML =
-        '<div class="eg-cb-stage is-center">' +
-          '<div class="eg-cb-spinner" aria-hidden="true">' + (ICONS['02'] || '⚔️') + '</div>' +
-          '<div class="eg-cb-load-title">正在推演战局事件图与结局…</div>' +
-          '<div class="eg-cb-load-sub">战斗态度：' + esc(getEffectiveAttitude()) + '</div>' +
-        '</div>';
-      return;
-    }
-
-    if (cState.phase === 'error') {
-      modal.innerHTML =
-        '<div class="eg-cb-stage">' +
-          '<div class="eg-cb-event-bar">' +
-            '<div class="eg-cb-event-title">▲ 战局推演失败</div>' +
-            '<div class="eg-cb-err">' + esc(cState.errorMsg || '内置 API 返回异常，请检查 System API 配置') + '</div>' +
-          '</div>' +
-          '<div class="eg-cb-ftr">' +
-            '<button type="button" class="eg-cb-hud-btn" id="eg-cb-back-prep">返回迎战面板</button>' +
-            '<button type="button" class="eg-cb-hud-btn is-primary" id="eg-cb-retry-gen">↻ 重新推演</button>' +
-          '</div>' +
-        '</div>';
-      modal.querySelector('#eg-cb-back-prep').onclick = () => { cState.phase = 'idle'; renderModal(); };
-      modal.querySelector('#eg-cb-retry-gen').onclick = startBattle;
-      return;
-    }
 
     if (cState.phase === 'events' && cState.session && cState.battle) {
       const ses = cState.session;
@@ -237,15 +301,12 @@
       const cardsHtml = choices.map((ch, idx) => {
         const iconSvg = pickIconSvg(ch.iconKey, st.stepsTaken + idx);
         const code = 'ACT-0' + (idx + 1);
-        const cardTag = st.currentNode === 'EV_NEG'
-          ? (ch.target === 'EV_BATTLE' ? '开战' : '交涉')
-          : (st.currentNode === 'EV_BATTLE' ? (ch.base || '交锋') : (ev.keyword || '抉择'));
         return (
           '<button type="button" class="eg-gh-card" data-cb-pick="' + idx + '" style="--del:' + (idx * 60) + 'ms">' +
             '<span class="eg-gh-card-shadow"></span>' +
             '<div class="eg-gh-card-face">' +
               '<span class="eg-gh-c tl"></span><span class="eg-gh-c tr"></span><span class="eg-gh-c bl"></span><span class="eg-gh-c br"></span>' +
-              '<div class="eg-gh-card-top"><span>' + code + '</span><span class="eg-gh-card-tag">' + esc(cardTag) + '</span></div>' +
+              '<div class="eg-gh-card-top"><span>' + code + '</span></div>' +
               '<div class="eg-gh-card-icon">' + iconSvg + '</div>' +
               '<div class="eg-gh-card-title">' + esc(ch.label) + '</div>' +
               '<div class="eg-gh-card-sep"></div>' +
@@ -307,7 +368,6 @@
           '<div class="eg-cb-event-bar">' +
             '<div class="eg-cb-event-head">' +
               '<div class="eg-cb-event-title">战斗结算 · ' + esc(out.title) + '</div>' +
-              '<span class="eg-cb-stage-tag">' + esc(out.base) + ' · ' + esc(out.keyword) + '</span>' +
             '</div>' +
             (lastTrans ? '<div class="eg-cb-fb-line">▸ 过渡衔接：' + esc(lastTrans) + '</div>' : '') +
             '<div class="eg-cb-event-desc">' + esc(out.log) + '</div>' +
@@ -317,11 +377,10 @@
               '<span class="eg-gh-card-shadow"></span>' +
               '<div class="eg-gh-card-face">' +
                 '<span class="eg-gh-c tl"></span><span class="eg-gh-c tr"></span><span class="eg-gh-c bl"></span><span class="eg-gh-c br"></span>' +
-                '<div class="eg-gh-card-top"><span>OUTCOME</span><span class="eg-gh-card-tag">' + esc(out.base) + '</span></div>' +
+                '<div class="eg-gh-card-top"><span>OUTCOME</span></div>' +
                 '<div class="eg-gh-card-icon">' + resIconSvg + '</div>' +
                 '<div class="eg-gh-card-title">' + esc(out.title) + '</div>' +
                 '<div class="eg-gh-card-sep"></div>' +
-                '<div class="eg-gh-kw-list"><span class="eg-gh-kw">' + esc(out.base) + '</span><span class="eg-gh-kw">' + esc(out.keyword) + '</span></div>' +
                 '<div class="eg-gh-card-foot">' + SPROUT_MINI + '<span>GARDEN SEAL</span></div>' +
               '</div>' +
             '</div>' +
@@ -386,19 +445,23 @@
   async function startBattle() {
     const eng = getEng();
     const bridge = callbacks && callbacks.getBridge ? callbacks.getBridge() : null;
-    if (!eng || !bridge) return;
+    if (!eng || !bridge || cState.phase === 'loading') return;
+    const runId = ++generationId;
+    const refresh = () => { renderModal(); callbacks?.onRefresh?.(); };
     cState.phase = 'loading';
+    cState.retrying = false;
     cState.errorMsg = '';
     cState.battle = null;
     cState.session = null;
     cState.pickingAnim = false;
-    renderModal();
+    refresh();
 
     try {
       if (window.LPHudPresetData) {
         const snapshot = await bridge.request('state:snapshot', {});
         await window.LPHudPresetData.ensureBuiltins({ snapshot, bridge });
       }
+      if (runId !== generationId) return;
       const recentPlot = callbacks && callbacks.getRecentPlot ? callbacks.getRecentPlot() : '';
       const gap = eng.evaluatePowerGap(cState.combat.allies, cState.combat.enemies, cState.user);
       const req = eng.buildPreGenMessages({
@@ -406,21 +469,31 @@
         user: cState.user,
         recentPlot,
         combatAttitude: getEffectiveAttitude(),
+        attitudeWeights: cState.customAttitude ? cState.customWeights : undefined,
         commandAttitude: gap.isMultiAlly ? getEffectiveCommand() : ''
       });
-      const res = await bridge.request('api:call', {
-        messages: req.messages,
-        options: { tier: 'main', useActivePreset: true }
-      });
-      const text = res && typeof res.text === 'string' ? res.text : '';
-      cState.battle = eng.normalizeBattleData(text, req.targets, req.gap.maxChainLength);
+      let messages = req.messages;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const res = await bridge.request('api:call', { messages, options: { tier: 'main', useActivePreset: true } });
+        if (runId !== generationId) return;
+        try {
+          cState.battle = eng.validateBattleData(res && res.text, req.targets, req.gap.maxChainLength);
+          break;
+        } catch (validationError) {
+          if (attempt === 1) throw new Error('重试后回复仍不合规，建议更换预设或 API。具体原因：' + validationError.message);
+          cState.retrying = true;
+          refresh();
+          messages = req.messages.concat({ role: 'user', content: '上次回复未通过结构校验：' + validationError.message + '。请重新生成完整 JSON，保持本局组合和代号不变，填写全部事件、选项、过渡描写及三个结局正文。' });
+        }
+      }
       cState.session = eng.createBattleSession(cState.battle);
       cState.phase = 'events';
-      renderModal();
+      refresh();
     } catch (err) {
+      if (runId !== generationId) return;
       cState.phase = 'error';
       cState.errorMsg = (err && err.message) || '推演战局失败';
-      renderModal();
+      refresh();
     }
   }
 
@@ -438,9 +511,21 @@
 
   function init(cbs) {
     callbacks = cbs || null;
+    try {
+      const stored = JSON.parse(localStorage.getItem(CUSTOM_ATTITUDES_KEY) || '[]');
+      const keys = getEng()?.ATTITUDE_WEIGHT_KEYS || Object.values(getEng()?.ORIENTATION_POOLS || {}).flat();
+      cState.customAttitudes = Array.isArray(stored) ? stored.filter((entry) => {
+        const pairs = Object.entries(entry?.weights || {});
+        return typeof entry?.label === 'string' && entry.label.trim() && pairs.length > 0 && pairs.length <= 3 &&
+          pairs.every(([key, weight]) => keys.includes(key) && Number.isSafeInteger(weight) && weight > 0);
+      }) : [];
+    } catch (_) {}
+
   }
 
   function teardown() {
+    generationId++;
+    closeAttitudeDialog();
     cState.phase = 'idle';
     modalEl = null;
   }
@@ -450,6 +535,7 @@
     teardown,
     syncFromMvu,
     isPendingCombat,
+    isInlineStatus,
     renderPreBattleCardHtml,
     bindPreBattleEvents,
     renderModal
