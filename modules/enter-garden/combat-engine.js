@@ -277,7 +277,7 @@
       '【敌方队伍】' + enemyList,
       '【主角状态】身体：' + (user.bodyState || '正常') + '；能量余量：' + (user.doc ? (user.doc.energyRemain ?? 100) : 0) + '%；渴求值：' + (user.cravingVal || 0) + '%；欲望体：' + doNames + '；物品栏：' + invKeys,
       '【玩家战前态度】战斗态度：' + (opts.combatAttitude || '稳重周全') + (gap.isMultiAlly ? ('；指挥态度：' + (opts.commandAttitude || '统筹协同')) : ''),
-      '【近期剧情语境】\n' + String(opts.recentPlot || '刚遭遇敌对目标，冲突一触即发。').slice(0, 1200)
+      '【近期剧情语境】\n' + String(opts.recentPlot || '刚遭遇敌对目标，冲突一触即发。').slice(-4000)
     ].join('\n');
 
     return {
@@ -295,9 +295,38 @@
     const fence = str.match(/```(?:json)?\s*([\s\S]*?)```/i);
     const body = fence ? fence[1].trim() : str;
     const first = body.indexOf('{');
-    const last = body.lastIndexOf('}');
-    if (first < 0 || last <= first) throw new Error('模型未返回有效战斗 JSON');
-    return JSON.parse(body.slice(first, last + 1));
+    if (first < 0) throw new Error('模型未返回有效战斗 JSON');
+
+    // 字符串感知的大括号深度扫描：精准截到根对象闭合处，免疫模型末尾多吐一个 `}` 的常见错误
+    let depth = 0;
+    let inStr = false;
+    let escaped = false;
+    let endIdx = -1;
+    for (let i = first; i < body.length; i++) {
+      const ch = body[i];
+      if (inStr) {
+        if (escaped) { escaped = false; }
+        else if (ch === '\\') { escaped = true; }
+        else if (ch === '"') { inStr = false; }
+      } else {
+        if (ch === '"') { inStr = true; }
+        else if (ch === '{') { depth += 1; }
+        else if (ch === '}') {
+          depth -= 1;
+          if (depth === 0) { endIdx = i; break; }
+        }
+      }
+    }
+    const last = endIdx > first ? endIdx : body.lastIndexOf('}');
+    if (last <= first) throw new Error('模型未返回有效战斗 JSON');
+    const slice = body.slice(first, last + 1);
+    try {
+      return JSON.parse(slice);
+    } catch (_) {
+      // 轻度容错：清理对象/数组末尾多余逗号后重试
+      const repaired = slice.replace(/,\s*([}\]])/g, '$1');
+      return JSON.parse(repaired);
+    }
   }
 
   function pickIconKey(rawKey, fallback) {
@@ -630,26 +659,14 @@
   function buildEditableReport(opts) {
     const res = opts.result || {};
     const logs = opts.logs || {};
-    const lines = [];
-    lines.push('【战斗结算：' + (res.title || '战斗结束') + '（' + (res.label || ((res.base || '') + '-' + (res.keyword || ''))) + '）】');
-    lines.push('战斗态度：' + (opts.combatAttitude || '稳重周全') + (opts.commandAttitude ? (' / 指挥态度：' + opts.commandAttitude) : ''));
-
-    const negParts = [];
-    if (logs.negotiationPrefix) negParts.push(logs.negotiationPrefix);
-    if (logs.negotiationChoice) {
-      negParts.push('面对对峙，你选择了「' + logs.negotiationChoice.choiceLabel + '」：' + (logs.negotiationChoice.transition || ''));
-    }
-    if (negParts.length) {
-      lines.push('1. 交涉阶段：' + negParts.join(' '));
-    }
-
-    if (Array.isArray(logs.processLogs) && logs.processLogs.length) {
-      lines.push('2. 交锋经过：' + logs.processLogs.map((l) => '【' + l.choiceLabel + '】' + (l.transition || '')).join(' '));
-    }
-
-    lines.push((Array.isArray(logs.processLogs) && logs.processLogs.length ? '3. ' : '2. ') + '战斗结果：' + (res.log || ''));
-    lines.push('（请顺着以上战斗经过与最终结果继续推进后续剧情与状态变化）');
-    return lines.join('\n');
+    const paragraphs = [
+      logs.negotiationPrefix,
+      logs.negotiationChoice && logs.negotiationChoice.transition,
+      ...(Array.isArray(logs.processLogs) ? logs.processLogs.map((entry) => entry && entry.transition) : []),
+      res.log
+    ].filter((text) => typeof text === 'string' && text.trim()).map((text) => text.trim());
+    paragraphs.push('（请依据以上战斗经过与结果，沉浸式描写本场战斗，并自然衔接后续剧情与状态变化。）');
+    return paragraphs.join('\n\n');
   }
 
   window.LPGardenCombatEngine = {

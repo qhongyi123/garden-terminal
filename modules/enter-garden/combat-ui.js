@@ -326,7 +326,7 @@
               '</div>' +
             '</div>' +
             '<div class="eg-cb-report-box">' +
-              '<div class="eg-cb-edit-lbl">完整战报（1.交涉 → 2.交锋 → 3.结果，可自由修改后发送）：</div>' +
+              '<div class="eg-cb-edit-lbl">战斗剧情（可编辑后发送）</div>' +
               '<textarea class="eg-cb-report" id="eg-cb-report" rows="7">' + esc(cState.reportDraft) + '</textarea>' +
               '<div class="eg-cb-ftr">' +
                 '<button type="button" class="eg-cb-hud-btn" id="eg-cb-just-close"' + (cState.sendingReport ? ' disabled' : '') + '>仅结束并重置</button>' +
