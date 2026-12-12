@@ -63,6 +63,7 @@
     let vy = 0;
     let dragging = false;
     let pointerId = null;
+    let pressedBubble = null;
     let startX = 0;
     let startY = 0;
     let lastX = 0;
@@ -242,11 +243,13 @@
 
     const onPointerDown = (e) => {
       if (e.button !== undefined && e.button !== 0) return;
+      if (dragging) return;
       dragging = true;
       snapIdx = -1;
       if (snapDelayTimer) { clearTimeout(snapDelayTimer); snapDelayTimer = null; }
       if (wheelIdleTimer) { clearTimeout(wheelIdleTimer); wheelIdleTimer = null; }
       pointerId = e.pointerId;
+      pressedBubble = e.target && e.target.closest ? e.target.closest('.ef-hc-bubble') : null;
       startX = lastX = e.clientX;
       startY = lastY = e.clientY;
       movedDist = 0;
@@ -262,7 +265,7 @@
     };
 
     const onPointerMove = (e) => {
-      if (!dragging) return;
+      if (!dragging || e.pointerId !== pointerId) return;
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
       lastX = e.clientX;
@@ -282,8 +285,10 @@
     };
 
     const finishDrag = (e, cancelled) => {
-      if (!dragging) return;
+      if (!dragging || e.pointerId !== pointerId) return;
       dragging = false;
+      const btn = pressedBubble;
+      pressedBubble = null;
       if (viewport) {
         viewport.classList.remove('is-dragging');
         if (viewport.releasePointerCapture && pointerId !== null) {
@@ -291,8 +296,8 @@
         }
       }
       pointerId = null;
-      if (!cancelled && movedDist < 9 && e && e.target) {
-        const btn = e.target.closest ? e.target.closest('.ef-hc-bubble') : null;
+      const distance = Math.max(movedDist, Math.hypot((e.clientX ?? lastX) - startX, (e.clientY ?? lastY) - startY));
+      if (!cancelled && distance < 9) {
         if (btn) {
           const idx = Number(btn.getAttribute('data-hc-idx'));
           if (Number.isInteger(idx) && list[idx] && typeof onLaunch === 'function') {
@@ -306,6 +311,14 @@
 
     const onPointerUp = (e) => finishDrag(e, false);
     const onPointerCancel = (e) => finishDrag(e, true);
+    const onBubbleClick = (e) => {
+      // Pointer taps launch on release because capture retargets their click to the viewport.
+      // Native keyboard and accessibility activation still arrive as a zero-detail click.
+      if (e.detail !== 0 || e.pointerType || dragging || destroyed) return;
+      const idx = Number(e.currentTarget.getAttribute('data-hc-idx'));
+      if (list[idx] && typeof onLaunch === 'function') onLaunch(list[idx], idx);
+    };
+    bubbleEls.forEach((bubble) => bubble.addEventListener('click', onBubbleClick));
 
     const onWheel = (e) => {
       e.preventDefault();
@@ -326,6 +339,7 @@
       viewport.addEventListener('pointermove', onPointerMove);
       viewport.addEventListener('pointerup', onPointerUp);
       viewport.addEventListener('pointercancel', onPointerCancel);
+      viewport.addEventListener('lostpointercapture', onPointerCancel);
       viewport.addEventListener('wheel', onWheel, { passive: false });
     }
 
@@ -334,6 +348,7 @@
 
     return function destroy() {
       destroyed = true;
+      bubbleEls.forEach((bubble) => bubble.removeEventListener('click', onBubbleClick));
       if (snapDelayTimer) { clearTimeout(snapDelayTimer); snapDelayTimer = null; }
       if (wheelIdleTimer) { clearTimeout(wheelIdleTimer); wheelIdleTimer = null; }
       if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
@@ -342,6 +357,7 @@
         viewport.removeEventListener('pointermove', onPointerMove);
         viewport.removeEventListener('pointerup', onPointerUp);
         viewport.removeEventListener('pointercancel', onPointerCancel);
+        viewport.removeEventListener('lostpointercapture', onPointerCancel);
         viewport.removeEventListener('wheel', onWheel);
       }
     };

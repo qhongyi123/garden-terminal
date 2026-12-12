@@ -922,6 +922,17 @@
 
   async function render(_bodyEl, ctx) {
     hudCtxRef = ctx;
+    if (isOpen && portalEl && portalEl.parentNode) {
+      if (closeTimer) {
+        clearTimeout(closeTimer);
+        closeTimer = null;
+        portalEl.classList.remove('is-closing');
+        setFocus(true);
+      }
+      syncOrient();
+      paint(false);
+      return;
+    }
     isOpen = true;
     state.view = 'hub';
     state.optimizeFloor = -1;

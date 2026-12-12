@@ -1154,3 +1154,20 @@
   min-height: 0;
   padding-bottom: max(16px, env(safe-area-inset-bottom));
 }
+
+/* Keep the Enter Garden transition on one stable surface in mobile WebViews. */
+@media (hover: none), (pointer: coarse), (max-width: 960px), (max-height: 540px) {
+  #eg-app-portal:not(.is-chat-mode) > .ef-stub-bg {
+    animation: none;
+    opacity: 1;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: radial-gradient(circle at 50% 45%, #183b29 0%, #0a1610 100%);
+  }
+  #eg-app-portal.is-entering .eg-win {
+    animation: none;
+    transform: none;
+    opacity: 1;
+  }
+  #eg-app-portal .eg-win { will-change: auto; }
+}
