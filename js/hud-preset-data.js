@@ -37,28 +37,20 @@
 
   function normalizePresetData(raw) {
     if (!raw || typeof raw !== 'object') return null;
-    const out = {};
+    const out = cloneData(raw);
+    out.phonePresetVersion = 3;
+    delete out.prompt_order;
     SAMPLER_FIELDS.forEach((f) => {
       if (raw[f.key] !== undefined && raw[f.key] !== null) out[f.key] = raw[f.key];
     });
 
     const rawPrompts = Array.isArray(raw.prompts) ? raw.prompts : [];
-    const enabledById = {};
-    let bestOrder = [];
-    if (Array.isArray(raw.prompt_order)) {
-      for (let a = 0; a < raw.prompt_order.length; a++) {
-        const po = raw.prompt_order[a];
-        if (!po || !Array.isArray(po.order)) continue;
-        if (po.order.length >= bestOrder.length) bestOrder = po.order;
-        for (let b = 0; b < po.order.length; b++) {
-          const e = po.order[b];
-          if (!e || !e.identifier) continue;
-          enabledById[e.identifier] = enabledById[e.identifier] === undefined
-            ? Boolean(e.enabled)
-            : (enabledById[e.identifier] || Boolean(e.enabled));
-        }
-      }
-    }
+    const groups = Array.isArray(raw.prompt_order) ? raw.prompt_order.filter(g => Array.isArray(g?.order)) : [];
+    const selected = groups.find(g => Number(g.character_id) === 100001)
+      || groups.find(g => Number(g.character_id) === 100000) || groups[0];
+    const bestOrder = selected?.order || [];
+    const enabledById = Object.create(null);
+    for (const item of bestOrder) if (item?.identifier) enabledById[item.identifier] = item.enabled === true;
 
     const orderRank = new Map();
     bestOrder.forEach((e, idx) => {
@@ -69,11 +61,12 @@
     for (let i = 0; i < rawPrompts.length; i++) {
       const p = rawPrompts[i];
       if (!p || typeof p !== 'object') continue;
-      const identifier = p.identifier || genId('e');
+      const identifier = p.identifier || p.id || genId('e');
       const enabled = enabledById[identifier] !== undefined
         ? enabledById[identifier]
-        : (p.enabled !== undefined ? Boolean(p.enabled) : false);
+        : (!selected && p.enabled !== false);
       normalized.push({
+        ...cloneData(p),
         identifier,
         name: String(p.name || '(未命名)'),
         role: p.role || 'system',
@@ -130,6 +123,28 @@
     if (list.length !== beforeLen) {
       changed = true;
       if (activeId === 'builtin-gemini-garden') activeId = null;
+    }
+
+    for (const preset of list) {
+      if (preset.data?.phonePresetVersion === 3) continue;
+      const builtin = PRELOADED_PRESETS.find(item => item.id === preset.id);
+      if (builtin && typeof fetch === 'function') {
+        const response = await fetch(builtin.file, { cache: 'no-store' });
+        if (!response.ok) throw new Error('预设升级失败，请重试');
+        const fresh = normalizePresetData(await response.json());
+        const old = new Map((preset.data?.prompts || []).map(p => [p.identifier || p.id, p]));
+        fresh.prompts = fresh.prompts.map(p => {
+          const edited = old.get(p.identifier);
+          return edited ? { ...p, name: edited.name, role: edited.role, content: edited.content } : p;
+        });
+        const known = new Set(fresh.prompts.map(p => p.identifier));
+        fresh.prompts.push(...(preset.data?.prompts || []).filter(p => !known.has(p.identifier || p.id)));
+        for (const field of SAMPLER_FIELDS) {
+          if (preset.data?.[field.key] !== undefined) fresh[field.key] = preset.data[field.key];
+        }
+        preset.data = fresh;
+        changed = true;
+      }
     }
 
     let alreadySeeded = false;

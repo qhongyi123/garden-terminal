@@ -10,90 +10,6 @@
     maple: '枫叶总部（加拿大）：极寒外勤、边防补给、社畜式温和吐槽与表面礼貌暗里涩气的反差萌，语气亲切接地气。'
   };
 
-  function processPresetMacros(text, varMap) {
-    if (!text) return '';
-    return String(text)
-      .replace(/<!--[\s\S]*?-->/g, '')
-      .replace(/\{\{\/\/[\s\S]*?\}\}/g, '')
-      .replace(/\{\{setvar::([^{}]+?)::([\s\S]*?)\}\}|\{\{getvar::([^{}]+?)\}\}/g, (_, sn, sv, gn) => {
-        if (sn !== undefined) { varMap[sn] = sv; return ''; }
-        return varMap[gn] !== undefined ? varMap[gn] : '';
-      })
-      .replace(/\{\{trim\}\}/g, '');
-  }
-
-  function pushMerged(messages, role, content) {
-    if (!content) return;
-    const last = messages.length ? messages[messages.length - 1] : null;
-    if (last && last.role === role) last.content += '\n\n' + content;
-    else messages.push({ role, content });
-  }
-
-  function buildPresetMessages(presetData, worldBook, appSystemText, appUserText) {
-    if (!presetData || !Array.isArray(presetData.prompts) || !presetData.prompts.length) {
-      const msgs = [];
-      pushMerged(msgs, 'system', '你是《花园巡防官》虚构世界观内网论坛的内容生成引擎。你的唯一职责是输出合法的纯 JSON 论坛数据，严格遵守世界观物理法则与真实论坛网感。');
-      pushMerged(msgs, 'system', worldBook);
-      pushMerged(msgs, 'system', appSystemText);
-      pushMerged(msgs, 'user', appUserText);
-      return msgs;
-    }
-    const byId = Object.create(null);
-    for (const ep of presetData.prompts) if (ep && ep.identifier) byId[ep.identifier] = ep;
-    let orderList = null;
-    if (Array.isArray(presetData.prompt_order) && presetData.prompt_order.length) {
-      let best = presetData.prompt_order[0];
-      for (const cur of presetData.prompt_order) {
-        if (cur && cur.order && cur.order.length > ((best && best.order) ? best.order.length : 0)) best = cur;
-      }
-      orderList = (best && Array.isArray(best.order)) ? best.order : null;
-    }
-    if (!orderList) orderList = presetData.prompts.map((x) => ({ identifier: x.identifier, enabled: x.enabled }));
-
-    const varMap = Object.create(null);
-    const messages = [];
-    let wbDone = false;
-    let appDone = false;
-    for (const item of orderList) {
-      if (!item || !item.identifier) continue;
-      const p = byId[item.identifier];
-      if (!p) continue;
-      const isWb = p.identifier === 'worldInfoBefore' || /角色定义之前|worldInfoBefore/i.test(p.name || '');
-      const isSlot = p.identifier === 'chatHistory';
-      if (isWb && !wbDone) { pushMerged(messages, 'system', worldBook); wbDone = true; }
-      const enabled = item.enabled !== undefined ? item.enabled : (p.enabled !== false);
-      if (enabled === false) continue;
-      const c = typeof p.content === 'string' ? processPresetMacros(p.content, varMap).trim() : '';
-      if (c) {
-        let role = p.role === 'model' ? 'assistant' : p.role;
-        if (role !== 'user' && role !== 'assistant') role = 'system';
-        pushMerged(messages, role, c);
-      }
-      if (isSlot && !appDone) {
-        pushMerged(messages, 'system', appSystemText);
-        pushMerged(messages, 'user', appUserText);
-        appDone = true;
-      }
-    }
-    if (!wbDone) pushMerged(messages, 'system', worldBook);
-    if (!appDone) {
-      pushMerged(messages, 'system', appSystemText);
-      pushMerged(messages, 'user', appUserText);
-    }
-    return messages;
-  }
-
-  function buildPresetApiOptions(presetData) {
-    const opts = { maxTokens: 8192 };
-    if (!presetData) return opts;
-    if (presetData.temperature != null) opts.temperature = Number(presetData.temperature);
-    if (presetData.top_p != null) opts.topP = Number(presetData.top_p);
-    if (presetData.top_k != null && Number(presetData.top_k) > 0) opts.topK = Number(presetData.top_k);
-    if (presetData.frequency_penalty != null) opts.frequencyPenalty = Number(presetData.frequency_penalty);
-    if (presetData.presence_penalty != null) opts.presencePenalty = Number(presetData.presence_penalty);
-    return opts;
-  }
-
   function getCountryFeatureText(fi) {
     return '当前所选地区：' + fi.country + ' - ' + fi.countryDesc;
   }
@@ -189,8 +105,8 @@
 
     if (typeof ov.userPrompt === 'string' && ov.userPrompt) userPrompt = ov.userPrompt;
     const presetData = fCtx && fCtx.activePreset && fCtx.activePreset.data ? fCtx.activePreset.data : null;
-    const messages = buildPresetMessages(presetData, (fCtx && fCtx.worldBook) || '', appSystemText, userPrompt);
-    return { messages, userPrompt, countryText, tagGuideText: guideText, apiOptions: buildPresetApiOptions(presetData) };
+    const messages = [{ role: 'system', content: appSystemText }, { role: 'user', content: userPrompt }];
+    return { messages, userPrompt, countryText, tagGuideText: guideText, apiOptions: { useActivePreset: true, maxTokens: 8192, worldBook: fCtx?.worldBook || '' } };
   }
 
   function extractBalancedJSON(text) {

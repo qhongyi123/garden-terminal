@@ -259,6 +259,7 @@
       app.busy = true;
       app.rerender();
       try {
+        if (window.LPHudPresetData) await window.LPHudPresetData.ensureBuiltins(currentHudCtx);
         const fCtx = await app.ensureForumContext();
         const built = window.LPGardenForumPrompts.buildForumPromptParts(fi, app.data, fCtx, overrides, app.getIpMeta());
         const res = await currentHudCtx.bridge.request('api:call', { messages: built.messages, options: built.apiOptions });

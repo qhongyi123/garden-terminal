@@ -395,6 +395,10 @@
     renderModal();
 
     try {
+      if (window.LPHudPresetData) {
+        const snapshot = await bridge.request('state:snapshot', {});
+        await window.LPHudPresetData.ensureBuiltins({ snapshot, bridge });
+      }
       const recentPlot = callbacks && callbacks.getRecentPlot ? callbacks.getRecentPlot() : '';
       const gap = eng.evaluatePowerGap(cState.combat.allies, cState.combat.enemies, cState.user);
       const req = eng.buildPreGenMessages({
@@ -406,7 +410,7 @@
       });
       const res = await bridge.request('api:call', {
         messages: req.messages,
-        options: { tier: 'main', useActivePreset: false }
+        options: { tier: 'main', useActivePreset: true }
       });
       const text = res && typeof res.text === 'string' ? res.text : '';
       cState.battle = eng.normalizeBattleData(text, req.targets, req.gap.maxChainLength);
