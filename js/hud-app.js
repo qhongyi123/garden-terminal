@@ -34,7 +34,7 @@
   let rotationBusy = false;
 
   function getEffectiveLayout() {
-    return rotated ? 'portrait' : 'landscape';
+    return window.innerWidth >= window.innerHeight ? 'landscape' : 'portrait';
   }
 
   async function setRotation(next) {

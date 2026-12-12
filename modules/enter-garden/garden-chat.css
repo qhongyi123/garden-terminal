@@ -836,9 +836,8 @@
 
 #eg-app-portal.is-chat-mode[data-orientation="portrait"] .eg-shell.is-chat-mode {
   width: 96vw;
-  height: calc(100vh - 134px);
-  margin-top: 44px;
-  margin-bottom: 84px;
+  height: 100%;
+  margin: 0 auto;
 }
 #eg-app-portal.is-chat-mode[data-orientation="portrait"] .eg-outer-acts {
   top: 10px;
@@ -933,8 +932,8 @@
   }
 }
 #eg-app-portal.is-chat-mode[data-orientation="portrait"].is-composer-collapsed .eg-shell.is-chat-mode {
-  height: calc(100vh - 64px);
-  margin-bottom: 16px;
+  height: 100%;
+  margin-bottom: 0;
 }
 #eg-app-portal.is-chat-mode[data-orientation="portrait"] .eg-composer.is-collapsed {
   width: auto !important;
@@ -1145,4 +1144,13 @@
   height: 133px;
   max-height: 252px;
   box-sizing: border-box;
+}
+
+#eg-app-portal.is-chat-mode[data-orientation="portrait"] {
+  align-items: stretch;
+  padding: 8px 8px 0;
+}
+#eg-app-portal.is-chat-mode[data-orientation="portrait"] .eg-stream {
+  min-height: 0;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
 }
