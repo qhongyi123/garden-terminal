@@ -1,7 +1,16 @@
 (function () {
   'use strict';
 
-  const EF = {
+  const BUNDLE = (typeof window !== 'undefined' && window.LPHudAssetData && typeof window.LPHudAssetData === 'object')
+    ? window.LPHudAssetData
+    : null;
+
+  function resolveAsset(relPath) {
+    if (!relPath) return '';
+    return (BUNDLE && BUNDLE[relPath]) ? BUNDLE[relPath] : relPath;
+  }
+
+  const EF_RAW = {
     rightBtn1: 'assets/ef/rightbutton_bg01.png',
     rightBtn2: 'assets/ef/rightbutton_bg02.png',
     rightBtn3: 'assets/ef/rightbutton_bg03.png',
@@ -36,7 +45,7 @@
     playRight: 'assets/ef/deco_play_right.png'
   };
 
-  const ICONS = {
+  const ICONS_RAW = {
     mode: 'assets/ef/Region_icon.png',
     system: 'assets/ef/Gear_icon.png',
     display: 'assets/ef/Projection_Icon.png',
@@ -56,10 +65,70 @@
     stat: 'assets/ef/Power_icon.png'
   };
 
+  const EF = {};
+  Object.keys(EF_RAW).forEach((k) => { EF[k] = resolveAsset(EF_RAW[k]); });
+  const ICONS = {};
+  Object.keys(ICONS_RAW).forEach((k) => { ICONS[k] = resolveAsset(ICONS_RAW[k]); });
+
   function imgTag(src, cls) {
     if (!src) return '';
-    return '<img src="' + src + '"' + (cls ? (' class="' + cls + '"') : '') + ' alt="" draggable="false" aria-hidden="true">';
+    return '<img src="' + resolveAsset(src) + '"' + (cls ? (' class="' + cls + '"') : '') + ' alt="" decoding="async" draggable="false" aria-hidden="true">';
   }
 
-  window.LPHudAssets = { EF, ICONS, imgTag };
+  // Upgrade static HTML <img> and CSS url("../assets/ef/...") rules to instant inlined Data URIs
+  function hydrateInlineAssets() {
+    if (!BUNDLE || typeof document === 'undefined') return;
+    document.querySelectorAll('img[src^="assets/ef/"]').forEach((img) => {
+      const raw = img.getAttribute('src');
+      if (raw && BUNDLE[raw]) img.src = BUNDLE[raw];
+    });
+    if (!document.getElementById('ef-inline-asset-css') && document.head) {
+      const st = document.createElement('style');
+      st.id = 'ef-inline-asset-css';
+      const u = (k) => 'url("' + resolveAsset(k) + '")';
+      st.textContent = [
+        '.ef-power-bg{-webkit-mask-image:' + u('assets/ef/quit_icon_bg.png') + ';mask-image:' + u('assets/ef/quit_icon_bg.png') + ';}',
+        '.ef-id-card::before{background:' + u('assets/ef/common_head_left_border.png') + ' center/contain no-repeat;}',
+        '.ef-id-card::after{background:' + u('assets/ef/deco_play_right.png') + ' right bottom/contain no-repeat;}',
+        '.ef-app-sq-shadow{background:' + u('assets/ef/button_bg01.png') + ' center/100% 100% no-repeat;}',
+        '.ef-app-sq-inner::before{background:' + u('assets/ef/button_bg01.png') + ' center/100% 100% no-repeat;}',
+        '.ef-wedge-plate.is-left .ef-wedge-back,.ef-wedge-plate.is-left .ef-wedge-fill{-webkit-mask-image:' + u('assets/ef/watchfactory_bg.png') + ';mask-image:' + u('assets/ef/watchfactory_bg.png') + ';}',
+        '.ef-wedge-plate.is-right .ef-wedge-back,.ef-wedge-plate.is-right .ef-wedge-fill{-webkit-mask-image:' + u('assets/ef/watchfactory_r_bg.png') + ';mask-image:' + u('assets/ef/watchfactory_r_bg.png') + ';}'
+      ].join('');
+      document.head.appendChild(st);
+    }
+  }
+  hydrateInlineAssets();
+
+  // Remote asset auto-retry & broken-placeholder suppression for any non-bundled external images
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    const MAX_RETRY = 3;
+    const DELAYS = [550, 1500, 3200];
+    document.addEventListener('error', (ev) => {
+      const img = ev && ev.target;
+      if (!img || img.tagName !== 'IMG') return;
+      const rawSrc = img.getAttribute('data-orig-src') || img.getAttribute('src') || '';
+      if (!rawSrc || rawSrc.indexOf('data:') === 0) return;
+      if (BUNDLE && BUNDLE[rawSrc]) { img.src = BUNDLE[rawSrc]; return; }
+      if (!img.getAttribute('data-orig-src')) img.setAttribute('data-orig-src', rawSrc);
+      const count = Number(img.getAttribute('data-retry-count') || 0);
+      img.style.visibility = 'hidden';
+      if (count >= MAX_RETRY) return;
+      const nextCount = count + 1;
+      img.setAttribute('data-retry-count', String(nextCount));
+      const sep = rawSrc.indexOf('?') >= 0 ? '&' : '?';
+      setTimeout(() => {
+        if (!img.isConnected) return;
+        img.src = rawSrc + sep + '_r=' + nextCount;
+      }, DELAYS[count] || 2000);
+    }, true);
+
+    document.addEventListener('load', (ev) => {
+      const img = ev && ev.target;
+      if (!img || img.tagName !== 'IMG') return;
+      if (img.style.visibility === 'hidden') img.style.visibility = '';
+    }, true);
+  }
+
+  window.LPHudAssets = { EF, ICONS, imgTag, resolveAsset };
 })();

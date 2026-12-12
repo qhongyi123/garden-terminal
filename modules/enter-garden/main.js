@@ -89,7 +89,7 @@
     composerEl.style.bottom = 'auto';
   }
 
-  function bindComposerDrag(composerEl, handleEl) {
+  function bindComposerDrag(composerEl, handleEl, toggleBtnEl) {
     if (!composerEl || !handleEl) return;
     try {
       const saved = JSON.parse(localStorage.getItem(COMPOSER_POS_KEY) || 'null');
@@ -101,45 +101,62 @@
       }
     } catch (_) {}
 
-    let dragging = false;
-    let startX = 0, startY = 0, origVpL = 0, origVpT = 0;
+    function attachDragTarget(targetEl, onlyWhenCollapsed) {
+      if (!targetEl) return;
+      let dragging = false;
+      let moved = false;
+      let startX = 0, startY = 0, origVpL = 0, origVpT = 0;
 
-    handleEl.addEventListener('pointerdown', (e) => {
-      if (e.button && e.button !== 0) return;
-      dragging = true;
-      const rect = composerEl.getBoundingClientRect();
-      startX = e.clientX;
-      startY = e.clientY;
-      origVpL = rect.left;
-      origVpT = rect.top;
-      if (handleEl.setPointerCapture) handleEl.setPointerCapture(e.pointerId);
-    });
-    handleEl.addEventListener('pointermove', (e) => {
-      if (!dragging) return;
-      const pad = 12;
-      const rect = composerEl.getBoundingClientRect();
-      const w = rect.width || composerEl.offsetWidth || 310;
-      const h = rect.height || composerEl.offsetHeight || 140;
-      const parentRect = (composerEl.offsetParent && composerEl.offsetParent !== document.body && composerEl.offsetParent !== document.documentElement)
-        ? composerEl.offsetParent.getBoundingClientRect()
-        : { left: 0, top: 0 };
-      const targetVpL = Math.max(pad, Math.min(Math.max(pad, window.innerWidth - w - pad), origVpL + (e.clientX - startX)));
-      const targetVpT = Math.max(pad, Math.min(Math.max(pad, window.innerHeight - h - pad), origVpT + (e.clientY - startY)));
-      composerEl.style.left = Math.round(targetVpL - parentRect.left) + 'px';
-      composerEl.style.top = Math.round(targetVpT - parentRect.top) + 'px';
-      composerEl.style.right = 'auto';
-      composerEl.style.bottom = 'auto';
-    });
-    const endDrag = (e) => {
-      if (!dragging) return;
-      dragging = false;
-      if (handleEl.releasePointerCapture) { try { handleEl.releasePointerCapture(e.pointerId); } catch (_) {} }
-      clampComposerToViewport(composerEl);
-      const rect = composerEl.getBoundingClientRect();
-      try { localStorage.setItem(COMPOSER_POS_KEY, JSON.stringify({ left: Math.round(rect.left), top: Math.round(rect.top) })); } catch (_) {}
-    };
-    handleEl.addEventListener('pointerup', endDrag);
-    handleEl.addEventListener('pointercancel', endDrag);
+      targetEl.addEventListener('pointerdown', (e) => {
+        if (e.button && e.button !== 0) return;
+        if (onlyWhenCollapsed && !composerEl.classList.contains('is-collapsed')) return;
+        dragging = true;
+        moved = false;
+        const rect = composerEl.getBoundingClientRect();
+        startX = e.clientX;
+        startY = e.clientY;
+        origVpL = rect.left;
+        origVpT = rect.top;
+        if (targetEl.setPointerCapture) targetEl.setPointerCapture(e.pointerId);
+      });
+      targetEl.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        if (!moved && Math.hypot(dx, dy) < 5) return;
+        moved = true;
+        const pad = 12;
+        const rect = composerEl.getBoundingClientRect();
+        const w = rect.width || composerEl.offsetWidth || 100;
+        const h = rect.height || composerEl.offsetHeight || 40;
+        const parentRect = (composerEl.offsetParent && composerEl.offsetParent !== document.body && composerEl.offsetParent !== document.documentElement)
+          ? composerEl.offsetParent.getBoundingClientRect()
+          : { left: 0, top: 0 };
+        const targetVpL = Math.max(pad, Math.min(Math.max(pad, window.innerWidth - w - pad), origVpL + dx));
+        const targetVpT = Math.max(pad, Math.min(Math.max(pad, window.innerHeight - h - pad), origVpT + dy));
+        composerEl.style.left = Math.round(targetVpL - parentRect.left) + 'px';
+        composerEl.style.top = Math.round(targetVpT - parentRect.top) + 'px';
+        composerEl.style.right = 'auto';
+        composerEl.style.bottom = 'auto';
+      });
+      const endDrag = (e) => {
+        if (!dragging) return;
+        dragging = false;
+        if (targetEl.releasePointerCapture) { try { targetEl.releasePointerCapture(e.pointerId); } catch (_) {} }
+        if (moved) {
+          targetEl.dataset.justDragged = '1';
+          setTimeout(() => { delete targetEl.dataset.justDragged; }, 60);
+          clampComposerToViewport(composerEl);
+          const rect = composerEl.getBoundingClientRect();
+          try { localStorage.setItem(COMPOSER_POS_KEY, JSON.stringify({ left: Math.round(rect.left), top: Math.round(rect.top) })); } catch (_) {}
+        }
+      };
+      targetEl.addEventListener('pointerup', endDrag);
+      targetEl.addEventListener('pointercancel', endDrag);
+    }
+
+    attachDragTarget(handleEl, false);
+    if (toggleBtnEl) attachDragTarget(toggleBtnEl, true);
   }
 
   const HUB_ICON_OPENING = '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M32 52V28"/><path d="M32 34c-10 0-17-7-17-17 10 0 17 7 17 17Z"/><path d="M32 28c10 0 17-7 17-17-10 0-17 7-17 17Z"/><path d="M18 52h28"/><circle cx="32" cy="14" r="2.6" fill="currentColor" stroke="none"/></svg>';
@@ -465,13 +482,14 @@
     const compToggleBtn = portalEl.querySelector('#eg-comp-toggle');
     if (compToggleBtn) {
       compToggleBtn.onclick = () => {
+        if (compToggleBtn.dataset.justDragged === '1') return;
         state.composerCollapsed = !state.composerCollapsed;
         try { localStorage.setItem(COMP_COLLAPSE_KEY, state.composerCollapsed ? '1' : '0'); } catch (_) {}
         paint(false);
       };
     }
     portalEl.querySelector('#eg-send').onclick = sendMessage;
-    bindComposerDrag(portalEl.querySelector('#eg-composer'), portalEl.querySelector('#eg-drag-handle'));
+    bindComposerDrag(portalEl.querySelector('#eg-composer'), portalEl.querySelector('#eg-drag-handle'), compToggleBtn);
     const inp = portalEl.querySelector('#eg-input');
     const expModal = portalEl.querySelector('#eg-expand-modal');
     const expInp = portalEl.querySelector('#eg-expand-textarea');

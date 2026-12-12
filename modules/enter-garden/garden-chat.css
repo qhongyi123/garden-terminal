@@ -660,6 +660,12 @@
   padding: 2px 4px;
   height: auto;
   font-size: 12px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+#eg-app-portal.is-chat-mode .eg-composer.is-collapsed .eg-comp-toggle:active {
+  cursor: grabbing;
 }
 #eg-app-portal.is-chat-mode .eg-expand-btn {
   position: absolute;
@@ -938,10 +944,8 @@
   margin-bottom: 16px;
 }
 #eg-app-portal.is-chat-mode[data-orientation="portrait"] .eg-composer.is-collapsed {
-  left: auto !important;
-  right: 12px !important;
-  bottom: 12px !important;
-  top: auto !important;
+  width: auto !important;
+  touch-action: none;
 }
 #eg-app-portal.is-chat-mode[data-orientation="portrait"] .eg-composer-top .eg-comp-toggle {
   position: static;

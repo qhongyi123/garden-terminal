@@ -729,7 +729,7 @@
   const QUICK_SETTINGS_KEY = 'garden_hud_quick_settings_v1';
 
   function loadQuickSettings() {
-    const def = { backdropExit: true };
+    const def = { backdropExit: false };
     try {
       const raw = localStorage.getItem(QUICK_SETTINGS_KEY);
       if (raw) {

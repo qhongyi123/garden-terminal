@@ -44,7 +44,7 @@
     const eff = getEffectiveLayout();
     const isPortrait = eff === 'portrait';
     const baseW = isPortrait ? 440 : 1120;
-    const baseH = isPortrait ? 820 : 700;
+    const baseH = isPortrait ? 860 : 700;
     const padX = isPortrait ? 10 : 16;
     const padY = isPortrait ? 14 : 20;
     const scale = Math.min((window.innerWidth - padX) / baseW, (window.innerHeight - padY) / baseH, 1.06);
@@ -763,8 +763,9 @@
     const initRes = await bridge.init();
     document.body.classList.toggle('is-standalone', !bridge.isFramed() && initRes.mode === 'standalone');
 
+    const isTouchDevice = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     window.addEventListener('mousemove', (e) => {
-      if (!uiPrefs.parallax || parallaxLocked || prefersReducedMotion() || getEffectiveLayout() === 'portrait') return;
+      if (isTouchDevice || !uiPrefs.parallax || parallaxLocked || prefersReducedMotion() || getEffectiveLayout() === 'portrait') return;
       pxTarget.x = Math.max(-1, Math.min(1, (e.clientX / window.innerWidth - 0.5) * 2));
       pxTarget.y = Math.max(-1, Math.min(1, (e.clientY / window.innerHeight - 0.5) * 2));
       scheduleParallax();

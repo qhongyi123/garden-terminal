@@ -865,14 +865,20 @@
 }
 
 /* Expanded Input Modal Theme Overrides */
-#eg-app-portal[data-plot-theme="scrapbook"] .eg-expand-btn {
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-expand-btn,
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-comp-toggle {
   background: rgba(255, 255, 255, 0.92);
   border-color: #ffdde5;
   color: #ff5c85;
 }
-#eg-app-portal[data-plot-theme="scrapbook"] .eg-expand-btn:hover {
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-expand-btn:hover,
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-comp-toggle:hover {
   background: #fff0f5;
   border-color: #ff85a2;
+}
+#eg-app-portal[data-plot-theme="scrapbook"] .eg-composer.is-collapsed .eg-comp-toggle {
+  background: transparent;
+  border-color: transparent;
 }
 #eg-app-portal[data-plot-theme="scrapbook"] .eg-expand-box {
   background: #ffffff;
@@ -900,14 +906,20 @@
   background: #ffffff;
 }
 
-#eg-app-portal[data-plot-theme="minimal"] .eg-expand-btn {
+#eg-app-portal[data-plot-theme="minimal"] .eg-expand-btn,
+#eg-app-portal[data-plot-theme="minimal"] .eg-comp-toggle {
   background: rgba(22, 21, 36, 0.9);
   border-color: rgba(169, 149, 232, 0.36);
   color: #a995e8;
 }
-#eg-app-portal[data-plot-theme="minimal"] .eg-expand-btn:hover {
+#eg-app-portal[data-plot-theme="minimal"] .eg-expand-btn:hover,
+#eg-app-portal[data-plot-theme="minimal"] .eg-comp-toggle:hover {
   background: rgba(169, 149, 232, 0.18);
   border-color: #a995e8;
+}
+#eg-app-portal[data-plot-theme="minimal"] .eg-composer.is-collapsed .eg-comp-toggle {
+  background: transparent;
+  border-color: transparent;
 }
 #eg-app-portal[data-plot-theme="minimal"] .eg-expand-box {
   background: rgba(22, 21, 36, 0.96);
@@ -935,14 +947,20 @@
 }
 #eg-app-portal[data-plot-theme="minimal"] .eg-expand-hint { color: #857c9c; }
 
-#eg-app-portal[data-plot-theme="dreamy"] .eg-expand-btn {
+#eg-app-portal[data-plot-theme="dreamy"] .eg-expand-btn,
+#eg-app-portal[data-plot-theme="dreamy"] .eg-comp-toggle {
   background: rgba(40, 26, 68, 0.9);
   border-color: rgba(167, 125, 245, 0.45);
   color: #00e5ff;
 }
-#eg-app-portal[data-plot-theme="dreamy"] .eg-expand-btn:hover {
+#eg-app-portal[data-plot-theme="dreamy"] .eg-expand-btn:hover,
+#eg-app-portal[data-plot-theme="dreamy"] .eg-comp-toggle:hover {
   background: rgba(167, 125, 245, 0.25);
   border-color: #00e5ff;
+}
+#eg-app-portal[data-plot-theme="dreamy"] .eg-composer.is-collapsed .eg-comp-toggle {
+  background: transparent;
+  border-color: transparent;
 }
 #eg-app-portal[data-plot-theme="dreamy"] .eg-expand-box {
   background: rgba(34, 21, 58, 0.95);
