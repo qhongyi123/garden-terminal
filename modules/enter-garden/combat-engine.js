@@ -225,7 +225,7 @@
     let battleChoicesSchema = '';
     if (presentBaseCodes.length === 3) {
       battleRule = '固定生成 3 张卡，分别对应本局的 3 个基础导向：B_WIN（制胜）、B_ESC（脱身）、B_FAIL（失败），每张卡必须写明对应 baseCode，其 transition 描写选择该方向后顺势切入对应关键词事件的过渡过程。';
-      battleChoicesSchema = '[{"label":"4~10字卡名","desc":"20~45字行动说明","transition":"45~85字过渡衔接描写","baseCode":"B_WIN"},{"label":"...","desc":"...","transition":"...","baseCode":"B_ESC"},{"label":"...","desc":"...","transition":"...","baseCode":"B_FAIL"}]';
+      battleChoicesSchema = '[' + presentBaseCodes.map((bc) => '{"label":"4~10字卡名","desc":"20~45字行动说明","transition":"45~85字过渡衔接描写","baseCode":"' + bc + '"}').join(',') + ']';
     } else if (presentBaseCodes.length === 2) {
       const descList = presentBaseCodes.map((bc) => {
         const bName = CODE_TO_BASE[bc];
@@ -242,8 +242,11 @@
     }
 
     const kwEventRules = targets.map((t) => {
-      const otherKeys = targets.filter((o) => o.keyId !== t.keyId).map((o) => o.keyId + '(' + o.keyword + ')');
-      return '   - ' + t.keyId + '（对应组合 ' + t.comboId + '：' + t.baseCode + '·' + t.base + ' + ' + t.keyword + '）：固定 3 张卡；至少 1 张 target 填 "' + t.id + '"（直达战斗结果 ' + t.id + '），其余可填 ' + otherKeys.join(' / ') + '（转向其他加权关键词事件）或 "' + t.id + '"；禁止填 "' + t.keyId + '"。';
+      const otherKeys = targets.filter((o) => o.keyId !== t.keyId && o.baseCode === t.baseCode).map((o) => o.keyId);
+      const continuation = otherKeys.length
+        ? '继续交锋的选项各指向 ' + otherKeys.join('、') + '，每个目标各 1 张，其余选项指向本事件结果。'
+        : '本导向没有其他关键词事件，3 张卡均指向本事件结果，分别描写不同的收尾行动及其即时取舍。';
+      return '   - ' + t.keyId + '（组合 ' + t.comboId + '，' + t.baseCode + '）：固定 3 张卡；保留至少 1 张 target 为 "' + t.id + '" 的收尾卡。' + continuation + ' target 仅可使用本行指定的目标。';
     }).join('\n');
 
     const baseCodeLegend = presentBaseCodes.map((bc) => bc + '（' + CODE_TO_BASE[bc] + '）').join('、');
@@ -255,12 +258,14 @@
     const negotiationSchema = JSON.stringify([
       choiceExample('EV_BATTLE'), ...failTargets.map((target) => choiceExample(target.id))
     ]);
-    const keywordEventsSchema = JSON.stringify(Object.fromEntries(targets.map((target) => [
-      target.keyId, {
-        title: '事件名', desc: '60~110字描述',
-        choices: [choiceExample(target.id), choiceExample(target.id), choiceExample(target.id)]
-      }
-    ])));
+    const keywordEventsSchema = JSON.stringify(Object.fromEntries(targets.map((target) => {
+      const destinations = targets.filter((other) => other.keyId !== target.keyId && other.baseCode === target.baseCode)
+        .map((other) => other.keyId);
+      while (destinations.length < 3) destinations.push(target.id);
+      return [target.keyId, {
+        title: '事件名', desc: '60~110字当前局面', choices: destinations.map(choiceExample)
+      }];
+    })));
 
     const sys = [
       '你是《花园巡防官》战斗模拟引擎，负责根据系统已抽取完成的战斗结果组合，生成连贯的战斗事件、过渡衔接描写与战斗模拟结果。你必须只输出一个合法 JSON 对象，严禁输出 JSON 以外的任何多余解释。',
@@ -274,27 +279,32 @@
       comboLines,
       '【本局关键词含义（按当前剧情规模灵活演绎）】',
       glossaryLines,
-      '【战斗链条上限】总步数不超过 ' + gap.maxChainLength + ' 步（含最终结果，可更短）。',
+      '【战斗链条上限】总步数不超过 ' + gap.maxChainLength + ' 步（含最终结果，可更短）。前端负责限制步数，并隐藏通向已访问事件的选项；请完整填写所有事件与选项。',
       '',
       '【生成规则】',
       '1. EV_NEG（交涉事件）：',
-      '   - desc：60~110 字，描写双方开始对峙的临战局面，贴合当前剧情规模与玩家战斗态度。',
+      '   - desc：60~110 字，描写双方开始对峙的临战局面，贴合当前剧情规模与玩家战斗态度；先承接近期剧情，已经发生的开场动作无需重演。',
       '   - logPrefix：25~45 字，简述双方对峙开端，作为最终战报第 1 段引子。',
       '   - choices：' + negRule,
       '2. EV_BATTLE（开战事件，EV_NEG 点「开战」后进入）：',
       '   - desc：60~110 字，描写正式交锋后的第一波局势。',
       '   - choices：' + battleRule,
+      '   - 前端会随机进入所选导向下的一个关键词事件。开战卡 transition 只建立该导向的局势，不提前写死具体关键词事件、胜负或某个结局。',
       '3. keywordEvents（3 个加权关键词事件 EV_K1、EV_K2、EV_K3）：',
       kwEventRules,
       '4. results（3 个战斗结果 RES_1、RES_2、RES_3）：',
-      '   - 严格对应 C1、C2、C3，各写 title（结局名）与 log（90~160 字战斗结果播报，交代最终局面、代价、双方状态与后续伏笔）。',
+      '   - 严格对应 C1、C2、C3，各写 title（结局名）与 log（90~160 字剧情收束，交代最终局面、双方状态与下一幕的切入点）。',
       '   - RES_1、RES_2、RES_3 都必须完整填写 title 与 log，即使本次玩家不会进入该分支，也不能留空或写空对象。',
       '   - log 是直接接在最后一次行动之后的小说正文：用现场动作、声音、环境变化与人物反应呈现交锋如何结束，并留下能衔接下一幕的具体细节。描述应与所有通向该结果的路径兼容。',
       '   - 结果正文不能写成结算播报或规则总结，也不能只重复最后一次行动。伤势、消耗与物品变化必须有剧情依据。',
+      '   - 同一失败结果可能从交涉阶段直接进入，也可能在交锋后进入。log 聚焦此刻的局面和可见状态，不预设每条路线都经历了多轮战斗、固定时长或同一套招式。',
       '   - 基础导向、关键词、组合和节点代号仅用于内部组织数据。所有面向玩家的 title、label、desc、transition、logPrefix、log 都用自然的剧情语言，不标注内部分类、组合标签或跳转代号。',
       '',
-      '【过渡衔接硬要求】',
-      '- 每一张选项卡（EV_NEG、EV_BATTLE、EV_K1~EV_K3 的全部 choices）都必须写 transition（45~85 字过渡衔接描写）：写明玩家点下该卡后，双方的即时动作、情绪与局势变化，自然把读者从当前事件丝滑过渡到目标事件或目标结果（选开战要有开战描写，选失败要有落败描写，跳转关键词事件或结局要有对应的转折描写）。',
+      '【行动与衔接】',
+      '- 事件 desc 呈现当前局面和眼前问题；选项 label/desc 呈现准备采取的行动及可观察的取舍；transition 用45~85字写出这次行动的即时变化，衔接目标事件或结果；结果 log 负责收束。字数为篇幅参考，字段内容须完整。',
+      '- 每张卡都必须填写 transition。同一事件的选项应有不同的行动方式、收益或风险，过渡描写体现该差别；差异应由当前动作即可呈现，不依赖尚未实现的资源数值或额外判定。',
+      '- 进入另一事件的 transition 留下继续应对的局面；直达结果的 transition 呈现决定性变化，把后续余波交给结果 log。相邻段落不重复完成同一个动作。',
+      '- 关键词事件可能从开战事件或同导向的其他事件进入。事件开头与结局都应能承接这些入口；人物位置、持械状态、伤势和环境变化须连贯，不假定未选择的路线已经发生。',
       '',
       '【输出 JSON 结构】',
       '{"sceneTitle":"战局标题","EV_NEG":{"title":"交涉事件名","desc":"60~110字对峙描述","logPrefix":"25~45字对峙开端","choices":' + negotiationSchema + '},"EV_BATTLE":{"title":"开战事件名","desc":"60~110字交锋描述","choices":' + battleChoicesSchema + '},"keywordEvents":' + keywordEventsSchema + ',"results":{"RES_1":{"title":"结局名","log":"90~160字剧情收束"},"RES_2":{"title":"结局名","log":"90~160字剧情收束"},"RES_3":{"title":"结局名","log":"90~160字剧情收束"}}}'

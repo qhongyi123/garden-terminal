@@ -474,7 +474,7 @@
       });
       let messages = req.messages;
       for (let attempt = 0; attempt < 2; attempt++) {
-        const res = await bridge.request('api:call', { messages, options: { tier: 'main', useActivePreset: true } });
+        const res = await bridge.request('api:call', { messages, options: { tier: 'main', useActivePreset: true, maxTokens: 30000 } });
         if (runId !== generationId) return;
         try {
           cState.battle = eng.validateBattleData(res && res.text, req.targets, req.gap.maxChainLength);
