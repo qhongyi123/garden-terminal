@@ -609,6 +609,58 @@
   resize: none;
   font-family: inherit;
 }
+#eg-app-portal.is-chat-mode .eg-comp-toggle {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+  min-width: 24px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 7px;
+  border: 1px solid #cfe7d3;
+  background: rgba(255, 255, 255, 0.9);
+  color: #2e7d4f;
+  font-size: 11.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+#eg-app-portal.is-chat-mode .eg-comp-toggle:hover {
+  background: #e5f5ea;
+  border-color: #4caf6d;
+}
+#eg-app-portal.is-chat-mode .eg-composer.is-collapsed {
+  width: auto !important;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: 999px;
+  gap: 0;
+}
+#eg-app-portal.is-chat-mode .eg-composer.is-collapsed::before,
+#eg-app-portal.is-chat-mode .eg-composer.is-collapsed::after,
+#eg-app-portal.is-chat-mode .eg-composer.is-collapsed .eg-drag-handle,
+#eg-app-portal.is-chat-mode .eg-composer.is-collapsed .eg-expand-btn,
+#eg-app-portal.is-chat-mode .eg-composer.is-collapsed .eg-input,
+#eg-app-portal.is-chat-mode .eg-composer.is-collapsed .eg-send-btn {
+  display: none !important;
+}
+#eg-app-portal.is-chat-mode .eg-composer.is-collapsed .eg-composer-top {
+  min-height: 0;
+  width: auto;
+}
+#eg-app-portal.is-chat-mode .eg-composer.is-collapsed .eg-comp-toggle {
+  position: static;
+  transform: none;
+  border: 0;
+  background: transparent;
+  padding: 2px 4px;
+  height: auto;
+  font-size: 12px;
+}
 #eg-app-portal.is-chat-mode .eg-expand-btn {
   position: absolute;
   top: 50%;
@@ -881,10 +933,28 @@
     padding: 12px 14px;
   }
 }
+#eg-app-portal.is-chat-mode[data-orientation="portrait"].is-composer-collapsed .eg-shell.is-chat-mode {
+  height: calc(100vh - 64px);
+  margin-bottom: 16px;
+}
+#eg-app-portal.is-chat-mode[data-orientation="portrait"] .eg-composer.is-collapsed {
+  left: auto !important;
+  right: 12px !important;
+  bottom: 12px !important;
+  top: auto !important;
+}
+#eg-app-portal.is-chat-mode[data-orientation="portrait"] .eg-composer-top .eg-comp-toggle {
+  position: static;
+  transform: none;
+  height: 40px;
+  min-width: 30px;
+  border-radius: 11px;
+}
 #eg-app-portal.is-chat-mode[data-orientation="portrait"] .eg-composer-top {
   width: auto;
   min-height: 0;
   flex-shrink: 0;
+  gap: 5px;
 }
 #eg-app-portal.is-chat-mode[data-orientation="portrait"] .eg-composer-top .eg-drag-handle {
   display: none;

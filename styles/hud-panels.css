@@ -48,6 +48,9 @@
   inset: 0;
   display: block;
   pointer-events: none;
+  border-radius: 8px;
+  background: linear-gradient(165deg, rgba(224, 230, 228, 0.78), rgba(186, 196, 194, 0.72));
+  border: 1px solid rgba(255, 255, 255, 0.28);
   transform: perspective(650px) rotateY(9deg) translate(calc(-2px + var(--ef-btn-px, 0px)), calc(-1.5px + var(--ef-btn-py, 0px)));
   filter: drop-shadow(4px 5px 7px rgba(0, 0, 0, 0.48));
   transition: transform 150ms var(--ease-snap), filter 150ms ease;
@@ -464,7 +467,8 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  background: transparent;
+  background: linear-gradient(165deg, rgba(224, 230, 228, 0.80), rgba(186, 196, 194, 0.74));
+  border-radius: 7px;
   color: #191c1e;
   font-family: var(--font-ui);
   font-size: 10px;

@@ -35,12 +35,18 @@
     showPlotSettings: false,
     showExpandInput: false,
     actsCollapsed: false,
+    composerCollapsed: false,
     draft: ''
   };
 
   const COMPOSER_POS_KEY = 'garden_eg_composer_pos_v1';
   const DRAFT_STORAGE_KEY = 'garden_eg_draft_v1';
   const ACTS_COLLAPSE_KEY = 'garden_eg_acts_collapsed_v1';
+  const COMP_COLLAPSE_KEY = 'garden_eg_comp_collapsed_v1';
+
+  function loadInitialComposerCollapsed() {
+    try { return localStorage.getItem(COMP_COLLAPSE_KEY) === '1'; } catch (_) { return false; }
+  }
 
   function loadInitialActsCollapsed() {
     try {
@@ -412,6 +418,7 @@
       '</div>' +
       '<footer class="eg-composer" id="eg-composer" style="display:none">' +
         '<div class="eg-composer-top">' +
+          '<button type="button" class="eg-comp-toggle" id="eg-comp-toggle" title="折叠/展开输入框" aria-label="折叠/展开输入框">▾</button>' +
           '<div class="eg-drag-handle" id="eg-drag-handle" title="按住拖拽移动输入框"><span class="eg-grip-dots"><span></span><span></span><span></span><span></span><span></span><span></span></span></div>' +
           '<button type="button" class="eg-expand-btn" id="eg-expand-open" title="全屏输入" aria-label="全屏输入"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>' +
         '</div>' +
@@ -454,6 +461,15 @@
       const s = portalEl && portalEl.querySelector('#eg-stream');
       if (s) s.scrollTo({ top: s.scrollHeight, behavior: 'smooth' });
     };
+    state.composerCollapsed = loadInitialComposerCollapsed();
+    const compToggleBtn = portalEl.querySelector('#eg-comp-toggle');
+    if (compToggleBtn) {
+      compToggleBtn.onclick = () => {
+        state.composerCollapsed = !state.composerCollapsed;
+        try { localStorage.setItem(COMP_COLLAPSE_KEY, state.composerCollapsed ? '1' : '0'); } catch (_) {}
+        paint(false);
+      };
+    }
     portalEl.querySelector('#eg-send').onclick = sendMessage;
     bindComposerDrag(portalEl.querySelector('#eg-composer'), portalEl.querySelector('#eg-drag-handle'));
     const inp = portalEl.querySelector('#eg-input');
@@ -601,6 +617,14 @@
     host.querySelector('#eg-stream').style.display = isChat ? 'flex' : 'none';
     const compEl = host.querySelector('#eg-composer');
     compEl.style.display = isChat ? 'flex' : 'none';
+    compEl.classList.toggle('is-collapsed', Boolean(state.composerCollapsed));
+    host.classList.toggle('is-composer-collapsed', isChat && Boolean(state.composerCollapsed));
+    const compToggleBtn = host.querySelector('#eg-comp-toggle');
+    if (compToggleBtn) {
+      compToggleBtn.setAttribute('aria-expanded', String(!state.composerCollapsed));
+      compToggleBtn.textContent = state.composerCollapsed ? '✎ 输入 ▴' : '▾';
+      compToggleBtn.title = state.composerCollapsed ? '展开输入框' : '折叠输入框';
+    }
     if (isChat && typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(() => clampComposerToViewport(compEl));
     }

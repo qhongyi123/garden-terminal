@@ -187,24 +187,24 @@ body.is-standalone {
   box-shadow: 0 0 10px var(--ef-accent-dim);
 }
 
-/* Dedicated Portrait Rig Layout (440 x 820 scaled cleanly without overlap) */
+/* Dedicated Mobile-First Portrait Layout (440 x 860, full-width panel on sub-pages, zero overlap) */
 html[data-hud-layout="portrait"] .ef-hud-rig {
   width: 440px;
-  height: 820px;
+  height: 860px;
 }
 html[data-hud-layout="portrait"] #ef-backdrop-layer {
-  opacity: 0.42;
+  opacity: 0.24;
 }
 html[data-hud-layout="portrait"] .ef-brand-block {
   left: 16px;
-  top: 14px;
+  top: 12px;
   transform: none;
 }
 html[data-hud-layout="portrait"] .ef-brand-title {
-  font-size: 15px;
+  font-size: 16px;
 }
 html[data-hud-layout="portrait"] .ef-brand-sub {
-  font-size: 8px;
+  font-size: 8.5px;
   letter-spacing: 0.14em;
 }
 html[data-hud-layout="portrait"] .ef-hazards {
@@ -214,9 +214,9 @@ html[data-hud-layout="portrait"] .ef-stat-pill {
   left: 16px;
   right: auto;
   top: 56px;
-  padding: 4px 11px 4px 8px;
+  padding: 5px 12px 5px 9px;
   font-size: 11px;
-  max-width: 210px;
+  max-width: 214px;
 }
 html[data-hud-layout="portrait"] #ef-stat-text {
   overflow: hidden;
@@ -224,23 +224,65 @@ html[data-hud-layout="portrait"] #ef-stat-text {
 }
 html[data-hud-layout="portrait"] .ef-clock-card {
   right: 14px;
-  top: 10px;
+  top: 42px;
   transform: scale(0.84);
   transform-origin: top right;
 }
 html[data-hud-layout="portrait"] .ef-core-dial {
   left: 50%;
-  top: 294px;
-  transform: translate(-50%, -50%) scale(0.71);
+  top: 332px;
+  transform: translate(-50%, -50%) scale(0.73);
+}
+/* In portrait mode, sub-pages (Mode/Preset/Prompts/System/Settings) expand into a full-width readable card */
+html[data-hud-layout="portrait"] .ef-core-dial:not(.is-home-mode) {
+  width: 412px;
+  height: 392px;
+  border-radius: 16px;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(160deg, rgba(18, 26, 28, 0.96), rgba(9, 13, 15, 0.98));
+  box-shadow: 0 0 0 1px rgba(16, 224, 143, 0.36), 0 18px 46px rgba(0, 0, 0, 0.72);
+  z-index: 16;
+}
+html[data-hud-layout="portrait"] .ef-core-dial:not(.is-home-mode)::after,
+html[data-hud-layout="portrait"] .ef-core-dial:not(.is-home-mode) .ef-dial-rings,
+html[data-hud-layout="portrait"] .ef-core-dial:not(.is-home-mode) #ef-core-svg,
+html[data-hud-layout="portrait"] .ef-core-dial:not(.is-home-mode) .ef-emblem {
+  display: none !important;
+}
+html[data-hud-layout="portrait"] .ef-core-dial:not(.is-home-mode) .ef-center-panel {
+  left: 0;
+  top: 0;
+  transform: none;
+  width: 100%;
+  height: 100%;
+  padding: 14px 14px 12px;
+  border-radius: 16px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+html[data-hud-layout="portrait"] .ef-core-dial:not(.is-home-mode) .ef-panel-hdr,
+html[data-hud-layout="portrait"] .ef-core-dial:not(.is-home-mode) .ef-dots-scale {
+  transform: none;
 }
 html[data-hud-layout="portrait"] .ef-core-dial.is-gt-expanded {
-  transform: translate(-50%, -50%) scale(0.76);
+  width: 412px;
+  height: 416px;
+  border-radius: 16px;
+  transform: translate(-50%, -50%);
   z-index: 20;
+}
+html[data-hud-layout="portrait"] .ef-core-dial.is-gt-expanded .ef-center-panel {
+  width: 100%;
+  height: 100%;
+  top: 0;
+  left: 0;
+  transform: none;
 }
 html[data-hud-layout="portrait"] .ef-left-arc-nav {
   left: 14px;
   right: 14px;
-  top: 494px;
+  top: 540px;
   width: auto;
   height: 54px;
   display: flex;
@@ -271,7 +313,7 @@ html[data-hud-layout="portrait"] .ef-plate-aim {
 html[data-hud-layout="portrait"] .ef-plate-face {
   transform: none !important;
   border-radius: 10px;
-  background: linear-gradient(180deg, rgba(228, 232, 228, 0.88) 0%, rgba(198, 204, 200, 0.84) 100%);
+  background: linear-gradient(180deg, rgba(228, 232, 228, 0.90) 0%, rgba(198, 204, 200, 0.86) 100%);
   border: 1px solid rgba(255, 255, 255, 0.42);
   box-shadow: 0 5px 14px rgba(0, 0, 0, 0.42);
   filter: none;
@@ -297,9 +339,9 @@ html[data-hud-layout="portrait"] .ef-plate-lbl {
 html[data-hud-layout="portrait"] .ef-wheel-wrap {
   left: 14px;
   right: 14px;
-  top: 556px;
+  top: 604px;
   width: auto;
-  height: 174px;
+  height: 168px;
 }
 html[data-hud-layout="portrait"] .ef-wheel-header,
 html[data-hud-layout="portrait"] .ef-wheel-footer {
@@ -331,7 +373,7 @@ html[data-hud-layout="portrait"] .ef-app-sq-inner {
   transform: none !important;
   filter: none;
   border-radius: 10px;
-  background: linear-gradient(180deg, rgba(226, 231, 228, 0.88) 0%, rgba(196, 203, 200, 0.84) 100%);
+  background: linear-gradient(180deg, rgba(226, 231, 228, 0.90) 0%, rgba(196, 203, 200, 0.86) 100%);
   border: 1px solid rgba(255, 255, 255, 0.36);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.38);
   padding: 6px 4px;
@@ -346,7 +388,7 @@ html[data-hud-layout="portrait"] .ef-app-sq.is-active .ef-app-sq-inner {
 html[data-hud-layout="portrait"] .ef-id-cluster {
   left: 14px;
   right: 14px;
-  bottom: 10px;
+  bottom: 12px;
   justify-content: space-between;
   gap: 10px;
 }
@@ -360,7 +402,38 @@ html[data-hud-layout="portrait"] .ef-id-card-shell {
 html[data-hud-layout="portrait"] .ef-footer-hint {
   display: none;
 }
-@media (max-height: 500px) {
+
+/* Mobile / Touch GPU Anti-Lag: remove heavy nested backdrop-blur & continuous orbital spins */
+@media (hover: none), (pointer: coarse), (max-width: 960px), (max-height: 540px) {
+  .ef-stage {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: radial-gradient(circle at 50% 48%, rgba(15, 24, 24, 0.92) 0%, rgba(8, 12, 15, 0.96) 56%, rgba(4, 6, 8, 0.98) 100%);
+  }
+  .ef-core-dial,
+  .ef-stat-pill,
+  .ef-layout-switcher,
+  .ef-home-mode-switch,
+  .ef-hc-focus-bar {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .ef-deco-out-rotor,
+  .ef-outring-rotor,
+  .ef-ring-out,
+  .ef-ring-out1,
+  .ef-ring-mid,
+  .ef-ring-tri-orbit,
+  .ef-orbit-cw,
+  .ef-orbit-ccw,
+  .ef-orbit-outer,
+  .ef-dots-drift,
+  .ef-inner-cw,
+  .ef-tri-self-a,
+  .ef-tri-self-b,
+  .ef-tri-self-c {
+    animation: none !important;
+  }
   .ef-footer-hint {
     display: none;
   }
