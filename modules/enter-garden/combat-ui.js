@@ -51,7 +51,9 @@
     pickingAnim: false,
     minimized: false,
     replaysUsed: 0,
-    reveal: null
+    reveal: null,
+    history: [],
+    regenerationError: ''
   };
 
   let modalEl = null;
@@ -61,6 +63,12 @@
   let settingsDialog = null;
   let activeChatId = null;
   let storageWarningShown = false;
+  let revealTimer = null;
+  let timedReveal = null;
+  let revealStartedAt = 0;
+  let movingAnimation = null;
+  let motionId = 0;
+  let generationBackup = null;
   const PROGRESS_PREFIX = 'lp_combat_progress_v1:';
   const UI_SETTINGS_KEY = 'lp_combat_ui_settings_v1';
   const FONT_OPTIONS = [
@@ -84,7 +92,7 @@
       localStorage.setItem(progressKey(), JSON.stringify({
         version: 1, combatKey: JSON.stringify(cState.combat), battle: cState.battle,
         phase: cState.phase, reportDraft: cState.reportDraft, replaysUsed: cState.replaysUsed,
-        reveal: cState.reveal,
+        reveal: cState.reveal, history: cState.history,
         state: {
           currentNode: state.currentNode, stepsTaken: state.stepsTaken,
           visitedNodes: [...state.visitedNodes], discardedNodes: [...state.discardedNodes],
@@ -126,6 +134,8 @@
       cState.reportDraft = typeof saved.reportDraft === 'string' ? saved.reportDraft : '';
       cState.replaysUsed = saved.replaysUsed;
       cState.reveal = saved.reveal && typeof saved.reveal.transition === 'string' ? saved.reveal : null;
+      cState.history = Array.isArray(saved.history) ? saved.history.filter((entry) =>
+        typeof entry?.label === 'string' && typeof entry?.transition === 'string').slice(0, saved.state.stepsTaken) : [];
       cState.pickingAnim = Boolean(cState.reveal);
       cState.minimized = true;
     } catch (_) {}
@@ -133,6 +143,8 @@
 
   function minimizeBattle() {
     if (cState.sendingReport) return;
+    pauseRevealCountdown();
+    cancelCardMotion();
     cState.minimized = true;
     saveProgress();
     renderModal();
@@ -152,11 +164,132 @@
     cState.phase = 'events';
     cState.reportDraft = '';
     cState.reveal = null;
+    cState.history = [];
+    cState.regenerationError = '';
     cState.pickingAnim = false;
     cState.minimized = false;
     saveProgress();
     renderModal();
     callbacks?.onRefresh?.();
+  }
+
+  function pauseRevealCountdown() {
+    if (revealTimer !== null) clearTimeout(revealTimer);
+    if (timedReveal && cState.reveal === timedReveal) {
+      timedReveal.remainingMs = Math.max(0, (timedReveal.remainingMs ?? 3000) - Math.max(0, Date.now() - revealStartedAt));
+    }
+    revealTimer = null;
+    timedReveal = null;
+  }
+
+  function cancelCardMotion() {
+    motionId++;
+    const animation = movingAnimation;
+    movingAnimation = null;
+    animation?.cancel();
+    if (animation && !cState.reveal) cState.pickingAnim = false;
+  }
+
+  function historyCardsMarkup() {
+    return cState.history.map((entry, index) => '<details class="eg-cb-history-card" data-cb-history="' + index + '">' +
+      '<summary>' + esc(entry.label) + '</summary><p>' + esc(entry.transition) + '</p></details>').join('');
+  }
+
+  function historyMarkup() {
+    return '<aside id="eg-cb-history" class="eg-cb-history" aria-label="已选行动"' + (cState.history.length ? '' : ' hidden') + '>' +
+      historyCardsMarkup() + '</aside>';
+  }
+
+  function archiveReveal(animate) {
+    if (cState.minimized) return;
+    if (!cState.reveal) {
+      if (!animate && movingAnimation) {
+        cancelCardMotion();
+        cState.pickingAnim = false;
+        renderModal();
+      }
+      return;
+    }
+    pauseRevealCountdown();
+    const entry = cState.reveal;
+    const source = modalEl?.querySelector('.eg-cb-flipping-card');
+    cState.history.push({ label: entry.label, iconKey: entry.iconKey, transition: entry.transition });
+    cState.reveal = null;
+    // Commit before visual movement so closing or reloading cannot repeat a choice.
+    saveProgress();
+    const history = modalEl?.querySelector('#eg-cb-history');
+    if (history) {
+      history.hidden = false;
+      history.innerHTML = historyCardsMarkup();
+    }
+    const target = modalEl?.querySelector('[data-cb-history="' + (cState.history.length - 1) + '"]');
+    target?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    const targetRect = target?.getBoundingClientRect?.();
+    const sourceRect = source?.getBoundingClientRect?.();
+    if (animate && source?.animate && sourceRect?.width > 0 && targetRect?.width > 0 &&
+        !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      const id = ++motionId;
+      const scale = Math.min(targetRect.width / sourceRect.width, targetRect.height / sourceRect.height);
+      source.style.transformOrigin = 'top left';
+      target.style.opacity = '0';
+      try {
+        movingAnimation = source.animate([
+          { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+          { transform: 'translate(' + (targetRect.left - sourceRect.left) + 'px, ' + (targetRect.top - sourceRect.top) + 'px) scale(' + scale + ')', opacity: 0.25 }
+        ], { duration: 420, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' });
+      } catch (_) {
+        target.style.opacity = '';
+        cState.pickingAnim = false;
+        renderModal();
+        return;
+      }
+      const finish = () => {
+        if (id !== motionId) return;
+        target.style.opacity = '';
+        movingAnimation = null;
+        cState.pickingAnim = false;
+        renderModal();
+      };
+      movingAnimation.onfinish = finish;
+      movingAnimation.oncancel = finish;
+    } else {
+      cState.pickingAnim = false;
+      renderModal();
+    }
+  }
+
+  function startRevealCountdown(reveal, flipDelay) {
+    const remaining = Math.max(0, Math.min(3000, Number(reveal.remainingMs ?? 3000)));
+    reveal.remainingMs = remaining;
+    timedReveal = reveal;
+    revealStartedAt = Date.now() + flipDelay;
+    const bar = modalEl.querySelector('.eg-cb-countdown-fill');
+    bar?.style?.setProperty?.('--eg-countdown-duration', remaining + 'ms');
+    bar?.style?.setProperty?.('--eg-countdown-delay', flipDelay + 'ms');
+    bar?.style?.setProperty?.('--eg-countdown-start', String(remaining / 3000));
+    revealTimer = setTimeout(() => {
+      if (cState.reveal !== reveal || cState.minimized) return;
+      pauseRevealCountdown();
+      archiveReveal(true);
+    }, flipDelay + remaining);
+    saveProgress();
+  }
+
+  function suspendPage() {
+    pauseRevealCountdown();
+    cancelCardMotion();
+    saveProgress();
+  }
+
+  function onVisibilityChange() {
+    if (document.hidden) suspendPage();
+    else if (!cState.minimized && cState.session && ['events', 'result'].includes(cState.phase)) renderModal();
+  }
+
+  function restoreGenerationBackup() {
+    if (!generationBackup) return;
+    Object.assign(cState, generationBackup);
+    generationBackup = null;
   }
 
   function applyUiSettings(element) {
@@ -315,7 +448,9 @@
     if (!eng || !isPendingCombat()) return '';
     if (cState.session && ['events', 'result'].includes(cState.phase)) {
       return '<section class="eg-cb-prep"><div class="eg-cb-prep-hdr"><div class="eg-cb-prep-title">战斗进度已保留</div>' +
-        '<button type="button" class="eg-cb-hud-btn" id="eg-cb-resume">继续战斗</button></div></section>';
+        '<div class="eg-cb-ftr"><button type="button" class="eg-cb-hud-btn" id="eg-cb-regenerate-floor"' + (cState.sendingReport ? ' disabled' : '') + '>重新生成</button>' +
+        '<button type="button" class="eg-cb-hud-btn" id="eg-cb-resume">继续战斗</button></div></div>' +
+        (cState.regenerationError ? '<div role="alert" class="eg-cb-generation-text">' + esc(cState.regenerationError) + '</div>' : '') + '</section>';
     }
     if (isInlineStatus()) {
       const loading = cState.phase === 'loading';
@@ -379,6 +514,8 @@
     if (!container) return;
     const resume = container.querySelector('#eg-cb-resume');
     if (resume) resume.onclick = resumeBattle;
+    const regenerate = container.querySelector('#eg-cb-regenerate-floor');
+    if (regenerate) regenerate.onclick = regenerateBattle;
     const back = container.querySelector('#eg-cb-back-prep');
     if (back) back.onclick = () => { cState.phase = 'idle'; renderModal(); callbacks?.onRefresh?.(); };
     const retry = container.querySelector('#eg-cb-retry-gen');
@@ -448,6 +585,8 @@
   }
 
   function renderModal() {
+    pauseRevealCountdown();
+    cancelCardMotion();
     if (!callbacks || !callbacks.getHost) return;
     const host = callbacks.getHost();
     const modal = ensureModal(host);
@@ -460,23 +599,24 @@
     }
     modal.style.display = 'flex';
     const eng = getEng();
-    const minimizeButton = '<div class="eg-cb-window-bar"><button type="button" class="eg-cb-hud-btn" id="eg-cb-minimize" aria-label="最小化战斗界面">−</button></div>';
+    const minimizeButton = '<div class="eg-cb-window-bar">' +
+      (cState.phase === 'result' && !cState.reveal ? '<button type="button" class="eg-cb-hud-btn" id="eg-cb-regenerate"' + (cState.sendingReport ? ' disabled' : '') + '>重新生成</button>' : '') +
+      '<button type="button" class="eg-cb-hud-btn eg-cb-minimize" id="eg-cb-minimize" aria-label="最小化战斗界面">−</button></div>';
     const bindMinimize = () => { modal.querySelector('#eg-cb-minimize').onclick = minimizeBattle; };
     if (cState.reveal) {
       const reveal = cState.reveal;
-      modal.innerHTML = '<div class="eg-cb-stage">' + minimizeButton +
-        '<div class="eg-cb-flip-scene"><div class="eg-gh-card eg-cb-flipping-card"><div class="eg-cb-flip-inner">' +
+      const firstFlip = !reveal.flipShown;
+      reveal.flipShown = true;
+      modal.innerHTML = historyMarkup() + '<div class="eg-cb-stage">' + minimizeButton +
+        '<div class="eg-cb-flip-scene"><div class="eg-gh-card eg-cb-flipping-card"><div class="eg-cb-flip-inner' + (firstFlip ? '' : ' is-revealed') + '">' +
         '<div class="eg-gh-card-face eg-cb-flip-front"><div class="eg-gh-card-icon">' + pickIconSvg(reveal.iconKey, 0) + '</div>' +
         '<div class="eg-gh-card-title">' + esc(reveal.label) + '</div></div>' +
-        '<div class="eg-gh-card-face eg-cb-flip-back"><div class="eg-cb-transition-text">' + esc(reveal.transition) + '</div></div>' +
+        '<div class="eg-gh-card-face eg-cb-flip-back"><div class="eg-cb-transition-text">' + esc(reveal.transition) + '</div>' +
+        '<div class="eg-cb-countdown" role="progressbar" aria-label="三秒后自动继续" aria-valuemin="0" aria-valuemax="3"><div class="eg-cb-countdown-fill"></div></div></div>' +
         '</div></div></div><div class="eg-cb-ftr"><button type="button" class="eg-cb-hud-btn is-primary" id="eg-cb-continue">继续</button></div></div>';
       bindMinimize();
-      modal.querySelector('#eg-cb-continue').onclick = () => {
-        cState.reveal = null;
-        cState.pickingAnim = false;
-        saveProgress();
-        renderModal();
-      };
+      modal.querySelector('#eg-cb-continue').onclick = () => archiveReveal(false);
+      startRevealCountdown(reveal, firstFlip && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 650 : 0);
       return;
     }
 
@@ -512,7 +652,7 @@
       }).join('');
 
       modal.innerHTML =
-        '<div class="eg-cb-stage">' + minimizeButton +
+        historyMarkup() + '<div class="eg-cb-stage">' + minimizeButton +
           '<div class="eg-cb-event-bar">' +
             '<div class="eg-cb-event-head">' +
               '<div class="eg-cb-event-title"><span>' + esc(cState.battle.sceneTitle) + ' · ' + esc(ev.title) + '</span><span class="eg-cb-round-dots">' + dots + '</span></div>' +
@@ -531,7 +671,7 @@
           cState.pickingAnim = true;
           const idx = Number(btn.getAttribute('data-cb-pick'));
           const picked = choices[idx];
-          cState.reveal = { label: picked.label, iconKey: picked.iconKey, transition: picked.transition || '' };
+          cState.reveal = { label: picked.label, iconKey: picked.iconKey, transition: picked.transition || '', remainingMs: 3000 };
           const res = ses.choose(idx);
           if (res && res.done) {
             cState.reportDraft = eng.buildEditableReport({
@@ -553,7 +693,7 @@
       const resIconSvg = pickIconSvg(resIconKey, 1);
 
       modal.innerHTML =
-        '<div class="eg-cb-stage is-result">' + minimizeButton +
+        historyMarkup() + '<div class="eg-cb-stage is-result">' + minimizeButton +
           '<div class="eg-cb-event-bar">' +
             '<div class="eg-cb-event-head">' +
               '<div class="eg-cb-event-title">战斗结算 · ' + esc(out.title) + '</div>' +
@@ -585,6 +725,7 @@
         '</div>';
 
       bindMinimize();
+      modal.querySelector('#eg-cb-regenerate').onclick = regenerateBattle;
       modal.querySelector('#eg-cb-replay').onclick = replayBattle;
       const ta = modal.querySelector('#eg-cb-report');
       if (ta) ta.oninput = () => { cState.reportDraft = ta.value; saveProgress(); };
@@ -606,6 +747,7 @@
           cState.phase = 'idle';
           cState.session = null;
           cState.battle = null;
+          cState.history = [];
           cState.minimized = false;
           cState.sendingReport = false;
           renderModal();
@@ -634,14 +776,32 @@
     if (callbacks && callbacks.onRefresh) callbacks.onRefresh();
   }
 
-  async function startBattle() {
+  function startBattle() {
+    return generateBattle(false);
+  }
+
+  function regenerateBattle() {
+    return generateBattle(true);
+  }
+
+  async function generateBattle(regenerate) {
     const eng = getEng();
     const bridge = callbacks && callbacks.getBridge ? callbacks.getBridge() : null;
-    if (!eng || !bridge || cState.phase === 'loading') return;
-    if (cState.session && ['events', 'result'].includes(cState.phase)) { resumeBattle(); return; }
+    if (!eng || !bridge || cState.phase === 'loading' || cState.sendingReport) return;
+    if (!regenerate && cState.session && ['events', 'result'].includes(cState.phase)) { resumeBattle(); return; }
+    pauseRevealCountdown();
+    cancelCardMotion();
+    saveProgress();
+    generationBackup = cState.session ? {
+      battle: cState.battle, session: cState.session, phase: cState.phase,
+      reportDraft: cState.reportDraft, reveal: cState.reveal,
+      replaysUsed: cState.replaysUsed, history: cState.history, pickingAnim: cState.pickingAnim
+    } : null;
     cState.minimized = false;
-    cState.replaysUsed = 0;
+    if (!regenerate) cState.replaysUsed = 0;
     cState.reveal = null;
+    cState.history = [];
+    cState.regenerationError = '';
     const runId = ++generationId;
     const refresh = () => { renderModal(); callbacks?.onRefresh?.(); };
     cState.phase = 'loading';
@@ -684,12 +844,20 @@
       }
       cState.session = eng.createBattleSession(cState.battle);
       cState.phase = 'events';
+      generationBackup = null;
       saveProgress();
       refresh();
     } catch (err) {
       if (runId !== generationId) return;
-      cState.phase = 'error';
-      cState.errorMsg = (err && err.message) || '推演战局失败';
+      if (generationBackup) {
+        Object.assign(cState, generationBackup, { minimized: true });
+        generationBackup = null;
+        cState.regenerationError = '重新生成失败，原战斗进度已保留。' + ((err && err.message) || '');
+        saveProgress();
+      } else {
+        cState.phase = 'error';
+        cState.errorMsg = (err && err.message) || '推演战局失败';
+      }
       refresh();
     }
   }
@@ -703,7 +871,12 @@
     const chatId = String(callbacks?.getChatId?.() || 'default');
     const switchingChat = activeChatId !== chatId;
     const previousKey = JSON.stringify(cState.combat);
+    if (switchingChat || previousKey !== JSON.stringify(nextCombat)) {
+      pauseRevealCountdown();
+      cancelCardMotion();
+    }
     if (switchingChat) {
+      restoreGenerationBackup();
       if (activeChatId !== null) saveProgress();
       generationId++;
       activeChatId = chatId;
@@ -711,14 +884,20 @@
       cState.battle = null;
       cState.phase = 'idle';
       cState.reveal = null;
+      cState.history = [];
+      cState.regenerationError = '';
       cState.pickingAnim = false;
       cState.replaysUsed = 0;
-    } else if (cState.session && previousKey !== JSON.stringify(nextCombat)) {
+    } else if ((cState.session || cState.phase === 'loading') && previousKey !== JSON.stringify(nextCombat)) {
+      generationId++;
+      generationBackup = null;
       clearProgress();
       cState.session = null;
       cState.battle = null;
       cState.phase = 'idle';
       cState.reveal = null;
+      cState.history = [];
+      cState.regenerationError = '';
       cState.pickingAnim = false;
     }
     const prevKey = JSON.stringify(cState.combat);
@@ -731,6 +910,14 @@
 
   function init(cbs) {
     callbacks = cbs || null;
+    if (typeof document !== 'undefined') {
+      document.removeEventListener?.('visibilitychange', onVisibilityChange);
+      document.addEventListener?.('visibilitychange', onVisibilityChange);
+    }
+    window.removeEventListener?.('pagehide', suspendPage);
+    window.addEventListener?.('pagehide', suspendPage);
+    window.removeEventListener?.('pageshow', onVisibilityChange);
+    window.addEventListener?.('pageshow', onVisibilityChange);
     try {
       const saved = JSON.parse(localStorage.getItem(UI_SETTINGS_KEY) || 'null');
       if (saved) uiSettings = {
@@ -753,6 +940,11 @@
 
   function teardown() {
     generationId++;
+    suspendPage();
+    restoreGenerationBackup();
+    if (typeof document !== 'undefined') document.removeEventListener?.('visibilitychange', onVisibilityChange);
+    window.removeEventListener?.('pagehide', suspendPage);
+    window.removeEventListener?.('pageshow', onVisibilityChange);
     closeAttitudeDialog();
     closeSettings();
     cState.minimized = true;

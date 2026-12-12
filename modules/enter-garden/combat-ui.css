@@ -751,3 +751,79 @@
 .eg-cb-stage .eg-gh-card-foot,
 .eg-cb-settings-preview .eg-gh-card-top,
 .eg-cb-settings-preview .eg-gh-card-foot { font: inherit; font-size: 0.75em; }
+
+/* Played cards dock beside the battle window on wide screens. */
+.eg-cb-window-bar { gap: 8px; align-items: center; }
+.eg-cb-stage .eg-cb-window-bar #eg-cb-regenerate { margin-right: auto; font-size: inherit; padding: 6px 12px; }
+.eg-cb-minimize { margin-left: auto; }
+.eg-cb-history {
+  position: absolute;
+  left: max(12px, calc(50% - 586px));
+  top: max(16px, 12vh);
+  width: 150px;
+  max-height: calc(100dvh - 160px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 6px;
+  box-sizing: border-box;
+  font-family: var(--eg-combat-font, "Microsoft YaHei", sans-serif);
+  font-size: var(--eg-combat-font-size, 14px);
+}
+.eg-cb-history[hidden] { display: none; }
+.eg-cb-history-card {
+  padding: 12px;
+  border-radius: 7px;
+  border: 1px solid #7ed6a5;
+  background: linear-gradient(150deg, #dce2df, #aebfb4);
+  box-shadow: 3px 4px 0 rgba(176, 186, 184, 0.2);
+  color: #203029;
+  overflow-wrap: anywhere;
+}
+.eg-cb-history-card summary { cursor: pointer; font-weight: 700; line-height: 1.5; }
+.eg-cb-history-card p { margin: 8px 0 0; line-height: 1.7; white-space: pre-wrap; }
+.eg-cb-flip-inner.is-revealed { animation: none; transform: rotateY(180deg); }
+.eg-cb-countdown {
+  flex-shrink: 0;
+  width: 100%;
+  height: 5px;
+  margin-top: 12px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgba(16, 40, 28, 0.18);
+}
+.eg-cb-countdown-fill {
+  width: 100%;
+  height: 100%;
+  background: #287f50;
+  transform-origin: left;
+  animation: egCbCountdown var(--eg-countdown-duration, 3000ms) linear var(--eg-countdown-delay, 650ms) both;
+}
+.eg-cb-flip-inner .eg-cb-flip-back {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+.eg-cb-flip-back .eg-cb-transition-text {
+  min-height: 0;
+  margin: 0;
+  overflow-y: auto;
+}
+@keyframes egCbCountdown {
+  from { transform: scaleX(var(--eg-countdown-start, 1)); }
+  to { transform: scaleX(0); }
+}
+@media (max-width: 1199px), (max-height: 560px) {
+  .eg-cb-modal { flex-direction: column; gap: 10px; overflow-y: auto; }
+  .eg-cb-history {
+    position: static;
+    flex: 0 0 auto;
+    flex-direction: row;
+    width: min(94vw, 820px);
+    max-height: 110px;
+    overflow: auto;
+  }
+  .eg-cb-history-card { flex: 0 0 124px; }
+  .eg-cb-modal:has(.eg-cb-history:not([hidden])) .eg-cb-stage { max-height: calc(100dvh - 160px); }
+}
