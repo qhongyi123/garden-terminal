@@ -169,9 +169,7 @@
   }
 
   function orient() {
-    if (typeof window !== 'undefined' && window.LPHudLayout && typeof window.LPHudLayout.getEffectiveLayout === 'function') {
-      return window.LPHudLayout.getEffectiveLayout();
-    }
+    // Chat controls follow the usable viewport, independently of the home HUD layout.
     return (typeof window !== 'undefined' && window.innerWidth > window.innerHeight) ? 'landscape' : 'portrait';
   }
 
@@ -183,7 +181,7 @@
     const win = portalEl && portalEl.querySelector('.eg-win');
     if (win) win.setAttribute('data-orientation', o);
     const layoutBtn = portalEl && portalEl.querySelector('#eg-layout-toggle');
-    if (layoutBtn) layoutBtn.textContent = o === 'portrait' ? '🖥 切换横屏' : '📱 切换竖屏';
+    if (layoutBtn) layoutBtn.textContent = '旋转画面';
     const comp = portalEl && portalEl.querySelector('#eg-composer');
     if (comp) clampComposerToViewport(comp);
   }
@@ -388,7 +386,7 @@
               '<button type="button" class="eg-outer-btn is-primary" id="eg-back">← 返回主界面</button>' +
             '</div>' +
             '<button type="button" class="eg-outer-btn" id="eg-plot-btn" style="display:none">🌸 对话界面UI调整 🌸</button>' +
-            '<button type="button" class="eg-outer-btn" id="eg-layout-toggle" style="display:none">' + (orient() === 'portrait' ? '🖥 切换横屏' : '📱 切换竖屏') + '</button>' +
+            '<button type="button" class="eg-outer-btn" id="eg-layout-toggle" style="display:none">' + '旋转画面' + '</button>' +
             '<div id="eg-scroll-pair" class="eg-outer-row" style="display:none">' +
               '<button type="button" class="eg-outer-btn" id="eg-scroll-top">↑ 回顶</button>' +
               '<button type="button" class="eg-outer-btn" id="eg-scroll-bot">↓ 回底</button>' +
@@ -630,7 +628,7 @@
     const layoutToggleBtn = host.querySelector('#eg-layout-toggle');
     if (layoutToggleBtn) {
       layoutToggleBtn.style.display = isChat ? '' : 'none';
-      layoutToggleBtn.textContent = orient() === 'portrait' ? '🖥 切换横屏' : '📱 切换竖屏';
+      layoutToggleBtn.textContent = '旋转画面';
     }
     host.querySelector('#eg-scroll-pair').style.display = isChat ? 'flex' : 'none';
     host.querySelector('#eg-hub').style.display = isHub ? 'grid' : 'none';

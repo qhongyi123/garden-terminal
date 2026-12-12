@@ -29,18 +29,31 @@
     toastTimer = setTimeout(() => el.classList.remove('lp-show'), 1900);
   }
 
-  const LAYOUT_MODE_KEY = 'garden_hud_layout_mode_v1';
-  let layoutModePref = 'auto';
-  try {
-    const savedLayout = localStorage.getItem(LAYOUT_MODE_KEY);
-    if (savedLayout === 'landscape' || savedLayout === 'portrait' || savedLayout === 'auto') {
-      layoutModePref = savedLayout;
-    }
-  } catch (_) {}
+  const ROTATION_KEY = 'garden_hud_rotation_v1';
+  let rotated = false;
+  let rotationBusy = false;
 
   function getEffectiveLayout() {
-    if (layoutModePref === 'landscape' || layoutModePref === 'portrait') return layoutModePref;
-    return window.innerWidth >= window.innerHeight ? 'landscape' : 'portrait';
+    return rotated ? 'portrait' : 'landscape';
+  }
+
+  async function setRotation(next) {
+    if (rotationBusy) return;
+    rotationBusy = true;
+    const button = byId('ef-rotate-btn');
+    if (button) button.disabled = true;
+    try {
+      const result = await bridge.request('shell:setRotation', { rotated: next });
+      if (!result?.ok) throw new Error('请更新远程 HUD 壳以使用旋转功能');
+      rotated = next;
+      try { localStorage.setItem(ROTATION_KEY, rotated ? '1' : '0'); } catch (_) {}
+      applyLayoutMode(false);
+    } catch (error) {
+      showToast(error.message || '画面旋转失败，请更新远程 HUD 壳');
+    } finally {
+      rotationBusy = false;
+      if (button) button.disabled = false;
+    }
   }
 
   function applyScale() {
@@ -57,41 +70,29 @@
   function applyLayoutMode(silent) {
     const eff = getEffectiveLayout();
     document.documentElement.setAttribute('data-hud-layout', eff);
-    const switcher = byId('ef-layout-switcher');
-    if (switcher) {
-      switcher.querySelectorAll('[data-layout-mode]').forEach((btn) => {
-        btn.classList.toggle('is-active', btn.getAttribute('data-layout-mode') === eff);
-      });
+    const button = byId('ef-rotate-btn');
+    if (button) {
+      button.textContent = rotated ? '恢复画面' : '旋转画面';
+      button.setAttribute('aria-pressed', String(rotated));
     }
-    if (eff === 'portrait') {
-      const rig = byId('ef-hud-rig');
-      if (rig) rig.style.transform = 'scale(var(--hud-scale))';
-    }
+    const rig = byId('ef-hud-rig');
+    if (rig) rig.style.transform = 'scale(var(--hud-scale))';
     applyScale();
     if (rightWheelLayout && rightWheelLayout !== eff) renderRightWheel();
     if (!silent) {
       try {
-        window.dispatchEvent(new CustomEvent('garden-hud-layout-changed', { detail: { layout: eff, mode: layoutModePref } }));
+        window.dispatchEvent(new CustomEvent('garden-hud-layout-changed', { detail: { layout: eff, rotated } }));
       } catch (_) {}
     }
   }
 
-  function setLayoutMode(mode, notifyToast) {
-    layoutModePref = (mode === 'landscape' || mode === 'portrait') ? mode : 'auto';
-    try { localStorage.setItem(LAYOUT_MODE_KEY, layoutModePref); } catch (_) {}
-    applyLayoutMode(false);
-    if (notifyToast) {
-      const eff = getEffectiveLayout();
-      showToast(eff === 'portrait' ? 'LAYOUT // 已切换为竖屏模式' : 'LAYOUT // 已切换为横屏模式');
-    }
-  }
-
   window.LPHudLayout = {
-    getMode: () => layoutModePref,
+    getMode: getEffectiveLayout,
     getEffectiveLayout,
-    setMode: (mode) => setLayoutMode(mode, true),
-    toggle: () => setLayoutMode(getEffectiveLayout() === 'portrait' ? 'landscape' : 'portrait', true)
+    toggleRotation: () => setRotation(!rotated),
+    toggle: () => setRotation(!rotated)
   };
+
 
   function applyWallpaper(cssBg) {
     const stage = byId('ef-stage');
@@ -768,15 +769,8 @@
     applyLayoutMode(true);
     window.addEventListener('resize', () => applyLayoutMode(false), { passive: true });
     window.addEventListener('orientationchange', () => applyLayoutMode(false), { passive: true });
-    const layoutSwitcher = byId('ef-layout-switcher');
-    if (layoutSwitcher) {
-      layoutSwitcher.querySelectorAll('[data-layout-mode]').forEach((btn) => {
-        btn.onclick = () => {
-          const target = btn.getAttribute('data-layout-mode');
-          if (target === 'landscape' || target === 'portrait') setLayoutMode(target, true);
-        };
-      });
-    }
+    const rotateButton = byId('ef-rotate-btn');
+    if (rotateButton) rotateButton.onclick = () => setRotation(!rotated);
     byId('ef-right-wheel').addEventListener('scroll', updateRightWheelSlant, { passive: true });
     try {
       const savedFace = localStorage.getItem('ef_hud_clock_face');
@@ -804,6 +798,9 @@
     openSection(activeSection);
 
     const initRes = await bridge.init();
+    try {
+      if (localStorage.getItem(ROTATION_KEY) === '1') await setRotation(true);
+    } catch (_) {}
     document.body.classList.toggle('is-standalone', !bridge.isFramed() && initRes.mode === 'standalone');
 
     const isTouchDevice = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
