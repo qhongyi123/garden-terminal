@@ -400,7 +400,6 @@
   function renderRightWheel() {
     const wheel = byId('ef-right-wheel');
     if (!wheel) return;
-    const renderId = ++rightWheelRenderId;
     const portrait = getEffectiveLayout() === 'portrait';
     rightWheelLayout = portrait ? 'portrait' : 'landscape';
     const A = window.LPHudAssets || { EF: {}, ICONS: {} };
@@ -431,7 +430,13 @@
     }
     const baseMarkup = rowHtml.join('');
     const enableLoop = !portrait && rowHtml.length >= 2;
-    wheel.innerHTML = enableLoop ? (baseMarkup + baseMarkup + baseMarkup) : baseMarkup;
+    const markup = enableLoop ? (baseMarkup + baseMarkup + baseMarkup) : baseMarkup;
+    const previous = wheel.__lpRender;
+    if (previous && previous.markup === markup && previous.portrait === portrait &&
+        previous.page === rightWheelPage && previous.pageCount === pageCount) return;
+    const renderId = ++rightWheelRenderId;
+    wheel.innerHTML = markup;
+    wheel.__lpRender = { markup, portrait, page: rightWheelPage, pageCount };
     let pager = byId('ef-wheel-pager');
     if (!pager) {
       pager = document.createElement('nav');

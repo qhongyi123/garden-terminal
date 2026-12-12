@@ -48,9 +48,9 @@
   inset: 0;
   display: block;
   pointer-events: none;
-  border-radius: 8px;
-  background: linear-gradient(165deg, rgba(224, 230, 228, 0.78), rgba(186, 196, 194, 0.72));
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  /* The plate texture includes its shaped fill and border; keep its transparent corners clear. */
+  background: transparent;
+  border: 0;
   transform: perspective(650px) rotateY(9deg) translate(calc(-2px + var(--ef-btn-px, 0px)), calc(-1.5px + var(--ef-btn-py, 0px)));
   filter: drop-shadow(4px 5px 7px rgba(0, 0, 0, 0.48));
   transition: transform 150ms var(--ease-snap), filter 150ms ease;
@@ -729,3 +729,26 @@
 .gt-composer { display: flex; gap: 5px; flex-shrink: 0; }
 .gt-composer input { flex: 1; min-width: 0; max-width: none; }
 .gt-empty { text-align: center; padding: 18px 10px; font-size: 11px; color: rgba(240, 244, 240, 0.68); }
+
+/* Touch presses keep textured navigation on a stable 2D surface. */
+@media (hover: none), (pointer: coarse) {
+  .ef-arc-plate-btn .ef-plate-face,
+  .ef-arc-plate-btn:hover .ef-plate-face,
+  .ef-arc-plate-btn.is-active .ef-plate-face,
+  .ef-app-sq .ef-app-sq-inner,
+  .ef-app-sq:hover .ef-app-sq-inner {
+    transform: none !important;
+    filter: none !important;
+    transition: none !important;
+  }
+  .ef-arc-plate-btn .ef-plate-shadow,
+  .ef-app-sq .ef-app-sq-shadow {
+    transform: translate(3px, 3px) !important;
+    filter: none !important;
+    transition: none !important;
+  }
+  .ef-plate-aim,
+  .ef-tile-aim { display: none !important; }
+  .ef-arc-plate-btn:hover .ef-plate-bg,
+  .ef-arc-plate-btn.is-active .ef-plate-bg { opacity: 0.8; }
+}

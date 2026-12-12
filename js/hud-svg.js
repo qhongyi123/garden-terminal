@@ -144,6 +144,15 @@
     const A = window.LPHudAssets && window.LPHudAssets.EF;
     const I = window.LPHudAssets && window.LPHudAssets.ICONS;
     if (!A || !I) return;
+    const key = JSON.stringify(items.map((item) => [item.id, item.lbl, item.icon]));
+    if (containerEl.__lpPlateKey === key) {
+      containerEl.querySelectorAll('[data-sec]').forEach((button) => {
+        const active = button.getAttribute('data-sec') === activeId;
+        button.classList.toggle('is-active', active);
+        button.setAttribute('aria-pressed', String(active));
+      });
+      return;
+    }
     const plates = [A.rightBtn1, A.rightBtn2, A.rightBtn3, A.rightBtn4];
     const aims = [A.aimRightBtn1, A.aimRightBtn2, A.aimRightBtn3, A.aimRightBtn4];
     const decos = [A.decoBtn1, A.decoBtn2, '', ''];
@@ -195,6 +204,7 @@
     }).join('');
 
     containerEl.innerHTML = cables + btns;
+    containerEl.__lpPlateKey = key;
   }
 
   const ICONS = {
