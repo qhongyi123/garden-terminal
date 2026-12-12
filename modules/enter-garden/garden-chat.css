@@ -1158,3 +1158,37 @@
   min-width: 104px;
   padding: 8px 16px;
 }
+
+/* Portrait composer keeps the text area clear of action controls. */
+#eg-app-portal.is-chat-mode[data-orientation="portrait"] .eg-composer:not(.is-collapsed) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 9px;
+  width: calc(100vw - 24px);
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+}
+#eg-app-portal.is-chat-mode[data-orientation="portrait"] .eg-composer:not(.is-collapsed) .eg-input {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: 68px;
+  height: 68px;
+  max-height: 252px;
+  box-sizing: border-box;
+}
+#eg-app-portal.is-chat-mode[data-orientation="portrait"] .eg-composer:not(.is-collapsed) .eg-composer-top {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: start;
+}
+#eg-app-portal.is-chat-mode[data-orientation="portrait"] .eg-composer:not(.is-collapsed) .eg-send-btn {
+  grid-column: 2;
+  grid-row: 2;
+}
+#eg-app-portal.is-chat-mode[data-orientation="portrait"] .eg-shell.is-chat-mode {
+  height: calc(100vh - 218px);
+  height: calc(100dvh - 218px);
+  margin-bottom: 168px;
+}

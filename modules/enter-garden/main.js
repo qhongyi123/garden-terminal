@@ -637,7 +637,7 @@
     host.querySelector('#eg-opening').style.display = isOpening ? 'flex' : 'none';
     host.querySelector('#eg-stream').style.display = isChat ? 'flex' : 'none';
     const compEl = host.querySelector('#eg-composer');
-    compEl.style.display = isChat ? 'flex' : 'none';
+    compEl.style.display = isChat ? '' : 'none';
     compEl.classList.toggle('is-collapsed', Boolean(state.composerCollapsed));
     host.classList.toggle('is-composer-collapsed', isChat && Boolean(state.composerCollapsed));
     const compToggleBtn = host.querySelector('#eg-comp-toggle');

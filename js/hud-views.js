@@ -787,12 +787,15 @@
     return id === 'enter-garden' || r.indexOf('eg:') === 0;
   }
 
+  let activeWipCloser = null;
+
   function showWipModal(appName) {
     if (typeof document === 'undefined' || !document.body) return;
+    if (activeWipCloser) activeWipCloser();
     const old = document.getElementById('ef-wip-modal');
     if (old && old.parentNode) old.parentNode.removeChild(old);
     const label = String(appName || '该应用').split('\n')[0].trim() || '该应用';
-    const wrap = document.createElement('div');
+    const wrap = document.createElement('dialog');
     wrap.id = 'ef-wip-modal';
     wrap.className = 'ef-wip-modal';
     wrap.innerHTML =
@@ -805,14 +808,20 @@
     const close = () => {
       if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
       document.removeEventListener('keydown', onKey);
+      if (activeWipCloser === close) activeWipCloser = null;
     };
     const onKey = (e) => {
       if (e.key === 'Escape') { e.preventDefault(); close(); }
     };
     wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });
     wrap.querySelector('#ef-wip-close').onclick = close;
+    wrap.addEventListener('cancel', (event) => { event.preventDefault(); close(); });
     document.addEventListener('keydown', onKey);
     document.body.appendChild(wrap);
+    activeWipCloser = close;
+    if (typeof wrap.showModal === 'function') wrap.showModal();
+    else { wrap.classList.add('is-fallback'); wrap.setAttribute('open', ''); }
+    wrap.querySelector('#ef-wip-close').focus?.({ preventScroll: true });
   }
 
   window.LPHudBehavior = {

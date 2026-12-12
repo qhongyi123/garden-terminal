@@ -17,6 +17,9 @@
   let snapshot = { clock: '16:08', characterName: 'Garden Operator', settings: {}, apps: [], inspector: { apiCalls: [], filteredLogs: [], apiCount: 0, errorCount: 0 } };
 
   let toastTimer = null;
+  let rightWheelPage = 0;
+  let rightWheelLayout = '';
+  let rightWheelRenderId = 0;
   function showToast(msg) {
     const el = byId('lp-toast');
     if (!el) return;
@@ -65,6 +68,7 @@
       if (rig) rig.style.transform = 'scale(var(--hud-scale))';
     }
     applyScale();
+    if (rightWheelLayout && rightWheelLayout !== eff) renderRightWheel();
     if (!silent) {
       try {
         window.dispatchEvent(new CustomEvent('garden-hud-layout-changed', { detail: { layout: eff, mode: layoutModePref } }));
@@ -368,6 +372,7 @@
   function updateRightWheelSlant() {
     const wheel = byId('ef-right-wheel');
     if (!wheel) return;
+    if (getEffectiveLayout() === 'portrait') return;
     const singleH = Number(wheel.dataset.loopHeight || 0);
     if (singleH > 0) {
       if (wheel.scrollTop < singleH * 0.45) {
@@ -393,16 +398,23 @@
 
   function renderRightWheel() {
     const wheel = byId('ef-right-wheel');
+    if (!wheel) return;
+    const renderId = ++rightWheelRenderId;
+    const portrait = getEffectiveLayout() === 'portrait';
+    rightWheelLayout = portrait ? 'portrait' : 'landscape';
     const A = window.LPHudAssets || { EF: {}, ICONS: {} };
     const coreTiles = [];
     const modTiles = modules ? modules.getWheelItems() : [];
     const builtins = coreTiles.concat(modTiles).sort((a, b) => (a.order || 50) - (b.order || 50));
     const exts = (snapshot.apps || []).filter((a) => !a.builtin && !a.dockOnly).map((a) => ({ id: a.id, name: a.name, icon: 'ext', builtin: false }));
     const items = builtins.concat(exts);
+    const pageCount = Math.max(1, Math.ceil(items.length / 8));
+    rightWheelPage = Math.min(rightWheelPage, pageCount - 1);
+    const visibleItems = portrait ? items.slice(rightWheelPage * 8, rightWheelPage * 8 + 8) : items;
 
     const rowHtml = [];
-    for (let i = 0; i < items.length; i += 2) {
-      const pair = items.slice(i, i + 2).map((item) => {
+    for (let i = 0; i < visibleItems.length; i += 2) {
+      const pair = visibleItems.slice(i, i + 2).map((item) => {
         const icoSrc = (A.ICONS && A.ICONS[item.icon]) || (A.ICONS && A.ICONS.ext) || '';
         const icoHtml = icoSrc
           ? '<img class="ef-tile-ico" src="' + icoSrc + '" alt="" draggable="false" aria-hidden="true">'
@@ -417,8 +429,30 @@
       rowHtml.push('<div class="ef-wheel-row">' + pair + '</div>');
     }
     const baseMarkup = rowHtml.join('');
-    const enableLoop = rowHtml.length >= 2;
+    const enableLoop = !portrait && rowHtml.length >= 2;
     wheel.innerHTML = enableLoop ? (baseMarkup + baseMarkup + baseMarkup) : baseMarkup;
+    let pager = byId('ef-wheel-pager');
+    if (!pager) {
+      pager = document.createElement('nav');
+      pager.id = 'ef-wheel-pager';
+      pager.className = 'ef-wheel-pager';
+      pager.setAttribute('aria-label', 'APP 分页');
+      wheel.parentNode.appendChild(pager);
+    }
+    pager.hidden = !portrait;
+    if (portrait) {
+      delete wheel.dataset.loopHeight;
+      wheel.scrollTop = 0;
+      pager.innerHTML = '<button type="button" id="ef-wheel-prev" aria-label="上一页"' + (rightWheelPage === 0 ? ' disabled' : '') + '>‹</button>' +
+        '<span aria-live="polite">' + (rightWheelPage + 1) + ' / ' + pageCount + '</span>' +
+        '<button type="button" id="ef-wheel-next" aria-label="下一页"' + (rightWheelPage >= pageCount - 1 ? ' disabled' : '') + '>›</button>';
+      pager.querySelector('#ef-wheel-prev').onclick = () => {
+        if (rightWheelPage > 0) { rightWheelPage--; renderRightWheel(); }
+      };
+      pager.querySelector('#ef-wheel-next').onclick = () => {
+        if (rightWheelPage < pageCount - 1) { rightWheelPage++; renderRightWheel(); }
+      };
+    }
     wheel.querySelectorAll('[data-app]').forEach((btn) => {
       btn.onclick = async () => {
         const id = btn.getAttribute('data-app');
@@ -431,6 +465,7 @@
     });
     if (enableLoop) {
       requestAnimationFrame(() => {
+        if (renderId !== rightWheelRenderId) return;
         const singleH = Math.round(wheel.scrollHeight / 3);
         if (singleH > 0) {
           wheel.dataset.loopHeight = String(singleH);
