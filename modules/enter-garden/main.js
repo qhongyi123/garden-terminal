@@ -273,15 +273,17 @@
 
   async function fetchCombatMvu() {
     if (!hudCtxRef || !hudCtxRef.bridge || !window.LPGardenCombatUI) return;
+    const chatId = state.chatId;
     try {
       const mvu = await hudCtxRef.bridge.request('mvu:getStatus', {});
+      if (state.chatId !== chatId) return;
       const changed = window.LPGardenCombatUI.syncFromMvu(mvu);
       if (changed && isOpen && state.view === 'chat') paint(true);
     } catch (_) {}
   }
 
   async function sendReportAsUser(reportText) {
-    if (!hudCtxRef || !hudCtxRef.bridge || state.sending) return;
+    if (!hudCtxRef || !hudCtxRef.bridge || state.sending) throw new Error('当前无法发送战报，请稍后重试');
     const text = String(reportText || '').trim();
     if (!text) return;
     state.sending = true;
@@ -296,6 +298,7 @@
       state.waitingReply = false;
       state.genError = true;
       if (hudCtxRef.showToast) hudCtxRef.showToast('发送战报失败：' + ((err && err.message) || '未知错误'));
+      throw err;
     } finally {
       state.sending = false;
       if (isOpen) paint(true);
@@ -740,6 +743,7 @@
         '</select></div>' +
         '<div class="eg-ps-row is-inline"><label>人名高亮</label><input type="checkbox" id="eg-phn"' + (plotCfg.highlightNames ? ' checked' : '') + '></div>' +
         '<div class="eg-ps-row is-inline"><label>引号变色</label><input type="checkbox" id="eg-phq"' + (plotCfg.highlightQuotes ? ' checked' : '') + '></div>' +
+        '<button type="button" class="eg-act-chip" id="eg-combat-settings">战斗界面调整</button>' +
         '<div style="display:flex;justify-content:flex-end;gap:6px"><button type="button" class="eg-act-chip" id="eg-prst">恢复默认</button><button type="button" class="eg-act-chip" id="eg-pcls">关闭</button></div>';
       const saveAndApply = (rerender, themeOverride) => {
         const next = plotLib.saveSettings({
@@ -765,6 +769,7 @@
       plotPop.querySelector('#eg-pefx').onchange = () => saveAndApply(false);
       plotPop.querySelector('#eg-phn').onchange = () => saveAndApply(true);
       plotPop.querySelector('#eg-phq').onchange = () => saveAndApply(true);
+      plotPop.querySelector('#eg-combat-settings').onclick = () => window.LPGardenCombatUI?.openSettings();
       plotPop.querySelector('#eg-prst').onclick = () => { plotLib.resetSettings(); paint(false); };
       plotPop.querySelector('#eg-pcls').onclick = () => { state.showPlotSettings = false; paint(false); };
     }
@@ -926,6 +931,7 @@
     if (window.LPGardenCombatUI) {
       window.LPGardenCombatUI.init({
         getHost: () => portalEl,
+        getChatId: () => state.chatId,
         getBridge: () => hudCtxRef && hudCtxRef.bridge,
         showToast: (msg) => { if (hudCtxRef && hudCtxRef.showToast) hudCtxRef.showToast(msg); },
         getRecentPlot: () => state.messages.slice(-6).map((m) => {

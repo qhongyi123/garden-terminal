@@ -306,12 +306,6 @@
   color: #c6d4d0;
   white-space: pre-wrap;
 }
-.eg-cb-fb-line {
-  font-size: 12px;
-  color: #9be0b9;
-  padding-top: 6px;
-  border-top: 1px dashed rgba(132, 214, 168, 0.25);
-}
 
 /* Gray Translucent Cards + 4 Light-Green Sprout Corner Brackets + Frameless Game-Icons */
 .eg-gh-cards {
@@ -635,3 +629,125 @@
 #eg-app-portal[data-plot-theme="dreamy"] .eg-cb-choice-desc,
 #eg-app-portal[data-plot-theme="dreamy"] .eg-cb-ev-desc,
 #eg-app-portal[data-plot-theme="dreamy"] .eg-cb-lbl { color: #cbb8f0; }
+
+/* Battle window preferences and card reveal. */
+.eg-cb-window-bar { display: flex; justify-content: flex-end; }
+.eg-cb-window-bar .eg-cb-hud-btn { padding: 0 12px; font-size: 22px; line-height: 1.2; }
+.eg-cb-stage,
+.eg-cb-settings-preview {
+  font-family: var(--eg-combat-font, "Microsoft YaHei", "PingFang SC", sans-serif);
+  font-size: var(--eg-combat-font-size, 14px);
+}
+.eg-cb-stage .eg-gh-card,
+.eg-cb-settings-preview .eg-gh-card {
+  width: min(var(--eg-combat-card-width, 214px), 100%);
+  max-width: 100%;
+  min-height: calc(var(--eg-combat-card-width, 214px) * 1.3);
+  flex-shrink: 0;
+}
+.eg-cb-stage .eg-gh-card-face,
+.eg-cb-settings-preview .eg-gh-card-face { box-sizing: border-box; }
+.eg-cb-stage .eg-gh-card-title,
+.eg-cb-settings-preview .eg-gh-card-title { font-size: 1.06em; }
+.eg-cb-stage .eg-gh-card-desc,
+.eg-cb-settings-preview .eg-gh-card-desc,
+.eg-cb-stage .eg-cb-event-desc,
+.eg-cb-stage .eg-cb-report,
+.eg-cb-stage .eg-cb-hud-btn { font-size: inherit; font-family: inherit; }
+.eg-cb-stage .eg-cb-event-title { font-size: 1.1em; }
+.eg-cb-stage .eg-gh-card-icon,
+.eg-cb-settings-preview .eg-gh-card-icon { min-height: 50px; height: calc(var(--eg-combat-card-width, 214px) * 0.33); }
+.eg-cb-stage .eg-gh-card-icon svg,
+.eg-cb-settings-preview .eg-gh-card-icon svg {
+  width: calc(var(--eg-combat-card-width, 214px) * 0.24);
+  height: calc(var(--eg-combat-card-width, 214px) * 0.24);
+}
+.eg-cb-stage .eg-cb-report-box { min-width: 0; box-sizing: border-box; }
+.eg-cb-stage .eg-cb-report { min-width: 0; box-sizing: border-box; }
+.eg-cb-stage .eg-cb-ftr { flex-wrap: wrap; }
+.eg-cb-flip-scene { display: flex; justify-content: center; perspective: 1200px; padding: 12px 0; }
+.eg-cb-flipping-card { cursor: default; animation: none; }
+.eg-cb-flip-inner {
+  position: relative;
+  width: 100%;
+  min-height: calc(var(--eg-combat-card-width, 214px) * 1.3);
+  transform-style: preserve-3d;
+  animation: egCbReveal 650ms ease both;
+}
+.eg-cb-flip-inner .eg-gh-card-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.eg-cb-flip-inner .eg-cb-flip-front { justify-content: center; transform: rotateY(0deg); }
+.eg-cb-flip-inner .eg-cb-flip-back {
+  transform: rotateY(180deg);
+  justify-content: flex-start;
+  align-items: stretch;
+  overflow-y: auto;
+}
+.eg-cb-transition-text {
+  margin: auto 0;
+  text-align: left;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@keyframes egCbReveal {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(180deg); }
+}
+.eg-cb-settings-dialog {
+  width: min(520px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  border: 1px solid #7cc999;
+  border-radius: 16px;
+  padding: 20px;
+  background: #f8fbf9;
+  color: #2f3a33;
+  font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+}
+.eg-cb-settings-dialog::backdrop { background: rgba(8, 16, 20, 0.45); }
+.eg-cb-settings-dialog h3 { margin: 0 0 16px; }
+.eg-cb-settings-dialog label { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.eg-cb-settings-dialog input,
+.eg-cb-settings-dialog select { width: 100%; accent-color: #4caf6d; font: inherit; }
+.eg-cb-settings-dialog select { padding: 7px; border: 1px solid #cfe0d6; border-radius: 8px; }
+.eg-cb-settings-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 10px;
+  margin-bottom: 16px;
+  background: #162720;
+  color: #dce8e2;
+  border-radius: 10px;
+}
+.eg-cb-preview-text { margin: 0; line-height: 1.7; }
+.eg-cb-stage .eg-cb-flipping-card:hover .eg-cb-flip-front { transform: rotateY(0deg); }
+.eg-cb-stage .eg-cb-flipping-card:hover .eg-cb-flip-back { transform: rotateY(180deg); }
+.eg-cb-stage .eg-cb-window-bar .eg-cb-hud-btn { min-width: 36px; min-height: 32px; font-size: 22px; }
+@media (max-width: 720px) {
+  .eg-cb-stage { box-sizing: border-box; max-width: calc(100vw - 24px); }
+  .eg-cb-stage .eg-gh-card { max-width: calc(100vw - 64px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eg-cb-flip-inner { animation: none; transform: rotateY(180deg); }
+}
+
+.eg-cb-stage .eg-gh-card,
+.eg-cb-settings-preview .eg-gh-card { display: flex; flex-direction: column; }
+.eg-cb-stage .eg-gh-card-face,
+.eg-cb-settings-preview .eg-gh-card-face { flex: 1; height: auto; }
+.eg-cb-stage .eg-cb-stage-tag { font-size: 0.8em; }
+.eg-cb-stage .eg-cb-edit-lbl { font-size: 0.9em; }
+.eg-cb-stage .eg-gh-card-top,
+.eg-cb-stage .eg-gh-card-foot,
+.eg-cb-settings-preview .eg-gh-card-top,
+.eg-cb-settings-preview .eg-gh-card-foot { font: inherit; font-size: 0.75em; }

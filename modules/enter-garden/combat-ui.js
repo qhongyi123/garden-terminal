@@ -48,14 +48,182 @@
     errorMsg: '',
     retrying: false,
     sendingReport: false,
-    pickingAnim: false
+    pickingAnim: false,
+    minimized: false,
+    replaysUsed: 0,
+    reveal: null
   };
 
   let modalEl = null;
   let callbacks = null;
   let generationId = 0;
   let attitudeDialog = null;
+  let settingsDialog = null;
+  let activeChatId = null;
+  let storageWarningShown = false;
+  const PROGRESS_PREFIX = 'lp_combat_progress_v1:';
+  const UI_SETTINGS_KEY = 'lp_combat_ui_settings_v1';
+  const FONT_OPTIONS = [
+    { id: 'sans', label: '现代简约', value: '"Microsoft YaHei", "PingFang SC", sans-serif' },
+    { id: 'serif', label: '典雅宋体', value: '"SimSun", "Songti SC", serif' },
+    { id: 'kai', label: '楷体', value: '"KaiTi", "STKaiti", serif' },
+    { id: 'rounded', label: '圆体', value: '"YouYuan", "幼圆", sans-serif' },
+    { id: 'mono', label: '等宽', value: '"Consolas", "Microsoft YaHei", monospace' }
+  ];
+  let uiSettings = { cardWidth: 214, fontSize: 14, font: 'sans' };
   const CUSTOM_ATTITUDES_KEY = 'lp_combat_custom_attitudes_v1';
+
+  function progressKey() {
+    return PROGRESS_PREFIX + encodeURIComponent(activeChatId || callbacks?.getChatId?.() || 'default');
+  }
+
+  function saveProgress() {
+    if (!cState.session || !cState.battle) return;
+    const state = cState.session.state;
+    try {
+      localStorage.setItem(progressKey(), JSON.stringify({
+        version: 1, combatKey: JSON.stringify(cState.combat), battle: cState.battle,
+        phase: cState.phase, reportDraft: cState.reportDraft, replaysUsed: cState.replaysUsed,
+        reveal: cState.reveal,
+        state: {
+          currentNode: state.currentNode, stepsTaken: state.stepsTaken,
+          visitedNodes: [...state.visitedNodes], discardedNodes: [...state.discardedNodes],
+          lastTransition: state.lastTransition, logs: state.logs, resultId: state.result?.id
+        }
+      }));
+    } catch (_) {
+      if (!storageWarningShown) {
+        callbacks?.showToast?.('无法保存战斗进度到本机，请检查浏览器存储空间；当前页面内仍可继续战斗。');
+        storageWarningShown = true;
+      }
+    }
+  }
+
+  function clearProgress() {
+    try { localStorage.removeItem(progressKey()); } catch (_) {}
+  }
+
+  function restoreProgress() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(progressKey()) || 'null');
+      if (!saved) return;
+      if (saved.version !== 1 || saved.combatKey !== JSON.stringify(cState.combat)) { clearProgress(); return; }
+      if (!['events', 'result'].includes(saved.phase) || !saved.battle?.targets || !saved.state?.logs ||
+          !Array.isArray(saved.state.visitedNodes) || !Array.isArray(saved.state.discardedNodes) ||
+          !Number.isInteger(saved.state.stepsTaken) || saved.state.stepsTaken < 0 ||
+          saved.state.stepsTaken >= saved.battle.maxChainLength ||
+          !Number.isInteger(saved.replaysUsed) || saved.replaysUsed < 0 || saved.replaysUsed > 2) return;
+      const session = getEng().createBattleSession(saved.battle);
+      Object.assign(session.state, saved.state, {
+        visitedNodes: new Set(saved.state.visitedNodes), discardedNodes: new Set(saved.state.discardedNodes),
+        result: saved.battle.results[saved.state.resultId] || null
+      });
+      if (saved.phase === 'result' ? !session.state.result
+        : !session.getCurrentNodeData() || !session.getAvailableChoices().length) return;
+      cState.battle = saved.battle;
+      cState.session = session;
+      cState.phase = saved.phase;
+      cState.reportDraft = typeof saved.reportDraft === 'string' ? saved.reportDraft : '';
+      cState.replaysUsed = saved.replaysUsed;
+      cState.reveal = saved.reveal && typeof saved.reveal.transition === 'string' ? saved.reveal : null;
+      cState.pickingAnim = Boolean(cState.reveal);
+      cState.minimized = true;
+    } catch (_) {}
+  }
+
+  function minimizeBattle() {
+    if (cState.sendingReport) return;
+    cState.minimized = true;
+    saveProgress();
+    renderModal();
+    callbacks?.onRefresh?.();
+  }
+
+  function resumeBattle() {
+    cState.minimized = false;
+    renderModal();
+    callbacks?.onRefresh?.();
+  }
+
+  function replayBattle() {
+    if (cState.sendingReport || cState.phase !== 'result' || cState.replaysUsed >= 2 || !cState.battle) return;
+    cState.replaysUsed++;
+    cState.session = getEng().createBattleSession(cState.battle);
+    cState.phase = 'events';
+    cState.reportDraft = '';
+    cState.reveal = null;
+    cState.pickingAnim = false;
+    cState.minimized = false;
+    saveProgress();
+    renderModal();
+    callbacks?.onRefresh?.();
+  }
+
+  function applyUiSettings(element) {
+    const font = FONT_OPTIONS.find((option) => option.id === uiSettings.font) || FONT_OPTIONS[0];
+    element?.style?.setProperty?.('--eg-combat-card-width', uiSettings.cardWidth + 'px');
+    element?.style?.setProperty?.('--eg-combat-font-size', uiSettings.fontSize + 'px');
+    element?.style?.setProperty?.('--eg-combat-font', font.value);
+  }
+
+  function closeSettings() {
+    settingsDialog?.remove();
+    settingsDialog = null;
+  }
+
+  function openSettings() {
+    closeSettings();
+    const host = callbacks?.getHost?.();
+    if (!host) return;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'eg-cb-settings-dialog';
+    dialog.setAttribute('aria-labelledby', 'eg-cb-settings-title');
+    dialog.innerHTML = '<h3 id="eg-cb-settings-title">战斗界面调整</h3>' +
+      '<label>卡牌宽度 <span id="eg-cb-size-value"></span><input type="range" id="eg-cb-card-size" min="150" max="340" step="2" value="' + uiSettings.cardWidth + '"></label>' +
+      '<label>字体大小 <span id="eg-cb-font-value"></span><input type="range" id="eg-cb-font-size" min="12" max="28" step="1" value="' + uiSettings.fontSize + '"></label>' +
+      '<label>战斗字体<select id="eg-cb-font-family">' + FONT_OPTIONS.map((font) =>
+        '<option value="' + font.id + '"' + (font.id === uiSettings.font ? ' selected' : '') + '>' + font.label + '</option>').join('') + '</select></label>' +
+      '<div class="eg-cb-settings-preview"><div class="eg-gh-card"><div class="eg-gh-card-face">' +
+      '<div class="eg-gh-card-icon">' + pickIconSvg('制胜', 0) + '</div>' +
+      '<div class="eg-gh-card-title">迎风而上</div><div class="eg-gh-card-sep"></div>' +
+      '<div class="eg-gh-card-desc">她握紧剑柄，借着风势踏上台阶，迎向门前的对手。</div>' +
+      '</div></div><p class="eg-cb-preview-text">脚步声在石阶间回响，远处的灯光照亮了前路。</p></div>' +
+      '<div class="eg-cb-ftr"><button type="button" class="eg-cb-hud-btn" id="eg-cb-settings-reset">恢复默认</button>' +
+      '<button type="button" class="eg-cb-hud-btn" id="eg-cb-settings-close">关闭</button></div>';
+    host.appendChild(dialog);
+    settingsDialog = dialog;
+    const update = () => {
+      applyUiSettings(dialog);
+      applyUiSettings(modalEl);
+      dialog.querySelector('#eg-cb-size-value').textContent = uiSettings.cardWidth + 'px';
+      dialog.querySelector('#eg-cb-font-value').textContent = uiSettings.fontSize + 'px';
+    };
+    const save = () => {
+      try { localStorage.setItem(UI_SETTINGS_KEY, JSON.stringify(uiSettings)); } catch (_) {}
+      update();
+    };
+    dialog.querySelector('#eg-cb-card-size').oninput = (event) => {
+      uiSettings.cardWidth = Math.max(150, Math.min(340, Number(event.target.value) || 214)); save();
+    };
+    dialog.querySelector('#eg-cb-font-size').oninput = (event) => {
+      uiSettings.fontSize = Math.max(12, Math.min(28, Number(event.target.value) || 14)); save();
+    };
+    dialog.querySelector('#eg-cb-font-family').onchange = (event) => {
+      if (FONT_OPTIONS.some((font) => font.id === event.target.value)) uiSettings.font = event.target.value;
+      save();
+    };
+    dialog.querySelector('#eg-cb-settings-close').onclick = closeSettings;
+    dialog.querySelector('#eg-cb-settings-reset').onclick = () => {
+      uiSettings = { cardWidth: 214, fontSize: 14, font: 'sans' };
+      dialog.querySelector('#eg-cb-card-size').value = 214;
+      dialog.querySelector('#eg-cb-font-size').value = 14;
+      dialog.querySelector('#eg-cb-font-family').value = 'sans';
+      save();
+    };
+    dialog.addEventListener('cancel', (event) => { event.preventDefault(); closeSettings(); });
+    update();
+    dialog.showModal();
+  }
 
   function getEng() {
     return window.LPGardenCombatEngine || null;
@@ -145,6 +313,10 @@
   function renderPreBattleCardHtml() {
     const eng = getEng();
     if (!eng || !isPendingCombat()) return '';
+    if (cState.session && ['events', 'result'].includes(cState.phase)) {
+      return '<section class="eg-cb-prep"><div class="eg-cb-prep-hdr"><div class="eg-cb-prep-title">战斗进度已保留</div>' +
+        '<button type="button" class="eg-cb-hud-btn" id="eg-cb-resume">继续战斗</button></div></section>';
+    }
     if (isInlineStatus()) {
       const loading = cState.phase === 'loading';
       const message = loading
@@ -205,6 +377,8 @@
 
   function bindPreBattleEvents(container) {
     if (!container) return;
+    const resume = container.querySelector('#eg-cb-resume');
+    if (resume) resume.onclick = resumeBattle;
     const back = container.querySelector('#eg-cb-back-prep');
     if (back) back.onclick = () => { cState.phase = 'idle'; renderModal(); callbacks?.onRefresh?.(); };
     const retry = container.querySelector('#eg-cb-retry-gen');
@@ -278,13 +452,33 @@
     const host = callbacks.getHost();
     const modal = ensureModal(host);
     if (!modal) return;
-    if (cState.phase === 'idle' || isInlineStatus()) {
+    applyUiSettings(modal);
+    if (cState.minimized || cState.phase === 'idle' || isInlineStatus()) {
       modal.style.display = 'none';
       modal.innerHTML = '';
       return;
     }
     modal.style.display = 'flex';
     const eng = getEng();
+    const minimizeButton = '<div class="eg-cb-window-bar"><button type="button" class="eg-cb-hud-btn" id="eg-cb-minimize" aria-label="最小化战斗界面">−</button></div>';
+    const bindMinimize = () => { modal.querySelector('#eg-cb-minimize').onclick = minimizeBattle; };
+    if (cState.reveal) {
+      const reveal = cState.reveal;
+      modal.innerHTML = '<div class="eg-cb-stage">' + minimizeButton +
+        '<div class="eg-cb-flip-scene"><div class="eg-gh-card eg-cb-flipping-card"><div class="eg-cb-flip-inner">' +
+        '<div class="eg-gh-card-face eg-cb-flip-front"><div class="eg-gh-card-icon">' + pickIconSvg(reveal.iconKey, 0) + '</div>' +
+        '<div class="eg-gh-card-title">' + esc(reveal.label) + '</div></div>' +
+        '<div class="eg-gh-card-face eg-cb-flip-back"><div class="eg-cb-transition-text">' + esc(reveal.transition) + '</div></div>' +
+        '</div></div></div><div class="eg-cb-ftr"><button type="button" class="eg-cb-hud-btn is-primary" id="eg-cb-continue">继续</button></div></div>';
+      bindMinimize();
+      modal.querySelector('#eg-cb-continue').onclick = () => {
+        cState.reveal = null;
+        cState.pickingAnim = false;
+        saveProgress();
+        renderModal();
+      };
+      return;
+    }
 
     if (cState.phase === 'events' && cState.session && cState.battle) {
       const ses = cState.session;
@@ -318,40 +512,36 @@
       }).join('');
 
       modal.innerHTML =
-        '<div class="eg-cb-stage">' +
+        '<div class="eg-cb-stage">' + minimizeButton +
           '<div class="eg-cb-event-bar">' +
             '<div class="eg-cb-event-head">' +
               '<div class="eg-cb-event-title"><span>' + esc(cState.battle.sceneTitle) + ' · ' + esc(ev.title) + '</span><span class="eg-cb-round-dots">' + dots + '</span></div>' +
               '<span class="eg-cb-stage-tag">' + esc(renderStageTag(st.currentNode)) + ' · ' + stepNum + '/' + maxSteps + '</span>' +
             '</div>' +
-            (st.lastTransition ? '<div class="eg-cb-fb-line">▸ 过渡衔接：' + esc(st.lastTransition) + '</div>' : '') +
             '<div class="eg-cb-event-desc">' + esc(ev.desc) + '</div>' +
           '</div>' +
           '<div class="eg-gh-cards">' + cardsHtml + '</div>' +
         '</div>';
 
+      bindMinimize();
       const cardBtns = modal.querySelectorAll('[data-cb-pick]');
       cardBtns.forEach((btn) => {
         btn.onclick = () => {
-          if (cState.pickingAnim) return;
+          if (cState.pickingAnim || cState.minimized || cState.session !== ses || cState.phase !== 'events') return;
           cState.pickingAnim = true;
           const idx = Number(btn.getAttribute('data-cb-pick'));
-          cardBtns.forEach((other, j) => other.classList.add(j === idx ? 'is-playing' : 'is-discarded'));
-          setTimeout(() => {
-            cState.pickingAnim = false;
-            const res = ses.choose(idx);
-            if (res && res.done) {
-              const gap = eng.evaluatePowerGap(cState.combat.allies, cState.combat.enemies, cState.user);
-              cState.reportDraft = eng.buildEditableReport({
-                result: ses.state.result,
-                logs: ses.state.logs,
-                combatAttitude: getEffectiveAttitude(),
-                commandAttitude: gap.isMultiAlly ? getEffectiveCommand() : ''
-              });
-              cState.phase = 'result';
-            }
-            renderModal();
-          }, 240);
+          const picked = choices[idx];
+          cState.reveal = { label: picked.label, iconKey: picked.iconKey, transition: picked.transition || '' };
+          const res = ses.choose(idx);
+          if (res && res.done) {
+            cState.reportDraft = eng.buildEditableReport({
+              result: ses.state.result, logs: ses.state.logs,
+              combatAttitude: getEffectiveAttitude(), commandAttitude: getEffectiveCommand()
+            });
+            cState.phase = 'result';
+          }
+          saveProgress();
+          renderModal();
         };
       });
       return;
@@ -359,17 +549,15 @@
 
     if (cState.phase === 'result' && cState.session && cState.session.state.result) {
       const out = cState.session.state.result;
-      const lastTrans = cState.session.state.lastTransition || '';
       const resIconKey = out.base === '制胜' ? '制胜' : (out.base === '失败' ? '战败' : out.keyword);
       const resIconSvg = pickIconSvg(resIconKey, 1);
 
       modal.innerHTML =
-        '<div class="eg-cb-stage is-result">' +
+        '<div class="eg-cb-stage is-result">' + minimizeButton +
           '<div class="eg-cb-event-bar">' +
             '<div class="eg-cb-event-head">' +
               '<div class="eg-cb-event-title">战斗结算 · ' + esc(out.title) + '</div>' +
             '</div>' +
-            (lastTrans ? '<div class="eg-cb-fb-line">▸ 过渡衔接：' + esc(lastTrans) + '</div>' : '') +
             '<div class="eg-cb-event-desc">' + esc(out.log) + '</div>' +
           '</div>' +
           '<div class="eg-gh-outcome-wrap">' +
@@ -388,6 +576,7 @@
               '<div class="eg-cb-edit-lbl">战斗剧情（可编辑后发送）</div>' +
               '<textarea class="eg-cb-report" id="eg-cb-report" rows="7">' + esc(cState.reportDraft) + '</textarea>' +
               '<div class="eg-cb-ftr">' +
+                '<button type="button" class="eg-cb-hud-btn" id="eg-cb-replay"' + (cState.sendingReport || cState.replaysUsed >= 2 ? ' disabled' : '') + '>重来一次（' + cState.replaysUsed + '/2）</button>' +
                 '<button type="button" class="eg-cb-hud-btn" id="eg-cb-just-close"' + (cState.sendingReport ? ' disabled' : '') + '>暂不发送</button>' +
                 '<button type="button" class="eg-cb-hud-btn is-primary" id="eg-cb-send-report"' + (cState.sendingReport ? ' disabled' : '') + '>' + (cState.sendingReport ? '发送中…' : '✓ 以用户身份发送') + '</button>' +
               '</div>' +
@@ -395,26 +584,32 @@
           '</div>' +
         '</div>';
 
+      bindMinimize();
+      modal.querySelector('#eg-cb-replay').onclick = replayBattle;
       const ta = modal.querySelector('#eg-cb-report');
-      if (ta) ta.oninput = () => { cState.reportDraft = ta.value; };
-      modal.querySelector('#eg-cb-just-close').onclick = () => {
-        if (cState.sendingReport) return;
-        cState.phase = 'idle';
-        renderModal();
-        if (callbacks && callbacks.onRefresh) callbacks.onRefresh();
-      };
+      if (ta) ta.oninput = () => { cState.reportDraft = ta.value; saveProgress(); };
+      modal.querySelector('#eg-cb-just-close').onclick = minimizeBattle;
       modal.querySelector('#eg-cb-send-report').onclick = async () => {
         if (cState.sendingReport) return;
         const text = String((ta ? ta.value : cState.reportDraft) || '').trim();
         if (!text) return;
+        cState.reportDraft = text;
+        saveProgress();
         cState.sendingReport = true;
         renderModal();
         try {
+          if (typeof callbacks?.onSendReport !== 'function') throw new Error('当前发送接口不可用');
           await resetCombatOnHost();
+          await callbacks.onSendReport(text);
+          clearProgress();
+          cState.combat = { status: '未交战', allies: {}, enemies: {} };
           cState.phase = 'idle';
+          cState.session = null;
+          cState.battle = null;
+          cState.minimized = false;
           cState.sendingReport = false;
           renderModal();
-          if (callbacks && callbacks.onSendReport) await callbacks.onSendReport(text);
+          callbacks?.onRefresh?.();
         } catch (err) {
           cState.sendingReport = false;
           renderModal();
@@ -425,13 +620,10 @@
   }
 
   async function resetCombatOnHost() {
-    cState.combat = { status: '未交战', allies: {}, enemies: {} };
-    if (callbacks && callbacks.getBridge) {
-      const bridge = callbacks.getBridge();
-      if (bridge) {
-        try { await bridge.request('mvu:resetCombat', {}); } catch (_) {}
-      }
-    }
+    const bridge = callbacks?.getBridge?.();
+    if (!bridge) throw new Error('当前宿主连接不可用');
+    const result = await bridge.request('mvu:resetCombat', {});
+    if (!result?.ok) throw new Error(result?.error || '重置战斗状态失败');
   }
 
   async function skipBattle() {
@@ -446,6 +638,10 @@
     const eng = getEng();
     const bridge = callbacks && callbacks.getBridge ? callbacks.getBridge() : null;
     if (!eng || !bridge || cState.phase === 'loading') return;
+    if (cState.session && ['events', 'result'].includes(cState.phase)) { resumeBattle(); return; }
+    cState.minimized = false;
+    cState.replaysUsed = 0;
+    cState.reveal = null;
     const runId = ++generationId;
     const refresh = () => { renderModal(); callbacks?.onRefresh?.(); };
     cState.phase = 'loading';
@@ -488,6 +684,7 @@
       }
       cState.session = eng.createBattleSession(cState.battle);
       cState.phase = 'events';
+      saveProgress();
       refresh();
     } catch (err) {
       if (runId !== generationId) return;
@@ -503,14 +700,45 @@
     const nextCombat = (mvuStatus.combat && typeof mvuStatus.combat === 'object')
       ? mvuStatus.combat
       : { status: '未交战', allies: {}, enemies: {} };
+    const chatId = String(callbacks?.getChatId?.() || 'default');
+    const switchingChat = activeChatId !== chatId;
+    const previousKey = JSON.stringify(cState.combat);
+    if (switchingChat) {
+      if (activeChatId !== null) saveProgress();
+      generationId++;
+      activeChatId = chatId;
+      cState.session = null;
+      cState.battle = null;
+      cState.phase = 'idle';
+      cState.reveal = null;
+      cState.pickingAnim = false;
+      cState.replaysUsed = 0;
+    } else if (cState.session && previousKey !== JSON.stringify(nextCombat)) {
+      clearProgress();
+      cState.session = null;
+      cState.battle = null;
+      cState.phase = 'idle';
+      cState.reveal = null;
+      cState.pickingAnim = false;
+    }
     const prevKey = JSON.stringify(cState.combat);
     const nextKey = JSON.stringify(nextCombat);
     cState.combat = nextCombat;
-    return prevKey !== nextKey;
+    if (switchingChat) restoreProgress();
+    if (modalEl && (switchingChat || prevKey !== nextKey)) renderModal();
+    return switchingChat || prevKey !== nextKey;
   }
 
   function init(cbs) {
     callbacks = cbs || null;
+    try {
+      const saved = JSON.parse(localStorage.getItem(UI_SETTINGS_KEY) || 'null');
+      if (saved) uiSettings = {
+        cardWidth: Math.max(150, Math.min(340, Number(saved.cardWidth) || 214)),
+        fontSize: Math.max(12, Math.min(28, Number(saved.fontSize) || 14)),
+        font: FONT_OPTIONS.some((font) => font.id === saved.font) ? saved.font : 'sans'
+      };
+    } catch (_) {}
     try {
       const stored = JSON.parse(localStorage.getItem(CUSTOM_ATTITUDES_KEY) || '[]');
       const keys = getEng()?.ATTITUDE_WEIGHT_KEYS || Object.values(getEng()?.ORIENTATION_POOLS || {}).flat();
@@ -526,7 +754,11 @@
   function teardown() {
     generationId++;
     closeAttitudeDialog();
-    cState.phase = 'idle';
+    closeSettings();
+    cState.minimized = true;
+    saveProgress();
+    if (cState.phase === 'loading') cState.phase = 'idle';
+    if (modalEl) modalEl.style.display = 'none';
     modalEl = null;
   }
 
@@ -538,6 +770,7 @@
     isInlineStatus,
     renderPreBattleCardHtml,
     bindPreBattleEvents,
-    renderModal
+    renderModal,
+    openSettings
   };
 })();
