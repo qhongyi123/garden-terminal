@@ -329,7 +329,7 @@
               '<div class="eg-cb-edit-lbl">战斗剧情（可编辑后发送）</div>' +
               '<textarea class="eg-cb-report" id="eg-cb-report" rows="7">' + esc(cState.reportDraft) + '</textarea>' +
               '<div class="eg-cb-ftr">' +
-                '<button type="button" class="eg-cb-hud-btn" id="eg-cb-just-close"' + (cState.sendingReport ? ' disabled' : '') + '>仅结束并重置</button>' +
+                '<button type="button" class="eg-cb-hud-btn" id="eg-cb-just-close"' + (cState.sendingReport ? ' disabled' : '') + '>暂不发送</button>' +
                 '<button type="button" class="eg-cb-hud-btn is-primary" id="eg-cb-send-report"' + (cState.sendingReport ? ' disabled' : '') + '>' + (cState.sendingReport ? '发送中…' : '✓ 以用户身份发送') + '</button>' +
               '</div>' +
             '</div>' +
@@ -338,8 +338,8 @@
 
       const ta = modal.querySelector('#eg-cb-report');
       if (ta) ta.oninput = () => { cState.reportDraft = ta.value; };
-      modal.querySelector('#eg-cb-just-close').onclick = async () => {
-        await resetCombatOnHost();
+      modal.querySelector('#eg-cb-just-close').onclick = () => {
+        if (cState.sendingReport) return;
         cState.phase = 'idle';
         renderModal();
         if (callbacks && callbacks.onRefresh) callbacks.onRefresh();
@@ -376,7 +376,7 @@
   }
 
   async function skipBattle() {
-    await resetCombatOnHost();
+    if (cState.sendingReport) return;
     cState.phase = 'idle';
     renderModal();
     if (callbacks && callbacks.showToast) callbacks.showToast('已跳过战斗界面，恢复纯文字对话');
