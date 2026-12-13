@@ -628,3 +628,20 @@
 @media (prefers-reduced-motion: reduce) {
   .ef-clock-flipper { transition: none !important; }
 }
+
+/* WebKit may paint both faces through the rotated, filtered clock. */
+@supports (-webkit-touch-callout: none) or ((-webkit-hyphens: auto) and (-webkit-backdrop-filter: blur(0px))) {
+  .ef-clock-card { perspective: none; }
+  .ef-clock-card .ef-clock-flipper,
+  .ef-clock-card.is-real-face .ef-clock-flipper {
+    transform-style: flat;
+    transform: none;
+    transition: none;
+  }
+  .ef-clock-face.is-real { transform: none; }
+  .ef-clock-card:not(.is-real-face) .ef-clock-face.is-real,
+  .ef-clock-card.is-real-face .ef-clock-face.is-garden { opacity: 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    .ef-clock-face { transition: opacity 160ms ease, filter 160ms ease; }
+  }
+}

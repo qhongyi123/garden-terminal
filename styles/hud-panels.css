@@ -752,3 +752,33 @@
   .ef-arc-plate-btn:hover .ef-plate-bg,
   .ef-arc-plate-btn.is-active .ef-plate-bg { opacity: 0.8; }
 }
+
+/* Desktop WebKit: keep the textured buttons in 2D inside the scaled HUD.
+   Preserve their hit boxes, parallax offsets and hover feedback. */
+@supports (-webkit-hyphens: auto) and (-webkit-backdrop-filter: blur(0px)) {
+  @media (hover: hover) and (pointer: fine) {
+    html[data-hud-layout="landscape"] .ef-arc-plate-btn .ef-plate-shadow {
+      transform: translate(6px, 5px);
+      filter: none;
+    }
+    html[data-hud-layout="landscape"] .ef-arc-plate-btn .ef-plate-face {
+      transform: translate(calc(-2px + var(--ef-btn-px, 0px)), calc(-1.5px + var(--ef-btn-py, 0px)));
+      filter: none;
+    }
+    html[data-hud-layout="landscape"] .ef-arc-plate-btn:is(:hover, .is-active) .ef-plate-face {
+      transform: translate(calc(-5px + var(--ef-btn-px, 0px)), calc(-3px + var(--ef-btn-py, 0px))) scale(1.02);
+    }
+    html[data-hud-layout="landscape"] .ef-app-sq .ef-app-sq-shadow {
+      transform: translate(-5px, 4px);
+      filter: none;
+    }
+    html[data-hud-layout="landscape"] .ef-app-sq .ef-app-sq-inner {
+      transform: translate(calc(2px + var(--ef-btn-px, 0px)), calc(-1px + var(--ef-btn-py, 0px)));
+      filter: none;
+      box-shadow: -3px 5px 8px rgba(0, 0, 0, 0.42);
+    }
+    html[data-hud-layout="landscape"] .ef-app-sq:hover .ef-app-sq-inner {
+      transform: translate(calc(4.5px + var(--ef-btn-px, 0px)), calc(-3px + var(--ef-btn-py, 0px))) scale(1.04);
+    }
+  }
+}
