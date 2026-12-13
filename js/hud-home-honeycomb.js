@@ -69,6 +69,8 @@
     let lastX = 0;
     let lastY = 0;
     let movedDist = 0;
+    let dragScale = 1;
+    let lastMoveTime = 0;
     let focusedIdx = initIdx;
     let snapIdx = -1;
     let snapDelayTimer = null;
@@ -144,16 +146,13 @@
         const opacity = Math.max(0.20, 1 - 0.64 * Math.pow(Math.max(0, norm - 0.52), 1.4));
 
         const el = bubbleEls[i];
-        el.style.transform = 'translate3d(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px,0) scale(' + scale.toFixed(3) + ')';
+        el.style.transform = 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) scale(' + scale.toFixed(3) + ')';
         el.style.opacity = opacity.toFixed(2);
-        el.style.zIndex = String(Math.round(120 - Math.min(100, dist * 0.45)));
-      }
-
-      for (let i = 0; i < bubbleEls.length; i++) {
-        bubbleEls[i].classList.toggle('is-center', i === bestIdx);
       }
 
       if (bestIdx !== focusedIdx) {
+        bubbleEls[focusedIdx]?.classList.toggle('is-center', false);
+        bubbleEls[bestIdx]?.classList.toggle('is-center', true);
         focusedIdx = bestIdx;
         updateFocusBar(focusedIdx);
         if (typeof onFocusChange === 'function') onFocusChange(list[focusedIdx], focusedIdx);
@@ -174,7 +173,7 @@
       rafId = 0;
       if (destroyed) return;
 
-      let keepRunning = dragging;
+      let keepRunning = false;
 
       if (!dragging) {
         const clampedX = Math.max(minPanX, Math.min(maxPanX, panX));
@@ -184,9 +183,9 @@
         const speed = Math.hypot(vx, vy);
 
         if (Math.abs(overX) > 0.35 || Math.abs(overY) > 0.35) {
-          // Ultra-gentle zero-bounce return into tight bounds
-          panX += (clampedX - panX) * 0.03;
-          panY += (clampedY - panY) * 0.03;
+          // Return to the cluster without overshooting.
+          panX += (clampedX - panX) * 0.18;
+          panY += (clampedY - panY) * 0.18;
           vx *= 0.6;
           vy *= 0.6;
           snapIdx = -1;
@@ -203,7 +202,7 @@
           if (panY > maxPanY + maxOverdrag) { panY = maxPanY + maxOverdrag; vy = 0; }
           keepRunning = true;
         } else if (snapIdx >= 0 && coords[snapIdx]) {
-          // Ultra-slow (10x slower), zero-overshoot drift to exact center
+          // Settle promptly instead of repainting the whole cluster for many seconds.
           const tx = -coords[snapIdx].x;
           const ty = -coords[snapIdx].y;
           const dx = tx - panX;
@@ -215,8 +214,8 @@
             panY = ty;
             snapIdx = -1;
           } else {
-            panX += dx * 0.0065;
-            panY += dy * 0.0065;
+            panX += dx * 0.20;
+            panY += dy * 0.20;
             keepRunning = true;
           }
         } else if (coords.length > 0 && !snapDelayTimer) {
@@ -225,7 +224,7 @@
           vy = 0;
           const nearest = findNearestIdx();
           if (Math.hypot(-coords[nearest].x - panX, -coords[nearest].y - panY) >= 0.5) {
-            scheduleDelayedSnap(260);
+            scheduleDelayedSnap(90);
           }
         }
       }
@@ -243,12 +242,16 @@
 
     const onPointerDown = (e) => {
       if (e.button !== undefined && e.button !== 0) return;
-      if (dragging) return;
+      if (dragging || e.isPrimary === false) return;
       dragging = true;
       snapIdx = -1;
       if (snapDelayTimer) { clearTimeout(snapDelayTimer); snapDelayTimer = null; }
       if (wheelIdleTimer) { clearTimeout(wheelIdleTimer); wheelIdleTimer = null; }
       pointerId = e.pointerId;
+      // Pointer coordinates are already rotated by the browser, but not scaled into dial units.
+      const width = viewport.getBoundingClientRect?.().width;
+      dragScale = width && viewport.offsetWidth ? viewport.offsetWidth / width : 1;
+      lastMoveTime = e.timeStamp;
       pressedBubble = e.target && e.target.closest ? e.target.closest('.ef-hc-bubble') : null;
       startX = lastX = e.clientX;
       startY = lastY = e.clientY;
@@ -266,11 +269,13 @@
 
     const onPointerMove = (e) => {
       if (!dragging || e.pointerId !== pointerId) return;
-      const dx = e.clientX - lastX;
-      const dy = e.clientY - lastY;
+      const dx = (e.clientX - lastX) * dragScale;
+      const dy = (e.clientY - lastY) * dragScale;
+      const dt = Math.max(8, e.timeStamp - lastMoveTime || 16);
+      lastMoveTime = e.timeStamp;
       lastX = e.clientX;
       lastY = e.clientY;
-      movedDist += Math.hypot(dx, dy);
+      movedDist = Math.max(movedDist, Math.hypot(lastX - startX, lastY - startY));
 
       // Progressive edge cushion: tight resistance near/past cluster bounds so huge voids never appear
       const outX = (panX < minPanX && dx < 0) || (panX > maxPanX && dx > 0);
@@ -279,8 +284,9 @@
       const nextY = panY + dy * (outY ? 0.20 : 1);
       panX = Math.max(minPanX - maxOverdrag, Math.min(maxPanX + maxOverdrag, nextX));
       panY = Math.max(minPanY - maxOverdrag, Math.min(maxPanY + maxOverdrag, nextY));
-      vx = dx * (outX ? 0.20 : 0.68);
-      vy = dy * (outY ? 0.20 : 0.68);
+      const glide = Math.min(0.65, 6 / dt);
+      vx = outX ? 0 : Math.max(-12, Math.min(12, dx * glide));
+      vy = outY ? 0 : Math.max(-12, Math.min(12, dy * glide));
       ensureLoop();
     };
 
@@ -297,6 +303,7 @@
       }
       pointerId = null;
       const distance = Math.max(movedDist, Math.hypot((e.clientX ?? lastX) - startX, (e.clientY ?? lastY) - startY));
+      if (cancelled || distance < 9 || e.timeStamp - lastMoveTime > 80) vx = vy = 0;
       if (!cancelled && distance < 9) {
         if (btn) {
           const idx = Number(btn.getAttribute('data-hc-idx'));
@@ -329,7 +336,7 @@
       if (wheelIdleTimer) clearTimeout(wheelIdleTimer);
       wheelIdleTimer = setTimeout(() => {
         wheelIdleTimer = null;
-        scheduleDelayedSnap(260);
+        scheduleDelayedSnap(90);
       }, 140);
       ensureLoop();
     };
@@ -343,6 +350,7 @@
       viewport.addEventListener('wheel', onWheel, { passive: false });
     }
 
+    bubbleEls[focusedIdx]?.classList.toggle('is-center', true);
     updateFocusBar(focusedIdx);
     layoutBubbles();
 

@@ -99,10 +99,10 @@
   padding: 0;
   cursor: pointer;
   pointer-events: auto;
-  will-change: transform, opacity;
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 .ef-hc-bubble.is-center {
+  z-index: 1;
   border-color: var(--ef-accent);
   box-shadow:
     0 0 24px var(--ef-accent-dim),
@@ -142,4 +142,17 @@
   color: #f4faf6;
   letter-spacing: 1px;
   white-space: nowrap;
+}
+
+/* Composite the moving dial as one surface on phones, keeping navigation outside its paints. */
+@media (hover: none), (pointer: coarse) {
+  .ef-hc-viewport {
+    contain: paint;
+    will-change: transform;
+  }
+  .ef-hc-bubble { transition: none; }
+  .ef-hc-bubble img { filter: var(--ef-tex-filter); }
+}
+@media (hover: hover) and (pointer: fine) {
+  .ef-hc-bubble { will-change: transform, opacity; }
 }

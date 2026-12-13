@@ -130,3 +130,13 @@
   font-size: 11.5px;
   font-weight: 700;
 }
+
+/* Keep an opaque backing in place until the underlying home view is restored. */
+@media (hover: none), (pointer: coarse) {
+  .ef-stub-portal {
+    background: radial-gradient(circle at 50% 45%, #19362d, #0b1419);
+  }
+  .ef-stub-portal .ef-stub-bg { display: none; }
+  .ef-stub-portal.is-entering .ef-stub-win { animation: efStubBgIn 140ms ease both; }
+  .ef-stub-portal.is-closing .ef-stub-win { animation: efStubBgOut 260ms ease both; }
+}

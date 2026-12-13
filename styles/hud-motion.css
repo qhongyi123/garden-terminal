@@ -175,3 +175,26 @@ body.is-closing .ef-bar-row { animation: efBarSlideOut 130ms ease-in both; }
     transition: none !important;
   }
 }
+
+/* Touch HUDs use a scaled, sometimes rotated iframe. Keep stationary artwork
+   out of the dial repaint and avoid animating ten surfaces behind an app. */
+@media (hover: none), (pointer: coarse) {
+  .ef-stage .ef-id-card {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .ef-stage #ef-backdrop-layer,
+  .ef-stage #ef-dial-rings,
+  .ef-stage #ef-bottom-wedges,
+  .ef-stage .ef-wheel-row {
+    will-change: auto;
+  }
+  .ef-stage .ef-wheel-row { transition: none; }
+  .ef-stage #ef-left-arc-nav { will-change: transform; }
+  .ef-stage :is(.ef-brand-block, .ef-hazards, .ef-stat-pill, .ef-clock-card,
+    #ef-left-arc-nav, .ef-id-cluster, .ef-wheel-wrap, #ef-backdrop-layer,
+    .ef-footer-hint, .ef-core-dial) {
+    transition: none;
+  }
+  .ef-stage.is-app-focus .ef-hud-rig { visibility: hidden; }
+}

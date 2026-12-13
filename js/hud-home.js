@@ -178,13 +178,13 @@
           if (!next || next === layout) return;
           layout = next;
           if (routeState && routeState.setHomeLayout) routeState.setHomeLayout(layout);
-          drawCurrentLayout('');
+          drawCurrentLayout();
         };
       });
       return host.querySelector('#ef-home-view-host');
     }
 
-    function drawCurrentLayout(slideDir) {
+    function drawCurrentLayout() {
       leaveHome();
       const viewHost = renderModeHeader(bodyEl);
       if (!viewHost) return;
@@ -199,110 +199,126 @@
         });
         return;
       }
-      drawCarousel(viewHost, slideDir);
+      drawCarousel(viewHost);
     }
 
-    function drawCarousel(viewHost, slideDir) {
-      const item = apps[curIndex] || apps[0];
-      const icoSrc = (assets.ICONS && assets.ICONS[item.icon]) || (assets.ICONS && assets.ICONS.ext) || '';
-      const artHtml = icoSrc
-        ? '<img src="' + icoSrc + '" alt="" draggable="false" aria-hidden="true">'
-        : (svgLib.ICONS[item.icon] || svgLib.ICONS.ext || '◈');
-
+    function drawCarousel(viewHost) {
       const dotsHtml = apps.map((a, i) => (
-        '<button type="button" class="ef-home-dot' + (i === curIndex ? ' is-active' : '') +
-        '" data-home-dot="' + i + '" aria-label="切换到 ' + esc(a.name) + '"></button>'
+        '<button type="button" class="ef-home-dot" data-home-dot="' + i + '" aria-label="切换到 ' + esc(a.name) + '"></button>'
       )).join('');
-
-      const animCls = slideDir === 'left' ? ' is-enter-left' : (slideDir === 'right' ? ' is-enter-right' : '');
 
       viewHost.innerHTML =
         '<div class="ef-home-carousel">' +
           '<button type="button" class="ef-home-nav-btn" id="ef-home-prev" aria-label="上一个 APP" title="上一个 APP">‹</button>' +
-          '<div class="ef-home-cover' + animCls + '" id="ef-home-cover" role="button" tabindex="0" aria-label="进入 ' + esc(item.name) + '">' +
-            '<div class="ef-home-cover-art">' + artHtml + '</div>' +
-            '<div class="ef-home-cover-name">' + esc(item.name) + '</div>' +
+          '<div class="ef-home-cover" id="ef-home-cover" role="button" tabindex="0">' +
+            '<div class="ef-home-cover-art"></div>' +
+            '<div class="ef-home-cover-name"></div>' +
           '</div>' +
           '<button type="button" class="ef-home-nav-btn" id="ef-home-next" aria-label="下一个 APP" title="下一个 APP">›</button>' +
           '<div class="ef-home-dots">' + dotsHtml + '</div>' +
         '</div>';
 
+      const carousel = viewHost.querySelector('.ef-home-carousel');
+      const cover = viewHost.querySelector('#ef-home-cover');
+      const art = cover.querySelector('.ef-home-cover-art');
+      const name = cover.querySelector('.ef-home-cover-name');
+      const dots = viewHost.querySelectorAll('[data-home-dot]');
+
+      // Keep the gesture surface, focus and controls mounted across consecutive swipes.
+      function showCard(delta) {
+        const item = apps[curIndex];
+        const src = assets.ICONS?.[item.icon] || assets.ICONS?.ext;
+        if (src) {
+          const img = art.querySelector('img') || document.createElement('img');
+          img.alt = '';
+          img.draggable = false;
+          img.src = src;
+          if (!img.parentNode) art.replaceChildren(img);
+        } else {
+          art.innerHTML = svgLib.ICONS[item.icon] || svgLib.ICONS.ext || '◈';
+        }
+        name.textContent = item.name;
+        cover.setAttribute('aria-label', '进入 ' + item.name);
+        dots.forEach((dot, i) => dot.classList.toggle('is-active', i === curIndex));
+        if (delta) cover.classList.add(delta > 0 ? 'is-enter-left' : 'is-enter-right');
+      }
+
       function step(delta) {
-        if (apps.length <= 1) return;
+        if (!delta || apps.length <= 1) return;
         curIndex = (curIndex + delta + apps.length) % apps.length;
         if (routeState) routeState.setHomeIndex(curIndex);
-        drawCarousel(viewHost, delta > 0 ? 'left' : 'right');
+        showCard(delta);
       }
 
-      const prevBtn = viewHost.querySelector('#ef-home-prev');
-      const nextBtn = viewHost.querySelector('#ef-home-next');
-      if (prevBtn) prevBtn.onclick = () => step(-1);
-      if (nextBtn) nextBtn.onclick = () => step(1);
+      const clearSlide = () => cover.classList.remove('is-enter-left', 'is-enter-right');
+      cover.addEventListener('animationend', clearSlide);
+      viewHost.querySelector('#ef-home-prev').onclick = () => step(-1);
+      viewHost.querySelector('#ef-home-next').onclick = () => step(1);
+      dots.forEach((dot, i) => { dot.onclick = () => step(i - curIndex); });
+      showCard(0);
 
-      viewHost.querySelectorAll('[data-home-dot]').forEach((dot) => {
-        dot.onclick = () => {
-          const target = Number(dot.getAttribute('data-home-dot'));
-          if (!Number.isInteger(target) || target === curIndex) return;
-          const dir = target > curIndex ? 'left' : 'right';
-          curIndex = target;
-          if (routeState) routeState.setHomeIndex(curIndex);
-          drawCarousel(viewHost, dir);
+      let drag = null;
+      carousel.addEventListener('pointerdown', (e) => {
+        if (drag || e.isPrimary === false || e.button !== 0) return;
+        const width = carousel.getBoundingClientRect().width || carousel.offsetWidth;
+        drag = {
+          id: e.pointerId, x: e.clientX, y: e.clientY, travel: 0,
+          scale: carousel.offsetWidth / width,
+          threshold: Math.min(42, Math.max(16, width * 0.10)),
+          control: e.target.closest('button')
         };
+        clearSlide();
+        cover.classList.add('is-dragging');
+        // Capture on a stationary parent so a moving cover cannot steal the release.
+        try { carousel.setPointerCapture(e.pointerId); } catch (_) {}
       });
 
-      const cover = viewHost.querySelector('#ef-home-cover');
-      if (cover) {
-        let dragStartX = 0;
-        let dragDx = 0;
-        let dragging = false;
-        let pointerId = null;
+      carousel.addEventListener('pointermove', (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const dx = e.clientX - drag.x;
+        const dy = e.clientY - drag.y;
+        drag.travel = Math.max(drag.travel, Math.hypot(dx, dy));
+        const offset = Math.max(-96, Math.min(96, dx * drag.scale));
+        cover.style.transform = 'translateX(' + offset.toFixed(1) + 'px) rotate(' + (offset * 0.04).toFixed(2) + 'deg)';
+      });
 
-        cover.addEventListener('pointerdown', (e) => {
-          if (e.button !== undefined && e.button !== 0) return;
-          dragging = true;
-          dragStartX = e.clientX;
-          dragDx = 0;
-          pointerId = e.pointerId;
-          cover.classList.add('is-dragging');
-          if (cover.setPointerCapture) {
-            try { cover.setPointerCapture(pointerId); } catch (_) {}
-          }
-        });
-
-        cover.addEventListener('pointermove', (e) => {
-          if (!dragging) return;
-          dragDx = e.clientX - dragStartX;
-          const clamped = Math.max(-72, Math.min(72, dragDx));
-          cover.style.transform = 'translateX(' + clamped.toFixed(1) + 'px) rotate(' + (clamped * 0.04).toFixed(2) + 'deg)';
-        });
-
-        const finishDrag = (cancelled) => {
-          if (!dragging) return;
-          dragging = false;
-          cover.classList.remove('is-dragging');
-          if (cover.releasePointerCapture && pointerId !== null) {
-            try { cover.releasePointerCapture(pointerId); } catch (_) {}
-          }
-          pointerId = null;
-          cover.style.transform = '';
-          if (cancelled) return;
-          if (Math.abs(dragDx) >= 42) {
-            step(dragDx < 0 ? 1 : -1);
-          } else if (Math.abs(dragDx) < 10) {
-            launchApp(item);
-          }
-        };
-
-        cover.addEventListener('pointerup', () => finishDrag(false));
-        cover.addEventListener('pointercancel', () => finishDrag(true));
-        cover.addEventListener('keydown', (e) => {
-          if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
-          else if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
-          else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); launchApp(item); }
-        });
+      function finishDrag(e, cancelled) {
+        if (!drag || e.pointerId !== drag.id) return;
+        const start = drag;
+        drag = null;
+        cover.classList.remove('is-dragging');
+        cover.style.transform = '';
+        const dx = e.clientX - start.x;
+        const dy = e.clientY - start.y;
+        if (cancelled) return;
+        const travel = Math.max(start.travel, Math.hypot(dx, dy));
+        if (Math.abs(dx) >= start.threshold && Math.abs(dx) > Math.abs(dy)) {
+          step(dx < 0 ? 1 : -1);
+        } else if (travel < 9) {
+          // Some mobile browsers omit click after a fast swipe followed by a tap.
+          if (start.control) start.control.click();
+          else launchApp(apps[curIndex]);
+        }
       }
 
+      carousel.addEventListener('pointerup', (e) => finishDrag(e, false));
+      carousel.addEventListener('pointercancel', (e) => finishDrag(e, true));
+      carousel.addEventListener('lostpointercapture', (e) => finishDrag(e, true));
+      carousel.addEventListener('click', (e) => {
+        // A native pointer click would repeat the release. Allow keyboard and .click().
+        if (e.detail && e.target.closest('button')) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }, true);
+      cover.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
+        else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); launchApp(apps[curIndex]); }
+      });
+
       viewHost.onwheel = (e) => {
+        if (drag) return;
         const now = Date.now();
         if (now - activeWheelLock < 220) return;
         const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
@@ -313,7 +329,7 @@
       };
     }
 
-    drawCurrentLayout('');
+    drawCurrentLayout();
   }
 
   window.LPHudHome = {

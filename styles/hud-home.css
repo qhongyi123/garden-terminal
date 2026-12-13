@@ -53,10 +53,14 @@
   border-radius: 50%;
   overflow: hidden;
   user-select: none;
-  touch-action: pan-y;
+  /* The host can rotate the iframe. Browser pan axes then differ from the dial axes. */
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .ef-home-view-host {
+  isolation: isolate;
+  touch-action: none;
   position: relative;
   width: 100%;
   height: 100%;
@@ -66,6 +70,7 @@
 
 /* Carousel mode: bounded by the full 536px circular dial */
 .ef-home-carousel {
+  touch-action: none;
   position: relative;
   width: 100%;
   height: 100%;
@@ -117,12 +122,12 @@
 .ef-home-cover.is-enter-right { animation: efHomeSlideRight 0.22s var(--ease-snap); }
 
 @keyframes efHomeSlideLeft {
-  from { opacity: 0.3; transform: translateX(48px) scale(0.95); }
-  to { opacity: 1; transform: translateX(0) scale(1); }
+  from { transform: translateX(48px) scale(0.95); }
+  to { transform: translateX(0) scale(1); }
 }
 @keyframes efHomeSlideRight {
-  from { opacity: 0.3; transform: translateX(-48px) scale(0.95); }
-  to { opacity: 1; transform: translateX(0) scale(1); }
+  from { transform: translateX(-48px) scale(0.95); }
+  to { transform: translateX(0) scale(1); }
 }
 
 /* Dead-center inside the 536px concentric dial */
@@ -146,6 +151,7 @@
   justify-content: center;
   transition: transform 0.2s var(--ease-snap), border-color 0.2s ease, box-shadow 0.2s ease;
 }
+@media (hover: hover) and (pointer: fine) {
 .ef-home-cover:hover .ef-home-cover-art {
   transform: translate(-50%, -50%) scale(1.05);
   border-color: var(--ef-accent);
@@ -153,6 +159,7 @@
     0 20px 46px rgba(0, 0, 0, 0.68),
     0 0 46px var(--ef-accent-dim),
     inset 0 2px 4px rgba(255, 255, 255, 0.32);
+}
 }
 .ef-home-cover-art img {
   width: 78px;
