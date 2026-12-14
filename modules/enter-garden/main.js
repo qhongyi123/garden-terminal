@@ -13,6 +13,23 @@
 
   let portalEl = null;
   let hudCtxRef = null;
+  let theatreTurn = null;
+  function observeTheatreReply(res, last) {
+    const turn = theatreTurn;
+    if (!turn || !turn.sent || !isOpen || res.chatId !== turn.g.chatId || turn.g !== hudCtxRef?.globals) return;
+    if (!last || last.isUser || last.isSystem || !last.text?.trim() || last.index <= turn.before) return;
+    if (!res.messages.some(m => m.isUser && m.index >= turn.before && m.index < last.index)) return;
+    if (turn.text === last.text && turn.index === last.index) {
+      if (Date.now()-turn.changedAt<1000) return;
+      theatreTurn = null;
+      if (window.GardenTheatre.follow(turn.g,last)) hudCtxRef.showToast?.('剧场提示词已收录 · 在菜单中点「查看剧场」');
+      return;
+    }
+    turn.changedAt=Date.now();
+    turn.text=last.text;
+    turn.index=last.index;
+    setTimeout(()=>{if(theatreTurn===turn && isOpen)fetchMessages(false);},1100);
+  }
   let isOpen = false;
   let enterTimer = null;
   let closeTimer = null;
@@ -196,6 +213,7 @@
   }
 
   function teardown() {
+    theatreTurn=null;
     isOpen = false;
     state.showExpandInput = false;
     state.optimizeFloor = -1;
@@ -240,6 +258,7 @@
         return;
       }
       if (ticks > 36) {
+        theatreTurn=null;
         state.waitingReply = false;
         state.genError = true;
         stopWaitPoll();
@@ -317,6 +336,7 @@
         state.total = Number(res.total) || 0;
         state.messages = Array.isArray(res.messages) ? res.messages : [];
         const last = state.messages[state.messages.length - 1];
+        observeTheatreReply(res,last);
         if (state.waitingReply && last && !last.isUser && String(last.text || '').trim() && (state.messages.length > prevLen || last.text !== prevLastText)) {
           state.waitingReply = false;
           state.genError = false;
@@ -344,13 +364,17 @@
     state.showExpandInput = false;
     if (inp) inp.value = '';
     if (expInp) expInp.value = '';
+    const turn = window.GardenTheatre?.enabled(hudCtxRef.globals) ? {g:hudCtxRef.globals,before:state.total,sent:false} : null;
+    theatreTurn = turn;
     state.waitingReply = true;
     paint(true);
     try {
       await hudCtxRef.bridge.request('host:sendChatMessage', { text, trigger: true });
+      if (turn) turn.sent=true;
       await fetchMessages(true);
       if (state.waitingReply) startWaitPoll();
     } catch (err) {
+      if (theatreTurn===turn) theatreTurn=null;
       state.waitingReply = false;
       state.genError = true;
       saveDraft(text);
@@ -385,6 +409,7 @@
               '<button type="button" class="eg-outer-btn" id="eg-hub-back" style="display:none">重选开局</button>' +
               '<button type="button" class="eg-outer-btn is-primary" id="eg-back">← 返回主界面</button>' +
             '</div>' +
+            '<div id="eg-theatre" hidden></div>' +
             '<button type="button" class="eg-outer-btn" id="eg-plot-btn" style="display:none">🌸 对话界面UI调整 🌸</button>' +
             '<button type="button" class="eg-outer-btn" id="eg-layout-toggle" style="display:none">' + '旋转画面' + '</button>' +
             '<div id="eg-scroll-pair" class="eg-outer-row" style="display:none">' +
@@ -624,6 +649,7 @@
       hubBackBtn.style.display = isHub ? 'none' : '';
       hubBackBtn.textContent = isChat ? '重选开局' : '‹ 返回入口';
     }
+    window.GardenTheatre?.mountGarden(host,hudCtxRef,isChat);
     host.querySelector('#eg-plot-btn').style.display = isChat ? '' : 'none';
     const layoutToggleBtn = host.querySelector('#eg-layout-toggle');
     if (layoutToggleBtn) {
@@ -970,6 +996,7 @@
       onLeave: teardown,
       onEvent(ev) {
         if (!isOpen) return;
+        if (ev === 'chat-context-changed') { theatreTurn=null; portalEl?.querySelector('.th-modal')?.close(); }
         if (ev === 'clock-updated' || ev === 'story-updated' || ev === 'chat-context-changed') {
           fetchMessages(true);
         }

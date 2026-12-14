@@ -359,7 +359,7 @@
       '<div class="mt-stage theme-' + esc(cfg.theme || 'momotalk') + (ui.playing ? ' is-playing' : '') + '" id="mt-stage" style="--mt-zoom:' + esc(cfg.zoom || 1) + '">' +
       (list.length
         ? list.map((t, i) => renderTalkItemHtml(t, i, list.length, i === list.length - 1, st)).join('')
-        : '<div class="mt-empty">Garden 剧场已就绪<br>支持富文本（# 标题 / **粗体** / *斜体* / ~~删除线~~ / [color:red](变色) / ||剧透||）、贴图图片、点击编辑、拖拽排序、中断消息流、动画回放与 PNG 分享卡。<br>正文监听到的可互动人物会自动出现在下方候选栏！</div>') +
+        : '<div class="mt-empty">Garden 剧场已就绪<br>支持富文本（# 标题 / **粗体** / *斜体* / ~~删除线~~ / [color:red](变色) / ||剧透||）、贴图图片、点击编辑、拖拽排序、中断消息流、动画回放与 PNG 分享卡。<br>可从好友档案中将人物加入剧场。</div>') +
       '</div>';
 
     const selIconHtml = isChar

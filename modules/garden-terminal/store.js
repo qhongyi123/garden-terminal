@@ -87,6 +87,7 @@
       groups: [],
       pinnedContacts: [],
       pinnedGroups: [],
+      desk: { prefs: {}, collections: [], requests: [], accepted: [], packs: [], labels: [], allowRequests: true },
       chatSettings: { shortMaxLen: 10, longMinLen: 50, shortDelay: 2, mediumDelayMin: 5, mediumDelayMax: 10, longDelay: 20 },
       groupChatSettings: { shortMaxLen: 10, longMinLen: 50, shortDelay: 2, mediumDelayMin: 5, mediumDelayMax: 10, longDelay: 15 },
       syncConfig: { instantSyncEnabled: true, worldViewBook: '花园巡防官', charBook: '花园巡防官角色世界书（扶她版 - 扶她改称伊菈）' },
@@ -112,8 +113,19 @@
     };
   }
 
-  function sanitizeChatId(cid) {
+  function legacyId(cid) {
     return String(cid || 'default').replace(/[^a-zA-Z0-9_\-:.]/g, '_').slice(0, 64) || 'default';
+  }
+
+  function sanitizeChatId(cid) {
+    const raw = String(cid || 'default');
+    if (legacyId(raw) === raw) return raw;
+    let a=2166136261, b=5381;
+    for(let i=0;i<raw.length;i++){
+      a=Math.imul(a ^ raw.charCodeAt(i),16777619);
+      b=Math.imul(b,33) ^ raw.charCodeAt(i);
+    }
+    return 'cid_' + (a>>>0).toString(16) + '_' + (b>>>0).toString(16);
   }
 
   function makeKey(chatId, suffix) {
@@ -122,6 +134,7 @@
 
   function createStore(bridge) {
     let chatId = 'default';
+    let oldPrefix = '', newPrefix = '';
     let state = createDefaultState();
     const chatCache = Object.create(null);
     const groupChatCache = Object.create(null);
@@ -131,6 +144,11 @@
       try {
         const res = await bridge.request('storage:get', { key });
         if (res && res.value) return JSON.parse(res.value);
+        // Read pre-upgrade records without rewriting the original shared legacy keys.
+        if (oldPrefix && key.startsWith(newPrefix) && key !== newPrefix + 'desk') {
+          const old = await bridge.request('storage:get', { key: oldPrefix + key.slice(newPrefix.length) });
+          if (old?.value) return JSON.parse(old.value);
+        }
       } catch (_) {}
       return fallback;
     }
@@ -141,8 +159,23 @@
       } catch (_) {}
     }
 
+    let deskWrites = Promise.resolve();
+    function saveDesk() {
+      const key = makeKey(chatId, 'desk');
+      const value = JSON.stringify(state.desk);
+      if (value.length > 1450000) return Promise.reject(Error('联络存储空间不足，请移除部分自定义表情或收藏'));
+      const job = deskWrites.then(async () => {
+        const result = await bridge.request('storage:set', {key, value});
+        if (result?.ok === false) throw Error(result.error || '联络数据保存失败');
+      });
+      deskWrites = job.catch(() => {});
+      return job;
+    }
+
     async function loadForChat(newChatId) {
       chatId = sanitizeChatId(newChatId);
+      newPrefix = makeKey(chatId, '');
+      oldPrefix = legacyId(newChatId) === chatId ? '' : makeKey(legacyId(newChatId), '');
       state = createDefaultState();
       Object.keys(chatCache).forEach((k) => delete chatCache[k]);
       Object.keys(groupChatCache).forEach((k) => delete groupChatCache[k]);
@@ -154,6 +187,9 @@
         });
         if (data.profiles && typeof data.profiles === 'object') state.profiles = data.profiles;
       }
+      await deskWrites;
+      Object.assign(state.desk, await readJson(makeKey(chatId, 'desk'), null) || {});
+      await userWrites;
       const user = await readJson(makeKey(chatId, 'user'), null);
       if (user) {
         if (user.userProfile) Object.assign(state.userProfile, user.userProfile);
@@ -187,7 +223,22 @@
       return state;
     }
 
+    // Serialize profile and photo writes together so a late save cannot undo a post.
+    let userWrites = Promise.resolve();
+    function saveUser() {
+      const key=makeKey(chatId,'user');
+      const value=JSON.stringify({userProfile:state.userProfile,userMoments:state.userMoments});
+      if(value.length>1450000)return Promise.reject(Error('朋友圈空间不足，请换用更小的图片或纯文字'));
+      const job=userWrites.then(async()=>{
+        const result=await bridge.request('storage:set',{key,value});
+        if(result?.ok===false)throw Error(result.error||'朋友圈保存失败');
+      });
+      userWrites=job.catch(()=>{});
+      return job;
+    }
+
     async function saveAll() {
+      await saveDesk();
       await writeJson(makeKey(chatId, 'data'), {
         friends: state.friends,
         nearbyPeople: state.nearbyPeople,
@@ -198,7 +249,7 @@
         pinnedContacts: state.pinnedContacts,
         pinnedGroups: state.pinnedGroups
       });
-      await writeJson(makeKey(chatId, 'user'), { userProfile: state.userProfile, userMoments: state.userMoments });
+      await saveUser();
       await writeJson(makeKey(chatId, 'chat_settings'), state.chatSettings);
       await writeJson(makeKey(chatId, 'group_settings'), state.groupChatSettings);
       await writeJson(makeKey(chatId, 'sync_cfg'), state.syncConfig);
@@ -224,7 +275,7 @@
     async function appendChat(tid, sender, content, gameTime, cidOverride) {
       const cid = sanitizeChatId(cidOverride || chatId);
       const list = await loadChat(tid, cid);
-      list.push({ sender, content: String(content || ''), time: new Date().toLocaleTimeString('zh-CN', { hour12: false }), gameTime: gameTime || null });
+      list.push({ at: Date.now(), sender, content: String(content || ''), time: new Date().toLocaleTimeString('zh-CN', { hour12: false }), gameTime: gameTime || null });
       await writeJson(makeKey(cid, 'chat_' + tid), list);
       return list;
     }
@@ -232,7 +283,7 @@
     async function clearChat(tid, cidOverride) {
       const cid = sanitizeChatId(cidOverride || chatId);
       chatCache[cid + '::' + tid] = [];
-      try { await bridge.request('storage:remove', { key: makeKey(cid, 'chat_' + tid) }); } catch (_) {}
+      await writeJson(makeKey(cid, 'chat_' + tid), []);
     }
 
     async function updateChatMessage(tid, idx, newContent, cidOverride) {
@@ -267,7 +318,7 @@
     async function appendGroupChat(gid, sender, content, senderLabel, gameTime, cidOverride) {
       const cid = sanitizeChatId(cidOverride || chatId);
       const list = await loadGroupChat(gid, cid);
-      list.push({ sender, senderLabel: senderLabel || sender, content: String(content || ''), time: new Date().toLocaleTimeString('zh-CN', { hour12: false }), gameTime: gameTime || null });
+      list.push({ at: Date.now(), sender, senderLabel: senderLabel || sender, content: String(content || ''), time: new Date().toLocaleTimeString('zh-CN', { hour12: false }), gameTime: gameTime || null });
       await writeJson(makeKey(cid, 'group_' + gid), list);
       return list;
     }
@@ -316,6 +367,8 @@
     }
 
     return {
+      saveDesk,
+      saveUser,
       getState: () => state,
       getChatId: () => chatId,
       loadForChat,
@@ -334,6 +387,7 @@
       async exportBundle() {
         const chats = {};
         for (const f of state.friends) chats[f.terminalId] = await loadChat(f.terminalId);
+        for (const tid of state.desk.accepted) chats[tid] = await loadChat(tid);
         const groupChats = {};
         for (const g of state.groups) groupChats[g.groupId] = await loadGroupChat(g.groupId);
         return JSON.stringify({ version: '3.0', chatId, exportedAt: new Date().toISOString(), state, chats, groupChats }, null, 2);
@@ -343,6 +397,7 @@
         if (!parsed || typeof parsed !== 'object' || !parsed.state) throw new Error('无效的花园终端备份文件');
         const def = createDefaultState();
         state = Object.assign(def, parsed.state);
+        state.desk = Object.assign(createDefaultState().desk, parsed.state.desk || {});
         state.momoSettings = Object.assign(createDefaultState().momoSettings, state.momoSettings || {});
         state.storyListener = Object.assign(createDefaultState().storyListener, state.storyListener || {});
         await saveAll();
@@ -360,10 +415,11 @@
         }
       },
       async clearAllData() {
+        for (const tid of state.desk.accepted) await clearChat(tid);
         for (const f of state.friends) await clearChat(f.terminalId);
         for (const g of state.groups) {
           groupChatCache[chatId + '::' + g.groupId] = [];
-          try { await bridge.request('storage:remove', { key: makeKey(chatId, 'group_' + g.groupId) }); } catch (_) {}
+          await writeJson(makeKey(chatId, 'group_' + g.groupId), []);
         }
         try { await bridge.request('storage:remove', { key: makeKey(chatId, 'momo_talks') }); } catch (_) {}
         try { await bridge.request('storage:remove', { key: makeKey(chatId, 'momo_meta') }); } catch (_) {}

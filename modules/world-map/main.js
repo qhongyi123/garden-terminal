@@ -5,10 +5,6 @@
     return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  function sanitizeCid(cid) {
-    return String(cid || 'default').replace(/[^a-zA-Z0-9_\-:.]/g, '_').slice(0, 64) || 'default';
-  }
-
   function prefersReducedMotion() {
     try { return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
     catch (_) { return false; }
@@ -54,12 +50,12 @@
     const D = getDistrictsApi();
     const d = getActiveDistrict();
     if (!D || !d) return null;
-    const isMvuMatch = state.mvuDetected && state.mvuDetected.district && state.mvuDetected.district.flowerId === d.flowerId;
-    return D.buildRegionPayload(d, {
+    const isMvuMatch = state.mode === 'auto' && state.mvuDetected && state.mvuDetected.district && state.mvuDetected.district.flowerId === d.flowerId;
+    return { mode: state.mode, ...D.buildRegionPayload(d, {
       city: isMvuMatch ? state.mvuDetected.city : d.hqCity,
       source: (state.mode === 'auto' && isMvuMatch) ? 'mvu' : 'map',
-      mvuLocation: state.mvuDetected ? state.mvuDetected.raw : ''
-    });
+      mvuLocation: isMvuMatch ? state.mvuDetected.raw : ''
+    }) };
   }
 
   function publishRegion(ctx) {
@@ -70,36 +66,15 @@
     return payload;
   }
 
-  async function saveState(ctx) {
-    const c = ctx || currentCtx;
-    if (!c || !c.bridge) return;
-    try {
-      await c.bridge.request('storage:set', {
-        key: 'garden_mod_worldmap_' + sanitizeCid(state.chatId),
-        value: JSON.stringify({ mode: state.mode, selectedFlower: state.selectedFlower })
-      });
-    } catch (_) {}
-  }
-
-  async function loadChatState(ctx) {
-    const c = ctx || currentCtx;
-    const cid = sanitizeCid((c && c.snapshot && c.snapshot.chatId) || 'default');
-    if (state.loadedChatId === cid) return;
-    state.loadedChatId = cid;
-    state.chatId = cid;
-    state.mode = 'auto';
-    state.selectedFlower = 'daisy';
-    if (c && c.bridge) {
-      try {
-        const res = await c.bridge.request('storage:get', { key: 'garden_mod_worldmap_' + cid });
-        if (res && res.value) {
-          const parsed = JSON.parse(res.value);
-          if (parsed && (parsed.mode === 'auto' || parsed.mode === 'manual')) state.mode = parsed.mode;
-          if (parsed && parsed.selectedFlower) state.selectedFlower = parsed.selectedFlower;
-        }
-      } catch (_) {}
-    }
-    syncFromSnapshot(c && c.snapshot, c, true);
+  function loadChatState(ctx) {
+    if (!ctx?.globals || state.loadedChatId === ctx.globals.chatId) return;
+    state.loadedChatId = state.chatId = ctx.globals.chatId;
+    const saved = ctx.globals.get('worldRegion');
+    state.mode = saved?.mode === 'manual' ? 'manual' : 'auto';
+    state.selectedFlower = saved?.flowerId || 'daisy';
+    state.playerName = '';
+    state.positionSource = '';
+    syncFromSnapshot(ctx.snapshot, ctx, true);
   }
 
   function focusWorldPoint(wx, wy, zoom, animate) {
@@ -128,7 +103,7 @@
       };
       redraw();
       if (p < 1 && isMounted) animRaf = requestAnimationFrame(step);
-      else animRaf = 0;
+      else { animRaf = 0; updateChrome(); }
     };
     animRaf = requestAnimationFrame(step);
   }
@@ -170,7 +145,7 @@
     } else if (snapCamera) {
       focusDistrict(getActiveDistrict(), false);
     }
-    publishRegion(ctx);
+    if (state.mode === 'auto' || !ctx?.globals?.get('worldRegion')) publishRegion(ctx);
     if (isMounted) {
       redraw();
       updateChrome();
@@ -186,10 +161,9 @@
     state.selectedFlower = d.flowerId;
     state.mode = o.autoMode ? 'auto' : 'manual';
     focusDistrict(d, o.animate !== false);
-    if (!o.silentSave) saveState(currentCtx);
     const payload = publishRegion(currentCtx);
     if (!o.silentToast && currentCtx && currentCtx.showToast && payload) {
-      currentCtx.showToast('MAP // ' + d.countryCn + '·' + d.hqName + '（论坛IP已同步：' + payload.ipLabel + '）');
+      currentCtx.showToast('IP 已切换至 ' + payload.ipLabel);
     }
     if (isMounted) updateChrome();
   }
@@ -241,13 +215,13 @@
     }
     const ipEl = currentBody.querySelector('#wm-ip-lbl');
     if (ipEl && payload) {
-      const srcTag = payload.source === 'mvu' ? '角色卡定位' : '地图选区';
-      ipEl.textContent = '🌐 IP属地: ' + payload.ipLabel + ' · ' + srcTag;
+      ipEl.textContent = (state.mode === 'auto' ? '自动定位' : '手动选择') + ' · ' + payload.city;
     }
     const mvuIso = state.mvuDetected && state.mvuDetected.district ? state.mvuDetected.district.isoCode : '';
     currentBody.querySelectorAll('[data-wm-fl]').forEach((btn) => {
       const fl = btn.getAttribute('data-wm-fl');
       btn.classList.toggle('is-active', Boolean(active && active.flowerId === fl));
+      btn.setAttribute('aria-pressed', String(active?.flowerId === fl));
       const d = getDistrictsApi().getByFlower(fl);
       btn.classList.toggle('is-mvu', Boolean(d && d.isoCode === mvuIso));
     });
@@ -416,19 +390,15 @@
       '<button type="button" class="wm-ctrl-btn" id="wm-btn-mvu" title="跟随角色卡位置">📍</button>',
       '<button type="button" class="wm-ctrl-btn" id="wm-exp" title="扩屏/归盘">' + (isExp ? '↙' : '⛶') + '</button>',
       '</div>',
-      '<div class="wm-bottom-dock">',
-      '<div class="wm-dist-row">',
-      D.GARDEN_DISTRICTS.map((d) =>
-        '<button type="button" class="wm-dist-chip" data-wm-fl="' + d.flowerId + '" title="' + esc(d.home + ' · ' + d.ipRegion) + '">' +
-        d.emoji + ' ' + esc(d.countryCn) + '·' + esc(d.name) + '</button>'
+      '<button type="button" id="wm-ip-toggle" aria-expanded="false" aria-controls="wm-picker"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>IP切换</button>',
+      '<div id="wm-picker" hidden>',
+      '<section role="dialog" aria-label="IP切换" class="wm-ip-card">',
+      '<div class="wm-ip-heading"><strong>IP切换</strong><span id="wm-ip-lbl"></span><button type="button" id="wm-ip-close" aria-label="关闭">×</button></div>',
+      D.GARDEN_DISTRICTS.map(d =>
+        '<button type="button" class="wm-dist-chip" data-wm-fl="' + d.flowerId + '">' +
+        '<span>' + d.emoji + '</span><b>' + esc(d.countryCn) + ' · ' + esc(d.name) + '</b><small>' + d.isoCode + '</small><i></i></button>'
       ).join(''),
-      '</div>',
-      '<div class="wm-ip-link">',
-      '<span id="wm-ip-lbl">🌐 IP属地同步中...</span>',
-      '<button type="button" class="wm-forum-go" id="wm-open-forum">💬 前往论坛</button>',
-      '</div>',
-      '</div>',
-      '</div>'
+      '</section></div></div>'
     ].join('');
 
     canvasEl = bodyEl.querySelector('#wm-canvas');
@@ -452,19 +422,18 @@
     };
     bodyEl.querySelector('#wm-btn-mvu').onclick = () => {
       state.mode = 'auto';
-      saveState(ctx);
       if (state.playerPos) {
         if (state.playerPos.district) {
           state.selectedFlower = state.playerPos.district.flowerId;
-          publishRegion(ctx);
         }
+        publishRegion(ctx);
         const z = state.playerPos.district ? Math.max(4.8, state.playerPos.district.camera.zoom) : 4.8;
         focusWorldPoint(state.playerPos.x, state.playerPos.y, z, true);
         updateChrome();
         if (ctx && ctx.showToast) ctx.showToast('MAP // 已定位角色位置：' + state.playerPos.shortLabel);
       } else {
-        focusDistrict(getActiveDistrict(), true);
         publishRegion(ctx);
+        focusDistrict(getActiveDistrict(), true);
         updateChrome();
         if (ctx && ctx.showToast) ctx.showToast('MAP // 暂未在正文/变量中读取到角色位置');
       }
@@ -475,16 +444,30 @@
       if (expBtn) expBtn.textContent = (dial && dial.classList.contains('is-gt-expanded')) ? '↙' : '⛶';
       setTimeout(() => redraw(), 60);
     };
-    bodyEl.querySelectorAll('[data-wm-fl]').forEach((btn) => {
-      btn.onclick = () => selectDistrict(btn.getAttribute('data-wm-fl'), { animate: true });
-    });
-    bodyEl.querySelector('#wm-open-forum').onclick = () => {
-      if (window.LPHudModules && window.LPHudModules.get('garden-forum')) {
-        ctx.openSection('gf:open');
-      } else if (ctx && ctx.showToast) {
-        ctx.showToast('未安装「花园论坛」模块脚本');
-      }
+    const toggle = bodyEl.querySelector('#wm-ip-toggle');
+    const back = document.getElementById('ef-home-back-btn');
+    if (back) {
+      back.parentElement.querySelector('#wm-ip-toggle')?.remove();
+      back.before(toggle);
+    }
+    const picker = bodyEl.querySelector('#wm-picker');
+    function setPicker(open) {
+      picker.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+      (open ? picker.querySelector('.is-active') || picker.querySelector('button') : toggle).focus({preventScroll:true});
+    }
+    toggle.onclick = () => setPicker(picker.hidden);
+    bodyEl.querySelector('#wm-ip-close').onclick = () => setPicker(false);
+    picker.onclick = e => { if (e.target === picker) setPicker(false); };
+    picker.onkeydown = e => {
+      if (e.key === 'Escape') { e.stopPropagation(); setPicker(false); }
     };
+    bodyEl.querySelectorAll('[data-wm-fl]').forEach(btn => {
+      btn.onclick = () => {
+        selectDistrict(btn.getAttribute('data-wm-fl'), { animate: true });
+        setPicker(false);
+      };
+    });
 
     updateChrome();
     redraw();
@@ -493,6 +476,7 @@
 
   function onLeave(ctx) {
     isMounted = false;
+    document.getElementById('wm-ip-toggle')?.remove();
     stopLoops();
     canvasEl = null;
     const dial = document.getElementById('ef-core-dial');
@@ -514,7 +498,9 @@
       return;
     }
     if (ev === 'snapshot-updated') {
-      syncFromSnapshot(payload, ctx, false);
+      if (!ctx?.globals) return;
+      if (state.loadedChatId !== ctx.globals.chatId) loadChatState(ctx);
+      else syncFromSnapshot(payload, ctx, false);
       return;
     }
     if (ev === 'mvu-updated' && payload && payload.user && payload.user.name) {
@@ -525,23 +511,23 @@
       }
       return;
     }
-    if (ev === 'clock-updated') {
+    if (ev === 'clock-updated' && ctx?.globals && state.loadedChatId === ctx.globals.chatId) {
       syncFromSnapshot({ gardenClock: payload }, ctx, false);
       return;
     }
-    if (ev === 'shared-state:worldRegion' && payload && payload.source === 'forum' && payload.flowerId) {
-      if (payload.flowerId !== state.selectedFlower || state.mode !== 'manual') {
-        const d = getDistrictsApi().getByFlower(payload.flowerId);
-        if (d) {
-          state.selectedFlower = d.flowerId;
-          state.mode = 'manual';
-          saveState(ctx);
-          if (isMounted) {
-            focusDistrict(d, true);
-            updateChrome();
-          }
-        }
-      }
+    if (ev === 'shared-state:worldRegion' && !payload && ctx?.globals) {
+      state.loadedChatId = null;
+      loadChatState(ctx);
+      return;
+    }
+    if (ev === 'shared-state:worldRegion' && payload?.flowerId) {
+      const d = getDistrictsApi().getByFlower(payload.flowerId);
+      if (!d) return;
+      const changed = state.selectedFlower !== d.flowerId;
+      state.selectedFlower = d.flowerId;
+      state.mode = payload.mode === 'auto' ? 'auto' : 'manual';
+      if (isMounted && changed) focusDistrict(d, true);
+      if (isMounted) updateChrome();
     }
   }
 

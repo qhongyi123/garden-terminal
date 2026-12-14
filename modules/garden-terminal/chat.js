@@ -36,7 +36,7 @@
     const st = app.store.getState();
     const esc = S().esc;
     const cf = st.contactFilter || (st.contactFilter = { query: '', source: 'all', sortBy: 'default', sortAsc: true });
-    const sl = st.storyListener || { enabled: true, detected: [] };
+    if (cf.source === 'story') cf.source = 'all';
     const pinnedSet = new Set(st.pinnedContacts);
     const pinnedGSet = new Set(st.pinnedGroups);
     const items = [];
@@ -67,7 +67,6 @@
 
     const q = String(cf.query || '').trim().toLowerCase();
     const filtered = items.filter((it) => {
-      if (cf.source === 'story' && !['mvu', 'story', 'story+wb', 'card'].includes(it.source)) return false;
       if (cf.source === 'group' && it.kind !== 'group') return false;
       if (cf.source === 'custom' && it.source !== 'custom') return false;
       if (cf.source === 'contact' && it.kind !== 'contact') return false;
@@ -82,39 +81,9 @@
       return cf.sortAsc ? cmp : -cmp;
     });
 
-    const isConfirmMode = sl.intakeMode !== 'auto';
-    const pendingList = Array.isArray(sl.pendingInbox) ? sl.pendingInbox : [];
-    const listenerBar =
-      '<div class="gt-listener-bar">' +
-      '<div class="gt-btn-row">' +
-      '<button type="button" class="gt-listen-pill' + (sl.enabled ? ' is-on' : '') + '" id="gt-listen-toggle" title="自动监听酒馆角色卡正文与MVU可互动人员">' +
-      '<span class="gt-listen-dot"></span>监听 ' + (sl.enabled ? 'ON' : 'OFF') + ' (' + (sl.detected ? sl.detected.length : 0) + ')</button>' +
-      '<button type="button" class="gt-mini-btn' + (isConfirmMode ? ' is-accent' : '') + '" id="gt-mode-toggle" title="点击切换：待确认收件条（最稳防误加死人）⇄ 自动入栏（严滤亡者）">' +
-      (isConfirmMode ? '模式: 待确认' : '模式: 自动入栏') + '</button></div>' +
-      '<div class="gt-btn-row">' +
-      '<button type="button" class="gt-mini-btn" id="gt-scan-now" title="立即扫描酒馆正文可互动人物">↻ 扫描</button>' +
-      '<button type="button" class="gt-mini-btn" id="gt-ai-scan" title="调用AI深度提取正文隐含人物"' + (app.busy ? ' disabled' : '') + '>' + (app.busy ? '…' : '✦ AI深扫') + '</button>' +
-      '</div></div>';
-
-    const inboxBar = pendingList.length ? (
-      '<div class="gt-inbox-bar">' +
-      '<div class="gt-toolbar"><span class="gt-badge is-pin">待确认人物 · ' + pendingList.length + '</span>' +
-      '<button type="button" class="gt-mini-btn" id="gt-inbox-clear">全部忽略</button></div>' +
-      pendingList.slice(0, 6).map((p) =>
-        '<div class="gt-inbox-row">' +
-        '<div class="gt-inbox-info"><div class="gt-row-title">' + esc(p.name) +
-        '<span class="gt-badge is-src">' + esc(SOURCE_LABELS[p.source] || p.source || '正文') + '</span>' +
-        (p.vitalStatus === 'memory' ? '<span class="gt-badge is-mem">回忆/过往</span>' : '') + '</div>' +
-        '<div class="gt-row-sub">' + esc(p.excerpt || p.bio || p.identity || '正文监听捕获') + '</div></div>' +
-        '<div class="gt-btn-row">' +
-        '<button type="button" class="gt-mini-btn is-accent" data-inbox-ok="' + esc(p.name) + '">✓ 加聊天栏</button>' +
-        '<button type="button" class="gt-mini-btn" data-inbox-no="' + esc(p.name) + '">× 忽略</button></div></div>'
-      ).join('') + '</div>'
-    ) : '';
-
     const searchBar =
       '<div class="gt-search-bar">' +
-      '<input class="ef-dark-in" id="gt-contact-search" value="' + esc(cf.query || '') + '" placeholder="输入 / 搜人物/别名/ID/花区…">' +
+      '<input class="ef-dark-in" id="gt-contact-search" value="' + esc(cf.query || '') + '" placeholder="搜索好友、群聊、别名或 ID">' +
       '<button type="button" class="gt-mini-btn' + (chatUi.showFilter ? ' is-accent' : '') + '" id="gt-flt-btn">筛选</button>' +
       '<button type="button" class="gt-mini-btn" id="gt-sort-dir" title="切换升降序">' + (cf.sortAsc ? '↑' : '↓') + '</button>' +
       '<button type="button" class="gt-mini-btn" id="gt-new-grp">+ 建群</button>' +
@@ -123,7 +92,7 @@
     const filterPop = chatUi.showFilter ? (
       '<div class="gt-filter-pop">' +
       '<div class="gt-btn-row"><span style="font-size:10px;opacity:0.75">来源：</span>' +
-      [['all', '全部'], ['story', '正文监听'], ['contact', '私聊好友'], ['group', '群聊'], ['custom', '自定义']].map(([k, lbl]) =>
+      [['all', '全部'], ['contact', '私聊好友'], ['group', '群聊'], ['custom', '自定义']].map(([k, lbl]) =>
         '<button type="button" class="gt-mini-btn' + (cf.source === k ? ' is-accent' : '') + '" data-flt-src="' + k + '">' + lbl + '</button>'
       ).join('') + '</div>' +
       '<div class="gt-btn-row" style="margin-top:5px"><span style="font-size:10px;opacity:0.75">排序：</span>' +
@@ -158,53 +127,15 @@
           it.avatars.map((src, ai) => '<img class="gt-av-opt' + (src === it.avatar ? ' is-cur' : '') + '" src="' + esc(src) + '" data-setav="' + esc(it.id) + ':' + ai + '" alt="">').join('') +
           '<button type="button" class="gt-mini-btn" data-addav="' + esc(it.id) + '">+ 差分</button></div>') : '') +
         '</div>';
-    }).join('') : '<div class="gt-empty">暂无匹配的联系人；正文监听会自动捕获出场人物，也可前往「发现」或「剧场」添加。</div>';
+    }).join('') : (items.length
+      ? '<div class="gt-empty">没有匹配的好友或群聊，请调整搜索或筛选条件。</div>'
+      : '<div class="gt-empty">还没有好友，去「发现」添加第一位好友吧。<br><button type="button" class="gt-mini-btn is-accent" id="gt-go-discover">前往发现 →</button></div>');
 
-    el.innerHTML = listenerBar + inboxBar + searchBar + filterPop + listHtml;
-    bindContactsEvents(el, app, st, cf, sl);
+    el.innerHTML = searchBar + filterPop + listHtml;
+    bindContactsEvents(el, app, st, cf);
   }
 
-  function bindContactsEvents(el, app, st, cf, sl) {
-    el.querySelector('#gt-listen-toggle').onclick = async () => {
-      sl.enabled = !sl.enabled;
-      await app.store.saveAll();
-      if (sl.enabled) await L().scanNow(app, { silent: false });
-      else app.showToast('LISTENER // 已暂停自动正文监听');
-      app.rerender();
-    };
-    const modeBtn = el.querySelector('#gt-mode-toggle');
-    if (modeBtn) modeBtn.onclick = async () => {
-      sl.intakeMode = sl.intakeMode === 'auto' ? 'confirm' : 'auto';
-      await app.store.saveAll();
-      app.showToast(sl.intakeMode === 'confirm' ? 'LISTENER // 已切为「待确认收件条」（最稳防误加）' : 'LISTENER // 已切为「自动入栏（严滤亡者）」');
-      app.rerender();
-    };
-    const inboxClr = el.querySelector('#gt-inbox-clear');
-    if (inboxClr) inboxClr.onclick = async () => {
-      const names = (sl.pendingInbox || []).map((p) => p && p.name).filter(Boolean);
-      names.forEach((n) => L().dismissPending(app.store, n, { ignore: true }));
-      await app.store.saveAll();
-      app.showToast('LISTENER // 已忽略全部待确认人物');
-      app.rerender();
-    };
-    el.querySelectorAll('[data-inbox-ok]').forEach((b) => {
-      b.onclick = async () => {
-        const nm = b.getAttribute('data-inbox-ok');
-        L().approvePending(app.store, nm);
-        await app.store.saveAll();
-        app.showToast('CONTACTS // 已加入聊天栏：' + nm);
-        app.rerender();
-      };
-    });
-    el.querySelectorAll('[data-inbox-no]').forEach((b) => {
-      b.onclick = async () => {
-        const nm = b.getAttribute('data-inbox-no');
-        L().dismissPending(app.store, nm, { ignore: true });
-        await app.store.saveAll();
-        app.showToast('LISTENER // 已忽略：' + nm);
-        app.rerender();
-      };
-    });
+  function bindContactsEvents(el, app, st, cf) {
     el.querySelectorAll('[data-revive]').forEach((b) => {
       b.onclick = async (e) => {
         e.stopPropagation();
@@ -215,11 +146,8 @@
         app.rerender();
       };
     });
-    el.querySelector('#gt-scan-now').onclick = async () => {
-      await L().scanNow(app, { silent: false });
-      app.rerender();
-    };
-    el.querySelector('#gt-ai-scan').onclick = () => L().aiDeepScanStory(app);
+    const discover = el.querySelector('#gt-go-discover');
+    if (discover) discover.onclick = () => app.openTab('discover');
     const srchIn = el.querySelector('#gt-contact-search');
     if (srchIn) srchIn.oninput = () => { cf.query = srchIn.value; app.rerender(); const n = el.querySelector('#gt-contact-search'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } };
     el.querySelector('#gt-flt-btn').onclick = () => { chatUi.showFilter = !chatUi.showFilter; app.rerender(); };
@@ -317,14 +245,12 @@
         } else {
           const prof = st.profiles[id] || st.friends.find((f) => f.terminalId === id);
           const cname = (prof && (prof.nickname || prof.realName)) || id;
-          const fItem = st.friends.find((f) => f.terminalId === id);
-          if (fItem && fItem.autoDetected) L().ignoreStoryName(app.store, cname);
           st.friends = st.friends.filter((f) => f.terminalId !== id);
           st.pinnedContacts = st.pinnedContacts.filter((c) => c !== id);
           try { await app.bridge.request('worldbook:deleteGardenChat', { contactName: cname, chatId: app.store.getChatId() }); } catch (_) {}
         }
         await app.store.saveAll();
-        app.showToast('TERMINAL // 已删除（自动监听人物已加入忽略名单）');
+        app.showToast('已从联络列表移除');
         app.rerender();
       };
     });
@@ -360,19 +286,21 @@
       '<div class="gt-msg-line"><div class="gt-bubble' + (isImg ? ' is-img' : '') + '">' +
       (isImg ? '<img class="mt-img-msg" src="' + esc(m.content) + '" alt="">' : S().formatRichText(m.content)) +
       '</div><span class="gt-msg-acts">' +
+      '<button type="button" class="mt-act" data-keep="' + idx + '" title="收藏消息">☆</button>' +
       (!isImg ? '<button type="button" class="mt-act" data-cm-edit="' + idx + '" title="编辑消息">✎</button>' : '') +
       '<button type="button" class="mt-act is-del" data-cm-del="' + idx + '" title="删除消息">×</button></span></div></div>';
   }
 
-  function renderChatStickerPop() {
+  function renderChatStickerPop(st) {
     if (!chatUi.chatStickerOpen) return '';
     const esc = S().esc;
     return '<div class="mt-sticker-pop is-chat">' +
       '<div class="mt-stk-grid">' +
+      st.desk.packs.map((src,i) => '<div class="gc-pack"><button class="mt-stk-btn" data-chat-stk="' + esc(src) + '" title="我的表情"><img src="' + esc(src) + '" alt="我的表情"></button><button data-drop-pack="' + i + '" title="移除表情">×</button></div>').join('') +
       M().BUILTIN_STICKERS.map((stk) =>
         '<button type="button" class="mt-stk-btn" data-chat-stk="' + esc(stk.src) + '" title="' + esc(stk.label) + '"><img src="' + esc(stk.src) + '" alt=""></button>'
       ).join('') +
-      '</div><div class="mt-stk-tabs"><span style="font-size:10px;opacity:0.75">内置离线贴图</span><button type="button" class="gt-mini-btn" id="chat-stk-close">×</button></div></div>';
+      '</div><div class="mt-stk-tabs"><span style="font-size:10px;opacity:0.75">表情包</span><button class="gt-mini-btn" data-pack-add>＋ 导入图片</button><button type="button" class="gt-mini-btn" id="chat-stk-close">×</button></div></div>';
   }
 
   async function renderPrivateChat(el, app, tid) {
@@ -393,11 +321,12 @@
       deadBanner +
       '<div class="gt-chat-msgs" id="pc-msgs">' + (msgs.length ? msgs.map((m, i) => renderChatBubbleHtml(m, i, false)).join('') : '<div class="gt-empty">发送第一条消息开始私聊…（支持富文本、贴图与图片）</div>') + '</div>' +
       '<div class="gt-typing" id="pc-typing">● ' + esc(cname) + ' 正在输入…</div>' +
-      renderChatStickerPop() +
+      renderChatStickerPop(st) +
       '<div class="gt-composer"><button type="button" class="gt-mini-btn" id="pc-stk" title="发送贴图">☺</button><button type="button" class="gt-mini-btn" id="pc-img" title="发送图片">🖼</button>' +
       '<input class="ef-dark-in" id="pc-in" placeholder="输入消息（支持 **粗体** ||剧透||）Enter发送..." ' + (app.busy ? 'disabled' : '') + '>' +
       '<button type="button" class="ef-act-btn" id="pc-send" ' + (app.busy ? 'disabled' : '') + '>' + (app.busy ? '...' : '发送') + '</button></div></div>';
 
+    window.GardenContacts.bindChat(el, app, 'chat:' + tid, msgs, cname);
     const box = el.querySelector('#pc-msgs');
     if (box) box.scrollTop = box.scrollHeight;
     el.querySelector('#pc-back').onclick = () => { chatUi.chatStickerOpen = false; app.openSubView(null); };
@@ -489,6 +418,7 @@
       app.busy = true;
       const gCtx = await app.ensureGardenContext();
       await app.store.appendChat(tid, 'user', text, gCtx && gCtx.worldTime, originCid);
+      if (app.store.getState() === st) window.GardenContacts.clearDraft(app, 'chat:' + tid);
       app.rerender();
       try {
         let fullProf = st.profiles[tid] || prof;
@@ -534,11 +464,12 @@
       '<div class="gt-btn-row"><button type="button" class="gt-mini-btn" id="gc-stu" title="载入 Garden 剧场">🎬</button><button type="button" class="gt-mini-btn" id="gc-png" title="导出长图 PNG">📷</button><button type="button" class="gt-mini-btn" id="gc-cfg">群设置</button><button type="button" class="gt-mini-btn" id="gc-back">←</button></div></div>' +
       '<div class="gt-chat-msgs" id="gc-msgs">' + (msgs.length ? msgs.map((m, i) => renderChatBubbleHtml(m, i, true)).join('') : '<div class="gt-empty">在群里发条消息打个招呼吧…</div>') + '</div>' +
       '<div class="gt-typing" id="gc-typing">● 群成员正在回复…</div>' +
-      renderChatStickerPop() +
+      renderChatStickerPop(st) +
       '<div class="gt-composer"><button type="button" class="gt-mini-btn" id="gc-stk" title="发送贴图">☺</button><button type="button" class="gt-mini-btn" id="gc-img" title="发送图片">🖼</button>' +
       '<input class="ef-dark-in" id="gc-in" placeholder="发送群消息..." ' + (app.busy ? 'disabled' : '') + '>' +
       '<button type="button" class="ef-act-btn" id="gc-send" ' + (app.busy ? 'disabled' : '') + '>' + (app.busy ? '...' : '发送') + '</button></div></div>';
 
+    window.GardenContacts.bindChat(el, app, 'group:' + gid, msgs, grp.groupName);
     const box = el.querySelector('#gc-msgs');
     if (box) box.scrollTop = box.scrollHeight;
     el.querySelector('#gc-back').onclick = () => { chatUi.chatStickerOpen = false; app.openSubView(null); };
@@ -622,6 +553,7 @@
       app.busy = true;
       const gCtx = await app.ensureGardenContext();
       await app.store.appendGroupChat(gid, 'user', text, '我', gCtx && gCtx.worldTime, originCid);
+      if (app.store.getState() === st) window.GardenContacts.clearDraft(app, 'group:' + gid);
       app.rerender();
       try {
         const members = grp.members.map((id) => st.profiles[id] || st.friends.find((f) => f.terminalId === id) || { terminalId: id, nickname: id });
@@ -690,5 +622,5 @@
     };
   }
 
-  window.LPGardenChat = { renderContactsView, renderCreateGroupView, renderPrivateChat, renderGroupChat, renderGroupSettings };
+  window.LPGardenChat = { closeStickers() { chatUi.chatStickerOpen = false; }, renderContactsView, renderCreateGroupView, renderPrivateChat, renderGroupChat, renderGroupSettings };
 })();

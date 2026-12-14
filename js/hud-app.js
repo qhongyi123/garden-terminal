@@ -489,6 +489,7 @@
     return {
       bridge,
       snapshot,
+      globals: modules?.globals?.(),
       uiPrefs,
       activeSection,
       bodyEl: byId('ef-center-body'),
@@ -731,11 +732,15 @@
     if (modules) modules.dispatchEvent('snapshot-updated', snapshot, buildCtx());
   }
 
+  let snapshotSeq = 0;
   async function refreshSnapshot() {
+    const seq = ++snapshotSeq;
     try {
       const snap = await bridge.request('state:snapshot', {});
-      if (snap) {
-        snapshot = Object.assign(snapshot, snap);
+      if (snap && seq === snapshotSeq) {
+        snapshot = Object.assign(snapshot.chatId === snap.chatId ? snapshot : {}, snap);
+        await modules?.openChat?.(buildCtx());
+        if (seq !== snapshotSeq) return;
         if (snap.wallpaperCss !== undefined) applyWallpaper(snap.wallpaperCss);
         syncHudMeta();
         renderRightWheel();
@@ -939,6 +944,7 @@
       if (modules) modules.dispatchEvent('story-updated', info, buildCtx());
     });
     bridge.onEvent('chat-context-changed', (info) => {
+      modules?.closeChat?.();
       if (modules) modules.dispatchEvent('chat-context-changed', info, buildCtx());
       refreshSnapshot();
     });
@@ -955,10 +961,10 @@
         const hostMods = await bridge.request('modules:list', {});
         if (Array.isArray(hostMods) && hostMods.length) modules.syncExternalBundles(hostMods);
       } catch (_) {}
-      await modules.initAll(buildCtx());
     }
-    applyEntryRoute();
     await refreshSnapshot();
+    if (modules) await modules.initAll(buildCtx());
+    applyEntryRoute();
     if (!bridge.isFramed()) playOpenTransition();
   }
 

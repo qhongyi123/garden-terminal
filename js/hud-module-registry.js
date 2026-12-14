@@ -80,16 +80,119 @@
     return null;
   }
 
+  // A handle belongs to one chat. Retaining an old handle cannot write into another save.
+  let active = null;
+  let pendingWrites = Promise.resolve();
+  const copy = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+  function storageKey(id) {
+    // The host accepts only ASCII keys up to 120 characters. Check the full ID on read too.
+    let a = 2166136261, b = 5381;
+    for (let i = 0; i < id.length; i++) {
+      a = Math.imul(a ^ id.charCodeAt(i), 16777619);
+      b = Math.imul(b, 33) ^ id.charCodeAt(i);
+    }
+    return 'garden_mod_vars_v1_' + (a >>> 0).toString(16) + '_' + (b >>> 0).toString(16);
+  }
+
+  function closeChat() {
+    active = null;
+    sharedState.clear();
+  }
+
+  function openChat(ctx) {
+    const id = String(ctx.snapshot.chatId ?? '');
+    if (active && active.id === id) {
+      active.ctx = { ...ctx, globals: active.api };
+      return active.ready;
+    }
+    closeChat();
+    const slot = {id, ctx, key: storageKey(id), ready: null, loaded: false, writable: Boolean(id && id !== 'default')};
+    active = slot;
+    const data = new Map();
+    function persist() {
+      if (!slot.writable) return Promise.resolve(false);
+      const value = JSON.stringify({ version: 1, chatId: id, values: Object.fromEntries(data) });
+      pendingWrites = pendingWrites.then(async () => {
+        const result = await ctx.bridge.request('storage:set', { key: slot.key, value });
+        if (result?.ok === false) throw Error(result.error);
+        return true;
+      }).catch(() => {
+        if (active === slot) ctx.showToast?.('共享变量保存失败，本次修改暂存于内存');
+        return false;
+      });
+      return pendingWrites;
+    }
+    function change(key, value, remove, sourceCtx) {
+      if (active !== slot || !slot.loaded) return Promise.resolve(false);
+      if (typeof key !== 'string' || !key.trim() || value === undefined && !remove) throw Error('共享变量名称或值无效');
+      if (key === 'worldRegion' && !remove && window.LPWorldMapDistricts) {
+        const D = window.LPWorldMapDistricts;
+        const district = D.GARDEN_DISTRICTS.find(d => d.flowerId === value?.flowerId);
+        if (!district) throw Error('未开放的 IP 地区');
+        value = { ...D.buildRegionPayload(district, value), mode: value.mode || (value.source === 'mvu' ? 'auto' : 'manual') };
+      }
+      const next = remove ? null : JSON.parse(JSON.stringify(value, (_, v) => {
+        if (['undefined','function','symbol','bigint'].includes(typeof v) ||
+            (typeof v === 'number' && !Number.isFinite(v))) throw Error('共享变量只能保存有效的 JSON 数据');
+        return v;
+      }));
+      if (remove ? !data.has(key) : JSON.stringify(data.get(key)) === JSON.stringify(next)) return slot.lastWrite || Promise.resolve(slot.writable);
+      if (remove) data.delete(key); else data.set(key, next);
+      const saved = slot.lastWrite = persist();
+      dispatchEvent('shared-state:' + key, copy(next), sourceCtx || slot.ctx);
+      return saved;
+    }
+    slot.api = Object.freeze({
+      chatId: id,
+      get: (k, fallback = null) => copy(data.has(k) ? data.get(k) : fallback),
+      list: () => copy(Object.fromEntries(data)),
+      set: (k,v) => change(k,v,false),
+      remove: k => change(k,null,true),
+      update: (k, fn, fallback) => change(k, fn(slot.api.get(k, fallback)), false)
+    });
+    slot.ctx = { ...ctx, globals: slot.api };
+    slot.change = change;
+    slot.ready = (async () => {
+      if (slot.writable) try {
+        await pendingWrites;
+        const res = await ctx.bridge.request('storage:get', { key: slot.key });
+        if (res?.ok === false) throw Error();
+        if (res?.value) {
+          const doc = JSON.parse(res.value);
+          if (doc.chatId !== id || doc.version !== 1 || !doc.values || Array.isArray(doc.values) || typeof doc.values !== 'object') throw Error();
+          for (const [k,v] of Object.entries(doc.values)) data.set(k,v);
+        } else if (/^[a-zA-Z0-9_.:-]{1,64}$/.test(id)) {
+          // Only migrate an ID the old map could store without lossy conversion.
+          const old = await ctx.bridge.request('storage:get', {key:'garden_mod_worldmap_' + id});
+          if (old?.value) {
+            const legacy = JSON.parse(old.value);
+            const D = window.LPWorldMapDistricts;
+            const d = D?.GARDEN_DISTRICTS.find(x => x.flowerId === legacy.selectedFlower);
+            if (d) data.set('worldRegion', {...D.buildRegionPayload(d), mode:legacy.mode});
+          }
+        }
+      } catch (_) {
+        slot.writable = false;
+        if (active === slot) ctx.showToast?.('共享变量读取失败，已保留原存档，本次修改仅临时生效');
+      }
+      slot.loaded = true;
+      return active === slot ? slot.api : null;
+    })();
+    return slot.ready;
+  }
+
+  function globals() { return active?.loaded ? active.api : null; }
   function getSharedState(key) {
-    const k = String(key || '');
-    return sharedState.has(k) ? sharedState.get(k) : null;
+    return active ? globals()?.get(key) ?? null : copy(sharedState.get(key) ?? null);
   }
 
   function setSharedState(key, value, ctx) {
-    const k = String(key || '');
-    if (!k) return;
-    sharedState.set(k, value);
-    dispatchEvent('shared-state:' + k, value, ctx);
+    if (ctx?.globals && ctx.globals !== active?.api) return Promise.resolve(false);
+    if (active) {
+      return active.change(key, value, false, ctx);
+    }
+    sharedState.set(key, copy(value));
+    dispatchEvent('shared-state:' + key, copy(value), ctx);
   }
 
   function getWheelItems() {
@@ -189,6 +292,7 @@
     resolveRoute,
     findCardClickModule,
     findWedgeModule,
+    openChat, closeChat, globals,
     getSharedState,
     setSharedState,
     getWheelItems,

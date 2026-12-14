@@ -5,6 +5,62 @@
   const DOCK_COLLAPSE_KEY = 'garden_eg_dock_collapsed_v1';
 
   let dockEl = null;
+  let currentCtx = null;
+  let quickMenu = null;
+  function dismissMenu() {
+    if (!quickMenu) return;
+    quickMenu.trigger.setAttribute('aria-expanded','false');
+    quickMenu.el.remove();
+    quickMenu=null;
+    document.removeEventListener('pointerdown', outside, true);
+    document.removeEventListener('keydown', escapeMenu, true);
+    window.removeEventListener('resize',dismissMenu);
+  }
+  function outside(ev) {
+    if (!quickMenu.el.contains(ev.target) && !quickMenu.trigger.contains(ev.target)) dismissMenu();
+  }
+  function escapeMenu(ev) {
+    if(ev.key!=='Escape')return;
+    ev.preventDefault();ev.stopPropagation();
+    quickMenu.trigger.focus({preventScroll:true});
+    dismissMenu();
+  }
+  function showMenu(trigger,app,host) {
+    const same=quickMenu?.trigger===trigger;
+    dismissMenu();
+    if(same)return;
+    const el=document.createElement('section');
+    el.className='eg-quick-menu';
+    const items=app.id==='garden-terminal'
+      ? [['open','打开 APP'],['contacts','联络'],['studio','剧场']]
+      : [['open','打开 APP'],['pin','置顶打开'],['fold','折叠打开']];
+    el.innerHTML='<strong>'+esc(app.fullName)+'</strong>'+items.map(([id,text],i)=>
+      '<button type="button" data-quick="'+id+'"><span>'+text+'</span><small>'+(i?'0'+i:'↗')+'</small></button>').join('');
+    host.append(el);
+    quickMenu={el,trigger};
+    trigger.setAttribute('aria-expanded','true');
+    const r=trigger.getBoundingClientRect();
+    el.style.left=Math.max(6,Math.min(r.right+12,window.innerWidth-el.offsetWidth-8))+'px';
+    el.style.top=Math.max(8,Math.min(r.top+(r.height-el.offsetHeight)/2,window.innerHeight-el.offsetHeight-8))+'px';
+    document.addEventListener('pointerdown',outside,true);
+    document.addEventListener('keydown',escapeMenu,true);
+    window.addEventListener('resize',dismissMenu);
+    el.querySelector('button').focus({preventScroll:true});
+    el.onclick=ev=>{
+      const action=ev.target.closest('[data-quick]')?.dataset.quick;
+      if(!action)return;
+      dismissMenu();
+      const sub=action==='contacts'||action==='studio'?action:null;
+      const previous=openWindows.get(app.id);
+      if(!previous)toggleFloatApp(sub?{...app,route:'gt:'+sub}:app,host,currentCtx);
+      const rec=openWindows.get(app.id);
+      if(!rec)return;
+      rec.el.classList.toggle('is-minimized',action==='fold');
+      if(action==='pin'&&!rec.pinned)rec.el.querySelector('[data-fw-pin]').click();
+      if(previous&&sub&&rec.mod)rec.mod.render(rec.el.querySelector('.eg-fw-body'),rec.subCtx,sub);
+      focusWindow(rec);clampWindow(rec.el);
+    };
+  }
   let dockCollapsed = false;
   let normalZ = 40;
   let pinnedZ = 800;
@@ -331,6 +387,8 @@
 
   function mount(portalEl, ctx, visible) {
     if (!portalEl) return;
+    currentCtx=ctx;
+    if(!visible)dismissMenu();
     if (!dockEl || !dockEl.parentNode) {
       const apps = collectDockApps();
       dockCollapsed = loadInitialDockCollapsed();
@@ -341,7 +399,7 @@
         '<button type="button" class="eg-dock-toggle" id="eg-dock-toggle" aria-expanded="true"></button>' +
         '<div class="eg-dock-list" id="eg-dock-list">' +
           apps.map((a) =>
-            '<button type="button" class="eg-dock-btn" data-dock-app="' + esc(a.id) + '" title="打开/关闭 ' + esc(a.fullName) + '">' +
+            '<button type="button" class="eg-dock-btn" data-dock-app="' + esc(a.id) + '" aria-expanded="false" title="快捷菜单 · ' + esc(a.fullName) + '">' +
               '<span class="eg-dock-ico">' + getIconSvg(a.iconKey) + '</span><span>' + esc(a.name) + '</span>' +
             '</button>'
           ).join('') +
@@ -356,7 +414,7 @@
       }
       dockEl.querySelectorAll('[data-dock-app]').forEach((b) => {
         const app = apps.find((x) => x.id === b.getAttribute('data-dock-app'));
-        if (app) b.onclick = () => toggleFloatApp(app, portalEl, ctx);
+        if (app) b.onclick = () => showMenu(b, app, portalEl);
       });
       portalEl.appendChild(dockEl);
       applyDockCollapsedState();
@@ -369,6 +427,8 @@
   }
 
   function destroy() {
+    dismissMenu();
+    currentCtx=null;
     Array.from(openWindows.keys()).forEach((id) => closeFloatApp(id));
     if (dockEl && dockEl.parentNode) dockEl.parentNode.removeChild(dockEl);
     dockEl = null;

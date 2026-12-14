@@ -1,0 +1,83 @@
+#gt-app-portal .gc-root { display:grid; grid-template-columns:minmax(252px,36%) minmax(0,1fr); grid-template-rows:minmax(0,1fr); overflow:hidden; gap:14px; }
+.gc-nav,.gc-detail,.gc-file,.gc-save { background:white; border-radius:18px; padding:15px; color:#274335; font-size:13px; box-shadow:0 4px 16px #24553208; }
+.gc-nav,.gc-detail { min-height:0; min-width:0; display:flex; flex-direction:column; gap:10px; overflow:auto; }
+.gc-detail { background:#fbfefb; padding:10px; }
+.gc-line,.gc-shortcuts,.gc-tools,.gc-tabs { display:flex; align-items:center; justify-content:space-between; gap:5px; }
+.gc-title strong { font-size:19px; letter-spacing:1px; }
+.gc-btn { line-height:1.3; font-family:inherit; font-size:12px; font-weight:600; border:none; border-radius:10px; padding:7px 9px; background:#ebf6ef; color:#286345; cursor:pointer; white-space:nowrap; }
+.gc-btn+.gc-btn { margin-left:3px; }
+.gc-btn.primary,.gc-btn.on,.gc-btn:hover { background:#298459; color:white; }
+.gc-tabs { border-bottom:1px solid #d9ebe0; }
+.gc-tabs .gc-btn { padding:8px 0; color:#657c70; background:none; border-radius:0; border-bottom:3px solid transparent; flex:1; font-size:13px; }
+.gc-tabs .selected,.gc-tabs .gc-btn:hover { color:#228450; border-color:#41af75; }
+#gt-app-portal .gc-nav input,#gt-app-portal .gc-nav select,.gc-fields :is(input,select,textarea) { width:100%; min-width:0; padding:9px; font:inherit; }
+#gt-app-portal .gc-nav input { background:#f4f8f5!important; font-size:12px; }
+.gc-shortcuts .gc-btn { flex:1; }
+.gc-rows { overflow:auto; flex:1; min-height:112px; }
+.gc-row { display:grid; width:100%; grid-template-columns:39px minmax(0,1fr) auto; text-align:left; align-items:center; padding:11px 6px; gap:9px; border:none; background:white; color:inherit; border-radius:11px; cursor:pointer; }
+.gc-row.current,.gc-row:hover { background:#e3f4e9; }
+.gc-row img { width:39px; height:39px; border-radius:13px; object-fit:cover; }
+.gc-row b,.gc-row small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.gc-row b { font-size:14px; }
+.gc-row small { color:#6b8073; margin-top:5px; font-size:11px; }
+.gc-tail { font-size:10px; text-align:right; color:#668375; }
+.gc-tail i { display:inline-block; width:7px; height:7px; background:#a4afa9; border-radius:50%; margin-right:4px; }
+.gc-tail i[data-status="在线"] { background:#31ac69; }
+.gc-tail i[data-status="忙碌"] { background:#ef765f; }
+.gc-tail i[data-status="休息中"] { background:#e6b253; }
+.gc-tail em { background:#d55537; color:white; padding:1px 5px; border-radius:12px; font-style:normal; margin-left:3px; }
+.gc-blank,.gc-none { text-align:center; margin:auto; padding:24px 6px; font-size:13px; line-height:2; color:#648170; }
+.gc-blank strong { display:block; font-size:19px; color:#234d39; }
+.gc-art { display:block; width:166px; margin:0 auto 14px; }
+.gc-blank p { margin:2px 0 14px; }
+.gc-none button { margin-top:10px; }
+.gc-file,.gc-request,.gc-save { border:1px solid #deeee5; margin-bottom:10px; }
+.gc-file .gc-line { margin-bottom:12px; }
+.gc-file .gc-line strong { font-size:16px; }
+.gc-request { border-radius:14px; padding:14px; }
+.gc-request p,.gc-save p { white-space:pre-wrap; overflow-wrap:anywhere; }
+.gc-save img { width:94px; display:block; }
+.gc-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.gc-fields label { color:#587462; font-size:12px; }
+.gc-fields :is(input,select,textarea) { margin-top:5px; resize:vertical; }
+.gc-wide { grid-column:1/-1; }
+.gc-tools { flex-wrap:wrap; justify-content:flex-start; padding:3px; }
+.gc-tools .gc-btn { padding:6px 8px; font-size:11px; }
+.gc-state { color:#547663; font-size:11px; margin-right:auto; }
+.gc-detail .gt-chat-wrap { min-height:308px; }
+.gc-detail .gt-chat-hdr { flex-wrap:wrap; }
+.gc-detail .gt-msg-acts { opacity:1; }
+#gt-app-portal .gt-msg-acts .mt-act { color:#478061; background:white; border:1px solid #cde5d5; min-width:24px; height:26px; }
+#gt-app-portal .gt-msg-acts .kept { color:#b5700c; }
+.gc-pack { position:relative; }
+.gc-pack [data-drop-pack] { position:absolute; right:0; top:0; border:none; background:#963e34; border-radius:50%; color:white; cursor:pointer; }
+.gc-detail .gt-btn-row { flex-wrap:wrap; }
+.gc-detail>.gt-card { flex-shrink:0; }
+#gt-app-portal .gt-momo-window[data-orientation="portrait"] .gc-root { display:flex; }
+.gt-momo-window[data-orientation="portrait"] .gc-root>:is(.gc-nav,.gc-detail) { flex:1; padding:10px; }
+.gt-momo-window[data-orientation="portrait"] .gc-root.gc-open .gc-nav,
+.gt-momo-window[data-orientation="portrait"] .gc-root:not(.gc-open) .gc-detail { display:none; }
+@media(max-width:760px) {
+  #gt-app-portal .gc-root { display:flex; }
+  .gc-root.gc-open .gc-nav,.gc-root:not(.gc-open) .gc-detail { display:none; }
+  .gc-root>:is(.gc-nav,.gc-detail) { flex:1; }
+}
+#gt-app-portal .gc-file .gc-line input:not([type=checkbox]) { min-width:0; padding:8px; width:100%; }
+.gc-file strong+.gc-line { margin-top:14px; }
+.gt-momo-back { white-space:nowrap; }
+.gt-momo-window[data-orientation="portrait"] .gt-momo-sub { display:none; }
+#gt-app-portal .gc-detail .gt-chat-hdr .gt-mini-btn { padding:5px 8px !important; }
+#gt-app-portal .gc-detail .gt-bubble { font-size:13px; padding:8px 11px; }
+.gc-detail .gt-msg-line { min-width:0; max-width:100%; }
+.gc-detail .gt-msg-acts { flex:none; }
+.gc-detail .gt-bubble.is-img { min-width:0; }
+.gc-detail .mt-img-msg { max-width:100%; }
+.gc-detail .gt-chat-msgs { padding:12px; }
+.gc-detail .gt-composer input { min-height:36px; font-size:13px; }
+.gc-detail .gt-chat-hdr .gt-btn-row { gap:4px; }
+.gc-detail .gt-chat-hdr>div:first-child { max-width:100%; overflow-wrap:anywhere; }
+.gc-detail .gt-chat-hdr>div:first-child>div:first-child { font-size:14px !important; }
+.gc-detail .gt-chat-wrap:has(.mt-sticker-pop) { min-height:460px; }
+.gc-root .gc-line,.gc-root .gc-tools { flex-shrink:0; }
+.gc-detail .gc-request { overflow-wrap:anywhere; }
+@media(max-width:365px){.gt-momo-stage{padding:8px}.gc-title strong{font-size:16px}.gc-tools .gc-btn{padding:4px}.gc-detail .gt-msg {max-width:100%}}

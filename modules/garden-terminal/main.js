@@ -3,13 +3,13 @@
 
   let store = null;
   let loadedChatId = null;
+  let readyStore;
   let activeSubTab = 'contacts';
   let activeSubView = null;
   let isExpanded = false;
   let isOpen = false;
   let currentBody = null;
   let currentHudCtx = null;
-  let mvuScanTimer = null;
   let keyListenerBound = false;
   let portalEl = null;
   let shellHostEl = null;
@@ -127,7 +127,6 @@
     gardenCtx: null,
     busy: false,
     editMode: false,
-    discoverMode: 'story',
     showToast(msg) {
       if (currentHudCtx && currentHudCtx.showToast) currentHudCtx.showToast(msg);
     },
@@ -151,9 +150,10 @@
       activeSubView = viewKey;
       app.rerender();
     },
-    openTab(tabId) {
+    openTab(tabId, options) {
       if (['contacts', 'studio', 'discover', 'moments', 'me'].includes(tabId)) {
         activeSubTab = tabId;
+        if (tabId === 'studio') app.theatre = options?.favorites ? {tab:'library',star:true,id:null} : {tab:'editor'};
         activeSubView = null;
         app.rerender();
       }
@@ -175,7 +175,7 @@
       if (box) { e.preventDefault(); box.focus(); }
       return;
     }
-    if (activeSubTab === 'studio' && !activeSubView && !isTyping && (e.ctrlKey || e.metaKey)) {
+    if (activeSubTab === 'studio' && app.theatre?.tab === 'editor' && !activeSubView && !isTyping && (e.ctrlKey || e.metaKey)) {
       if (e.key === 'z' && !e.shiftKey) {
         if (window.LPMomoStudio && window.LPMomoStudio.undo(app)) e.preventDefault();
       } else if ((e.key === 'Z' && e.shiftKey) || (e.key === 'z' && e.shiftKey) || e.key === 'y') {
@@ -220,7 +220,7 @@
       { id: 'contacts', icon: '👤', label: '联络' },
       { id: 'studio', icon: '🎬', label: '剧场' },
       { id: 'discover', icon: '🔍', label: '发现' },
-      { id: 'moments', icon: '✨', label: '动态' },
+      { id: 'moments', icon: '•••', label: '更多' },
       { id: 'me', icon: '⚙️', label: '我的' }
     ];
     host.innerHTML =
@@ -249,6 +249,7 @@
     bindSpoilerDelegation(host);
     host.querySelectorAll('[data-gt-tab]').forEach((btn) => {
       btn.onclick = () => {
+        if (activeSubTab === 'studio') window.LPMomoStudio.stopPlayback(null);
         activeSubTab = btn.getAttribute('data-gt-tab');
         activeSubView = null;
         app.editMode = false;
@@ -260,6 +261,10 @@
 
     const viewEl = host.querySelector('#gt-view-body');
     if (!viewEl) return;
+    if (activeSubTab === 'contacts' && window.GardenContacts) {
+      await window.GardenContacts.render(viewEl, app, activeSubView);
+      return;
+    }
     if (activeSubView === 'create-group') {
       window.LPGardenChat.renderCreateGroupView(viewEl, app);
     } else if (activeSubView && activeSubView.startsWith('chat:')) {
@@ -271,11 +276,11 @@
     } else if (activeSubView && activeSubView.startsWith('profile:')) {
       window.LPGardenSocial.renderProfileView(viewEl, app, activeSubView.slice(8));
     } else if (activeSubTab === 'studio') {
-      window.LPMomoStudio.renderStudioView(viewEl, app);
+      window.GardenTheatre.render(viewEl, app);
     } else if (activeSubTab === 'discover') {
       window.LPGardenSocial.renderDiscoverView(viewEl, app);
     } else if (activeSubTab === 'moments') {
-      window.LPGardenSocial.renderMomentsView(viewEl, app);
+      window.LPGardenSocial.renderMomentsView(viewEl, app, activeSubView);
     } else if (activeSubTab === 'me') {
       window.LPGardenSocial.renderMeView(viewEl, app);
     } else {
@@ -287,23 +292,28 @@
     if (hudCtx) {
       currentHudCtx = hudCtx;
       app.bridge = hudCtx.bridge;
+      app.snapshot = hudCtx.snapshot;
+      app.globals = hudCtx.globals;
     }
     if (!app.bridge) return false;
-    if (!store) {
-      store = window.LPGardenStore.createStore(app.bridge);
-      app.store = store;
-    }
+
     const targetChatId = (hudCtx && hudCtx.snapshot && hudCtx.snapshot.chatId) || loadedChatId || 'default';
     if (loadedChatId !== targetChatId) {
       loadedChatId = targetChatId;
+      app.theatre = null;
+      app.ready = false;
+      store = window.LPGardenStore.createStore(app.bridge);
+      app.store = store;
+      app.contactUI = null;
       app.gardenCtx = null;
       activeSubView = null;
-      await store.loadForChat(targetChatId);
+      const loading = store;
+      readyStore = loading.loadForChat(targetChatId);
+      await readyStore;
+      if (store !== loading) return false;
+      app.ready = true;
       app.onUserProfileUpdated();
-      if (window.LPGardenStoryListener) {
-        await window.LPGardenStoryListener.scanNow(app, { silent: true });
-      }
-    }
+    } else await readyStore;
     return true;
   }
 
@@ -313,6 +323,9 @@
     bindKeys();
     await ensureStoreLoaded(hudCtx);
     if (initialSubTab && ['contacts', 'studio', 'discover', 'moments', 'me'].includes(initialSubTab)) {
+      if (activeSubTab === 'studio') window.LPMomoStudio.stopPlayback(null);
+      if (initialSubTab === 'contacts') app.contactUI = null;
+      if (initialSubTab === 'studio') app.theatre = null;
       activeSubTab = initialSubTab;
       activeSubView = null;
     }
@@ -321,50 +334,25 @@
 
   function onChatChanged() {
     loadedChatId = null;
+    app.ready = false;
     app.gardenCtx = null;
     activeSubView = null;
   }
 
-  function canAutoRepaint() {
-    if (!isOpen || !currentBody || activeSubView) return false;
-    const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
-    if (tag === 'input' || tag === 'textarea' || (document.activeElement && document.activeElement.isContentEditable)) return false;
-    return activeSubTab === 'contacts' || activeSubTab === 'discover' || activeSubTab === 'studio';
-  }
-
   async function handleHostEvent(ev, data, ctx) {
+    if (ev === 'snapshot-updated' && ctx?.snapshot) {
+      app.snapshot = ctx.snapshot;
+      app.globals = ctx.globals;
+      if (ctx.snapshot.chatId && ctx.snapshot.chatId !== loadedChatId) {
+        await ensureStoreLoaded(ctx);
+        if (isOpen) paintBody();
+      }
+    }
     if (ev === 'chat-context-changed') {
       onChatChanged();
-      if (isOpen && ctx) await ensureStoreLoaded(ctx);
-      if (canAutoRepaint()) paintBody();
+      app.contactUI = null;
+      if (isOpen && currentBody) shellHostEl?.replaceChildren();
       return;
-    }
-    if (ev === 'story-updated' && data && window.LPGardenStoryListener) {
-      if (!(await ensureStoreLoaded(ctx))) return;
-      if (data.chatId && store.getChatId() !== data.chatId && data.chatId !== 'default') return;
-      const out = window.LPGardenStoryListener.applyDetectedCharacters(store, data);
-      if (out && out.changed) {
-        await store.saveAll();
-        if (isOpen) {
-          if (out.newlyDeceased && out.newlyDeceased.length) {
-            app.showToast('LISTENER // 联系人已标为失联/已故：' + out.newlyDeceased.slice(0, 2).join('、'));
-          } else if (out.addedPending && out.addedPending.length) {
-            app.showToast('LISTENER // 发现 ' + out.addedPending.length + ' 位新人物待确认');
-          } else if (out.addedFriends && out.addedFriends.length) {
-            app.showToast('LISTENER // 自动收录：' + out.addedFriends.slice(0, 3).join('、'));
-          }
-        }
-        if (canAutoRepaint()) paintBody();
-      }
-      return;
-    }
-    if (ev === 'mvu-updated' && window.LPGardenStoryListener) {
-      clearTimeout(mvuScanTimer);
-      mvuScanTimer = setTimeout(async () => {
-        if (!(await ensureStoreLoaded(ctx))) return;
-        const out = await window.LPGardenStoryListener.scanNow(app, { silent: true });
-        if (out && out.changed && canAutoRepaint()) paintBody();
-      }, 350);
     }
   }
 
@@ -374,7 +362,9 @@
     return (st && st.userProfile && st.userProfile.nickname) || '';
   }
 
-  window.LPGardenTerminal = { render, onChatChanged, setExpanded, getUserDisplayName };
+  window.LPGardenTerminal = {
+    receiveMessage: (event) => window.GardenContacts.receive(app, event),
+    render, onChatChanged, setExpanded, getUserDisplayName };
 
   if (window.LPHudModules) {
     window.LPHudModules.register({
@@ -401,7 +391,6 @@
       onEvent(ev, data, ctx) { handleHostEvent(ev, data, ctx); },
       destroy() {
         isOpen = false;
-        clearTimeout(mvuScanTimer);
         unbindKeys();
         if (window.LPMomoStudio) window.LPMomoStudio.stopPlayback(null);
         setExpanded(false);
