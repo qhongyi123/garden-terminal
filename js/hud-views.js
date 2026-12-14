@@ -126,7 +126,7 @@
           ['openai', 'deepseek', 'gemini', 'claude', 'custom'].map((p) => '<option value="' + p + '"' + (draft.provider === p ? ' selected' : '') + '>' + p + '</option>').join('') +
         '</select></div>',
         '<div class="ef-bar-row" data-tag="SYS-02"><span class="ef-bar-lbl">接口地址 URL</span><input class="ef-dark-in" id="v-url" value="' + esc(draft.apiUrl) + '"></div>',
-        '<div class="ef-bar-row" data-tag="SYS-03"><span class="ef-bar-lbl">密钥 API Key</span><input class="ef-dark-in" id="v-key" type="password" value="' + esc(draft.apiKey) + '"></div>',
+        '<div class="ef-bar-row" data-tag="SYS-03"><span class="ef-bar-lbl">密钥（经酒馆助手发送）</span><input class="ef-dark-in" id="v-key" type="password" value="' + esc(draft.apiKey) + '"></div>',
         '<div class="ef-bar-row" data-tag="SYS-04"><span class="ef-bar-lbl">主力模型 Model</span><div style="display:flex;gap:4px;align-items:center">' + mainModelCtrl + '<button type="button" class="ef-act-btn" id="v-fetch">↻ 拉取</button></div></div>',
         '<div class="ef-bar-row" data-tag="SYS-05"><span class="ef-bar-lbl">轻量副模型（论坛/终端）</span>' + lightModelCtrl + '</div>'
       ];
