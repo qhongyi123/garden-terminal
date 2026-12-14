@@ -1,0 +1,79 @@
+#se-app-portal>.ef-stub-bg{background:#0c0e11aa}
+.ef-stub-win.se-win{container-type:inline-size;background:#191a1d;color:#e8e7e4;border:1px solid #636469;box-shadow:0 22px 90px #0009;--rule:#ffffff17;--dim:#adb0b7;font:14px/1.55 "Segoe UI","Microsoft Yahei",sans-serif;letter-spacing:.3px;text-align:left;color-scheme:dark}
+.se-win *{min-width:0;box-sizing:border-box}
+.se-win button,.se-win input,.se-win textarea{background:none;border:0;color:inherit;font:inherit;padding:0;margin:0;border-radius:0}
+.se-win button{display:inline-flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;transition:background .2s}
+.se-win button:hover{background-color:#ffffff0b;color:white}
+.se-win .se-icon{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round;flex:none}
+.se-win header,.se-win header div,.se-body,.se-actions,.se-stats,.se-send{display:flex;align-items:center}
+.se-win header{flex:none;height:65px;border-bottom:1px solid var(--rule);gap:18px;padding:0 24px;background:#151619}
+.se-win header div{font:600 19px Georgia,"Songti SC",SimSun,serif;letter-spacing:3px;gap:12px}
+.se-win header div svg{width:30px;height:33px;stroke-width:1.2}
+.se-win small{font:11px/1.6 Consolas,"Microsoft Yahei",monospace;color:var(--dim);letter-spacing:.7px}
+.se-win header small{letter-spacing:3px;font-size:10px}
+.se-win header button{margin-left:auto;width:34px;height:34px;border:1px solid var(--rule);border-radius:50%}
+.se-body{flex:1;min-height:0;align-items:stretch}
+.se-win nav{display:flex;flex-direction:column;gap:7px;flex:none;width:172px;padding:24px 14px;border-right:1px solid var(--rule);background:#16171a}
+.se-win nav button{justify-content:start;gap:14px;padding:14px 15px;color:#acafb5;border-radius:5px}
+.se-win nav button.on{background:linear-gradient(100deg,#424449,#25262a);color:white;box-shadow:inset 2px 0 #e7e4dc}
+.se-win main{flex:1;padding:24px 30px;overflow:auto;scrollbar-width:thin;scrollbar-color:#55575c transparent;overscroll-behavior:contain}
+.se-win h1,.se-win h2{font:600 29px/1.4 Georgia,"Songti SC",SimSun,serif;letter-spacing:3px;margin:8px 0 13px;overflow-wrap:anywhere}
+.se-win h2{font-size:19px;margin:22px 0 14px}
+.se-win p{line-height:2;color:#c4c6ca;white-space:pre-wrap;overflow-wrap:anywhere}
+.se-scenery{background:linear-gradient(90deg,#1b1c20e6,transparent 78%),url('./eclipse.svg') 74% 51%/cover;border:1px solid #ffffff21;border-radius:8px;padding:23px 28px;color:#fff;font-size:12px;text-shadow:0 1px 7px #0009}
+.se-scenery small{color:#d3d3d3;letter-spacing:2px}
+.se-filters{display:flex;gap:28px;border-bottom:1px solid var(--rule);margin-top:9px}
+.se-filters button{height:48px;color:var(--dim);font-size:13px}
+.se-filters button.on{color:white;box-shadow:inset 0 -2px #d8d6d0}
+.se-win .se-row{width:100%;display:flex;text-align:left;gap:18px;border-bottom:1px solid var(--rule);padding:16px 6px}
+.se-copy,.se-end,.se-stats div{display:grid;gap:4px}
+.se-copy{flex:1}
+.se-copy strong{font-size:16px;font-weight:500;letter-spacing:1px}
+.se-copy span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#cdced1}
+.se-end{text-align:right;flex:none}
+.se-pay{font-size:11px;color:#cfcac1}
+.se-pay b,.se-stats strong{font:22px Georgia,serif;color:#edeae2}
+.se-win .se-row>svg{width:14px;color:#8c8d92}
+.se-avatar,.se-tile{display:grid;place-items:center;width:46px;height:46px;border:1px solid #ffffff26;background:linear-gradient(135deg,#393b41,#202226);border-radius:50%;flex:none}
+.se-tile{border-radius:5px}
+.se-tile svg{width:25px;height:25px;stroke-width:1.1}
+.se-win .se-mainbtn,.se-win .se-soft{padding:9px 18px;border-radius:5px;font-size:13px}
+.se-win .se-mainbtn{background:#e3e1dc;color:#19191a;font-weight:bold}
+.se-win .se-mainbtn:hover{background:white;color:#121213}
+.se-win .se-soft{background:#303136;border:1px solid #ffffff26;color:#e7e7e7}
+.se-win .se-back{color:#c7c8cc;margin-bottom:15px;height:30px;font-size:13px;align-self:flex-start;flex:none}
+.se-actions,.se-send{gap:9px;margin:16px 0 10px}
+.se-stats{justify-content:space-around;text-align:center;background:#212227;padding:18px 0;border:1px solid var(--rule);border-radius:5px}
+.se-empty{display:grid;justify-items:center;gap:18px;color:var(--dim);font-size:13px;padding:42px 0}
+.se-empty svg{width:46px;height:46px;stroke-width:.7}
+.se-conversation{display:flex;flex-direction:column}
+.se-conversation h2{margin-top:0}
+.se-win .se-context{background:#27292e;justify-content:space-between;padding:12px;font-size:13px;text-align:left}
+.se-log{overflow:auto;flex:1;min-height:85px;padding:6px 0}
+.se-log p{padding:10px 13px;max-width:80%;width:fit-content;line-height:1.7;border-radius:2px 12px 12px;background:#313237;color:#ededed}
+.se-log .mine{margin-left:auto;background:#d5d4d0;color:#161617;border-radius:12px 2px 12px 12px}
+.se-edit,.se-edit label{display:grid;gap:14px}
+.se-edit{max-width:500px;margin:auto}
+.se-win input,.se-win textarea{background:#111215;border:1px solid #ffffff22;padding:10px;border-radius:5px;width:100%}
+.se-win .se-send button{padding:12px;flex:none}
+@container(max-width:700px){
+.se-win header{height:52px;padding:0 14px;gap:8px}
+.se-win header div{font-size:16px;gap:6px}
+.se-win header small{font-size:8px;letter-spacing:1px}
+.se-body{flex-direction:column}
+.se-win nav{order:2;width:100%;flex-direction:row;padding:0;gap:0;border-top:1px solid var(--rule)}
+.se-win nav button{flex:1;flex-direction:column;padding:9px 0;gap:4px;font-size:11px;border-radius:0}
+.se-win nav button.on{box-shadow:inset 0 2px #e7e4dc;background:linear-gradient(#393a40,transparent)}
+.se-win main{padding:14px}
+.se-scenery{padding:18px 15px;background-position:69% center}
+.se-win h1{font-size:22px}
+.se-filters{justify-content:space-between;gap:0}
+.se-filters button{height:40px}
+.se-win .se-row{gap:7px;padding:14px 0}
+.se-tile,.se-win .se-row>svg{display:none}
+.se-copy strong{font-size:14px}
+.se-copy small{letter-spacing:0}
+.se-pay b{font-size:18px}
+.se-win .se-mainbtn,.se-win .se-soft{padding:9px 12px}
+}
+@container(max-width:340px){.se-win header small{display:none}.se-win main{padding:10px}.se-win .se-actions button{font-size:12px;padding:9px}.se-win h1{font-size:19px}.se-scenery{background-position:72% center}}
