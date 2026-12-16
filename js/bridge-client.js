@@ -424,6 +424,22 @@
           emit('inspector-updated', snapInspector());
           return snapInspector();
         }
+        if (method === 'shell:getSource') {
+          const href = (typeof window !== 'undefined' && window.location && window.location.href) || '';
+          const isLocal = /^http:\/\/(127\.0\.0\.1|localhost)\b/i.test(href) || /^file:/i.test(href);
+          return {
+            ok: true,
+            supported: false,
+            standalone: true,
+            mode: isLocal ? 'local' : 'remote',
+            url: href,
+            remoteUrl: 'https://qhongyi123.github.io/garden-terminal/index.html',
+            localUrl: 'http://127.0.0.1:41735/web-hud/index.html'
+          };
+        }
+        if (method === 'shell:setSource') {
+          return { ok: false, supported: false, standalone: true, error: '独立网页预览不支持切换加载源，请在酒馆远程壳内使用' };
+        }
         return { ok: true };
       }
     };

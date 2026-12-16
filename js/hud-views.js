@@ -835,9 +835,18 @@
   };
 
   function renderSettings(body, ctx) {
+    const initialHref = (typeof window !== 'undefined' && window.location && window.location.href) || '';
+    const sourceState = {
+      mode: /^http:\/\/(127\.0\.0\.1|localhost)\b/i.test(initialHref) ? 'local' : 'remote',
+      url: initialHref,
+      supported: true,
+      switching: false
+    };
+
     function paint() {
       const enabled = isBackdropExitEnabled();
       const devOn = isDeveloperModeEnabled();
+      const isRemote = sourceState.mode !== 'local';
       body.innerHTML = [
         '<div class="ef-bar-row" data-tag="SET-01">' +
           '<span class="ef-bar-lbl">点按空白退出</span>' +
@@ -853,9 +862,17 @@
             '<button type="button" id="v-dev-mode-off" class="' + (!devOn ? 'is-on' : '') + '">关闭</button>' +
           '</div>' +
         '</div>',
-        '<div class="ef-bar-row" data-tag="SET-03" style="flex-direction:column;align-items:flex-start;gap:4px">' +
+        '<div class="ef-bar-row" data-tag="SET-03">' +
+          '<span class="ef-bar-lbl">加载源</span>' +
+          '<div class="ef-toggle">' +
+            '<button type="button" id="v-src-remote" class="' + (isRemote ? 'is-on' : '') + '"' + (sourceState.switching ? ' disabled' : '') + '>远程</button>' +
+            '<button type="button" id="v-src-local" class="' + (!isRemote ? 'is-on' : '') + '"' + (sourceState.switching ? ' disabled' : '') + '>本地</button>' +
+          '</div>' +
+        '</div>',
+        '<div class="ef-bar-row" data-tag="SET-04" style="flex-direction:column;align-items:flex-start;gap:4px">' +
           '<span class="ef-bar-lbl">当前状态说明</span>' +
-          '<span style="font-size:11px;line-height:1.5;color:#2b302d;font-weight:600">' +
+          '<span style="font-size:11px;line-height:1.5;color:#2b302d;font-weight:600;word-break:break-all">' +
+            '加载源：' + (isRemote ? '远程' : '本地') + (sourceState.url ? '（' + esc(sourceState.url) + '）' : '') + '<br>' +
             (devOn
               ? '开发者模式已开启：所有侧栏与对话内 APP 均可直接进入调试。'
               : '开发者模式已关闭（默认）：仅「进入花园」APP 可用，其余 APP 点击将提示还在开发中。') +
@@ -899,8 +916,53 @@
           if (ctx && ctx.showToast) ctx.showToast('SETTINGS // 开发者模式：已关闭');
         };
       }
+
+      async function switchSource(targetMode) {
+        if (sourceState.switching) return;
+        if (sourceState.mode === targetMode) {
+          if (ctx && ctx.showToast) ctx.showToast('SETTINGS // 当前已是' + (targetMode === 'local' ? '本地' : '远程') + '加载源');
+          return;
+        }
+        if (!ctx || !ctx.bridge || typeof ctx.bridge.request !== 'function') {
+          if (ctx && ctx.showToast) ctx.showToast('SETTINGS // 桥接未就绪，无法切换加载源');
+          return;
+        }
+        sourceState.switching = true;
+        paint();
+        try {
+          const res = await ctx.bridge.request('shell:setSource', { mode: targetMode });
+          if (res && res.ok) {
+            sourceState.mode = res.mode || targetMode;
+            sourceState.url = res.url || sourceState.url;
+            if (ctx.showToast) ctx.showToast('SETTINGS // 正在切换至' + (sourceState.mode === 'local' ? '本地' : '远程') + '加载源…');
+          } else {
+            sourceState.switching = false;
+            paint();
+            if (ctx.showToast) ctx.showToast('SETTINGS // ' + ((res && res.error) || '当前远程壳不支持切换加载源，请更新远程壳脚本'));
+          }
+        } catch (err) {
+          sourceState.switching = false;
+          paint();
+          if (ctx.showToast) ctx.showToast('SETTINGS // 切换失败：' + (err && err.message ? err.message : '请更新远程壳脚本'));
+        }
+      }
+
+      const remoteBtn = document.getElementById('v-src-remote');
+      const localBtn = document.getElementById('v-src-local');
+      if (remoteBtn) remoteBtn.onclick = () => switchSource('remote');
+      if (localBtn) localBtn.onclick = () => switchSource('local');
     }
+
     paint();
+    if (ctx && ctx.bridge && typeof ctx.bridge.request === 'function') {
+      ctx.bridge.request('shell:getSource', {}).then((res) => {
+        if (!res || !res.ok) return;
+        sourceState.mode = res.mode === 'local' ? 'local' : 'remote';
+        if (res.url) sourceState.url = res.url;
+        sourceState.supported = res.supported !== false;
+        if (document.getElementById('v-src-remote')) paint();
+      }).catch(() => {});
+    }
   }
 
   window.LPHudViews = { renderMode, renderPreset, renderSystem, renderDisplay, renderPrompts, renderSettings, getModeState: loadModeState, esc };
