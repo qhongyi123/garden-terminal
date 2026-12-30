@@ -307,7 +307,7 @@
       if (a === 'tag') { ui.invite.boundary = D().BOUNDARIES[Number(b)] || D().BOUNDARIES[0]; paint(); return; }
       if (a === 'send' && ui.inviteForId) {
         const ch = ensureFriendChat(ui.inviteForId);
-        const dateId = 'd-' + Date.now().toString(36);
+        const dateId = '花粉约见·' + String(ui.invite.venue || '乐园').slice(0, 10) + '-' + String(Date.now()).slice(-4);
         const iv = { venue: ui.invite.venue, time: ui.invite.time, boundary: ui.invite.boundary, note: ui.invite.note.trim(), status: '待对方回应', dateId };
         const msg = { id: 'miv-' + Date.now().toString(36), from: 'me', invite: iv };
         ch.messages.push(msg);

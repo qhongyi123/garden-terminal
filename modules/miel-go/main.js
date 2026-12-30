@@ -696,7 +696,7 @@
       else if (k === 'submitBooking') {
         const svc = BOOKING_TYPES.find(x => x.id === bookingDraft.serviceId) || BOOKING_TYPES[0];
         const slotTxt = String(bookingDraft.slot || '').trim() || '今晚 19:00';
-        const resId = 'res-' + Date.now().toString(36);
+        const resId = '三楼预约·' + String(svc ? svc.name : '专属服务').slice(0, 10) + '-' + String(Date.now()).slice(-4);
         const noteTxt = String(bookingDraft.note || '').trim();
         const worldDate = getWorldDate();
         const resolvedSlot = resolveRelativeSlot(worldDate, slotTxt);
@@ -777,7 +777,7 @@
             const items = picked.map(f => f.name + ' × ' + data.cart[f.id]).join('、');
             const total = picked.reduce((n, f) => n + f.price * data.cart[f.id], 0);
             const orderLines = picked.map(f => ({ id: f.id, name: f.name, qty: data.cart[f.id] }));
-            const mvuId = 'mg-ord-' + Date.now().toString(36);
+            const mvuId = '外卖·' + String((picked[0] && picked[0].name) || '蜜露速递').slice(0, 10) + (picked.length > 1 ? '等' : '') + '-' + String(Date.now()).slice(-4);
             const orderNote = data.note || '';
             const payRes = await ctx.bridge?.request?.('mvu:adjustEconomy', {
               deltaGardenCoins: -total,
@@ -852,11 +852,11 @@
           targetOrder.delivery = 'delivered';
           targetOrder.stage = 1;
           if (targetOrder.mvuId) {
-            const rRes = await ctx.bridge?.request?.('mvu:upsertPhoneEvent', { id: targetOrder.mvuId, 状态: '已完结' }).catch(() => null);
+            const rRes = await ctx.bridge?.request?.('mvu:upsertPhoneEvent', { id: targetOrder.mvuId, 状态: '已完成' }).catch(() => null);
             if (rRes && rRes.mvuStatus && ctx.snapshot) ctx.snapshot.mvuStatus = rRes.mvuStatus;
           }
           changed = keep = true;
-          ctx.showToast?.('蜜露速递 // 已确认收货，记录已归档至玩家日志');
+          ctx.showToast?.('蜜露速递 // 已确认收货，状态已更新为已完成');
         }
       }
       else if (k === 'score') { score = i; keep = true; }
@@ -884,7 +884,7 @@
             const isExpired = snippet && recentList.some((ln) => ln.includes('[已过期]') && ln.includes(snippet));
             o.delivery = isCancelled ? 'cancelled' : (isExpired ? 'expired' : 'delivered');
             dirty = true;
-          } else if (ev.状态 === '已完结') {
+          } else if (ev.状态 === '已完成' || ev.状态 === '已完结' || ev.状态 === '已送达') {
             o.delivery = 'delivered';
             dirty = true;
           } else if (ev.状态 === '已取消') {
@@ -929,7 +929,7 @@
                   const isExpired = snippet && recentList.some((ln) => ln.includes('[已过期]') && ln.includes(snippet));
                   o.delivery = isCancelled ? 'cancelled' : (isExpired ? 'expired' : 'delivered');
                   dirty = true;
-                } else if (ev.状态 === '已完结') {
+                } else if (ev.状态 === '已完成' || ev.状态 === '已完结' || ev.状态 === '已送达') {
                   o.delivery = 'delivered';
                   dirty = true;
                 } else if (ev.状态 === '已取消') {
