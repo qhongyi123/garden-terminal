@@ -4,6 +4,18 @@
   const FLOORS = ['全部', '食堂一楼', '食堂二楼', '食堂三楼'];
   const SUB_CATS = ['主食', '轻食', '甜点', '饮品', '收藏'];
 
+  const FLOOR1_WINDOWS = [
+    { id: 'w-gaifan', name: '盖饭窗口', icon: '🍛', bg: '#ffebb8', desc: '热浇卤汁与现炸猪排，夜巡前最抗饿的经典大份盖饭。' },
+    { id: 'w-shaguo', name: '砂锅窗口', icon: '🍲', bg: '#ffdcc4', desc: '小火慢炖的滚烫砂锅浓汁硬菜，后勤科排队常客。' },
+    { id: 'w-taocan', name: '套餐窗口', icon: '🍱', bg: '#ffeac0', desc: '荤素双拼标准执勤快餐，营养均衡出餐快。' },
+    { id: 'w-mianshi', name: '面食窗口', icon: '🍜', bg: '#ffe4cf', desc: '浓汤拉面与冰镇冷面现煮现捞，冷热皆宜。' },
+    { id: 'w-qingshi', name: '轻食窗口', icon: '🥗', bg: '#e2f2cd', desc: '低脂高蛋白鸡胸与鲜脆蔬果，换班间隙清爽补给。' },
+    { id: 'w-kuaican', name: '快餐窗口', icon: '🍙', bg: '#e7f0da', desc: '饭团配现冲热汤，赶着集合十秒即取。' },
+    { id: 'w-zhoudang', name: '粥档窗口', icon: '🥣', bg: '#f6ead2', desc: '绵密滚粥配现炸脆油条，清晨与夜班后暖胃首选。' },
+    { id: 'w-dianxin', name: '点心台', icon: '🍮', bg: '#ffe7d6', desc: '食堂阿姨每日限量现蒸现烤，软糯香甜平价解馋。' },
+    { id: 'w-yinpin', name: '饮品台', icon: '🧋', bg: '#fff0c4', desc: '大杯现熬冰饮与温热豆浆，平价解渴随打随走。' }
+  ];
+
   const SHOPS = [
     {
       id: 'ninglu-tea',
@@ -63,104 +75,104 @@
   ];
 
   const FOODS = [
-    // 一楼：巡防大食堂（8 道平价大食堂菜品，无店铺层级）
+    // 一楼：巡防大食堂（按窗口分组，菜品保留自身分类 cat，不展示「食堂一楼 · xx窗口」）
     {
-      id: 'f1-hongshaorou', name: '红烧肉温泉蛋盖饭', floor: '食堂一楼', shopId: '', shop: '食堂一楼 · 盖饭窗口',
+      id: 'f1-hongshaorou', name: '红烧肉温泉蛋盖饭', floor: '食堂一楼', windowId: 'w-gaifan', shopId: '', shop: '',
       cat: '主食', price: 13, bg: '#ffdb92', isLsp: false,
       desc: '酱香五花肉配流心温泉蛋和烫青菜，浇上一勺热卤汁，夜巡前最抗饿的一楼招牌。'
     },
     {
-      id: 'f1-niunan', name: '番茄炖牛腩饭', floor: '食堂一楼', shopId: '', shop: '食堂一楼 · 砂锅窗口',
+      id: 'f1-niunan', name: '番茄炖牛腩饭', floor: '食堂一楼', windowId: 'w-shaguo', shopId: '', shop: '',
       cat: '主食', price: 15, bg: '#ffd5b6', isLsp: false,
       desc: '砂锅慢炖的酸甜浓汁番茄牛腩配一大碗白米饭，后勤科常年排队热销款。'
     },
     {
-      id: 'f1-jipai', name: '照烧鸡排双拼饭', floor: '食堂一楼', shopId: '', shop: '食堂一楼 · 套餐窗口',
+      id: 'f1-jipai', name: '照烧鸡排双拼饭', floor: '食堂一楼', windowId: 'w-taocan', shopId: '', shop: '',
       cat: '主食', price: 12, bg: '#ffe6ad', isLsp: false,
       desc: '现切焦香照烧鸡排配半颗卤蛋、玉米粒与青豆，标准执勤快餐双拼。'
     },
     {
-      id: 'f1-lamian', name: '巡防员大碗豚骨拉面', floor: '食堂一楼', shopId: '', shop: '食堂一楼 · 面食窗口',
+      id: 'f1-lamian', name: '巡防员大碗豚骨拉面', floor: '食堂一楼', windowId: 'w-mianshi', shopId: '', shop: '',
       cat: '主食', price: 11, bg: '#ffe1c6', isLsp: false,
       desc: '乳白浓郁豚骨汤底配两片叉烧、鸣门卷、溏心蛋与海苔，下夜班热汤暖胃。'
     },
     {
-      id: 'f1-curry', name: '食堂大盘咖喱猪排饭', floor: '食堂一楼', shopId: '', shop: '食堂一楼 · 盖饭窗口',
+      id: 'f1-curry', name: '食堂大盘咖喱猪排饭', floor: '食堂一楼', windowId: 'w-gaifan', shopId: '', shop: '',
       cat: '主食', price: 13, bg: '#ffe4b5', isLsp: false,
       desc: '金黄酥脆炸猪排浇上浓稠土豆胡萝卜日式咖喱，大食堂周三限定人气王。'
     },
     {
-      id: 'f1-shishu', name: '鸡胸肉时蔬能量盒', floor: '食堂一楼', shopId: '', shop: '食堂一楼 · 轻食窗口',
+      id: 'f1-shishu', name: '鸡胸肉时蔬能量盒', floor: '食堂一楼', windowId: 'w-qingshi', shopId: '', shop: '',
       cat: '轻食', price: 11, bg: '#e3f1cc', isLsp: false,
       desc: '嫩煎切片鸡胸肉配脆生菜、小番茄与水煮蛋，附一袋低脂油醋汁。'
     },
     {
-      id: 'f1-fantuan', name: '紫菜蛋花汤配饭团', floor: '食堂一楼', shopId: '', shop: '食堂一楼 · 快餐窗口',
+      id: 'f1-fantuan', name: '紫菜蛋花汤配饭团', floor: '食堂一楼', windowId: 'w-kuaican', shopId: '', shop: '',
       cat: '轻食', price: 8, bg: '#e8efd9', isLsp: false,
       desc: '两个海苔梅子/金枪鱼三角饭团搭配一碗现冲紫菜蛋花汤，赶着集合十秒取餐。'
     },
     {
-      id: 'f1-corn', name: '玉米火腿蔬菜沙拉', floor: '食堂一楼', shopId: '', shop: '食堂一楼 · 轻食窗口',
+      id: 'f1-corn', name: '玉米火腿蔬菜沙拉', floor: '食堂一楼', windowId: 'w-qingshi', shopId: '', shop: '',
       cat: '轻食', price: 9, bg: '#e6f5d5', isLsp: false,
       desc: '清甜玉米粒、火腿丁、脆黄瓜片与生菜拌沙拉酱，换班间隙的清爽之选。'
     },
     {
-      id: 'f1-congee', name: '皮蛋瘦肉滚粥配油条', floor: '食堂一楼', shopId: '', shop: '食堂一楼 · 粥档窗口',
+      id: 'f1-congee', name: '皮蛋瘦肉滚粥配油条', floor: '食堂一楼', windowId: 'w-zhoudang', shopId: '', shop: '',
       cat: '轻食', price: 7, bg: '#f6ebd4', isLsp: false,
       desc: '绵密白粥撒上葱花、肉丝与皮蛋丁，配一根现炸金黄脆油条，暖胃又顶饱。'
     },
     {
-      id: 'f1-soba', name: '冰镇冷荞麦面', floor: '食堂一楼', shopId: '', shop: '食堂一楼 · 面食窗口',
+      id: 'f1-soba', name: '冰镇冷荞麦面', floor: '食堂一楼', windowId: 'w-mianshi', shopId: '', shop: '',
       cat: '轻食', price: 9, bg: '#eae4d7', isLsp: false,
       desc: '竹帘盛放爽滑冰镇荞麦面，撒海苔丝配小盅鲣鱼蘸汁与山葵，天热最开胃。'
     },
     {
-      id: 'f1-buding', name: '食堂焦糖布丁', floor: '食堂一楼', shopId: '', shop: '食堂一楼 · 点心台',
+      id: 'f1-buding', name: '食堂焦糖布丁', floor: '食堂一楼', windowId: 'w-dianxin', shopId: '', shop: '',
       cat: '甜点', price: 6, bg: '#ffefc2', isLsp: false,
       desc: '食堂阿姨每天限量蒸制的滑嫩鸡蛋布丁，顶上一层微苦回甘的琥珀焦糖。'
     },
     {
-      id: 'f1-redbean', name: '热乎红豆大福', floor: '食堂一楼', shopId: '', shop: '食堂一楼 · 点心台',
+      id: 'f1-redbean', name: '热乎红豆大福', floor: '食堂一楼', windowId: 'w-dianxin', shopId: '', shop: '',
       cat: '甜点', price: 5, bg: '#fde4ea', isLsp: false,
       desc: '软糯雪白糯米皮裹满绵密红豆沙，刚蒸好还带着温热甜香，一口一个不粘牙。'
     },
     {
-      id: 'f1-eggtart', name: '现烤葡式蛋挞（两枚）', floor: '食堂一楼', shopId: '', shop: '食堂一楼 · 点心台',
+      id: 'f1-eggtart', name: '现烤葡式蛋挞（两枚）', floor: '食堂一楼', windowId: 'w-dianxin', shopId: '', shop: '',
       cat: '甜点', price: 7, bg: '#ffebc2', isLsp: false,
       desc: '千层酥脆金黄塔皮盛着微微焦斑的嫩滑奶香蛋液，下午三点半准时出炉。'
     },
     {
-      id: 'f1-taiyaki', name: '蜜豆鲷鱼烧', floor: '食堂一楼', shopId: '', shop: '食堂一楼 · 点心台',
+      id: 'f1-taiyaki', name: '蜜豆鲷鱼烧', floor: '食堂一楼', windowId: 'w-dianxin', shopId: '', shop: '',
       cat: '甜点', price: 6, bg: '#f8e1c4', isLsp: false,
       desc: '现压焦香小鱼造型华夫饼，肚子里塞满温热甜红豆泥，从头咬到尾都很满足。'
     },
     {
-      id: 'f1-tiramisu', name: '食堂小方盒提拉米苏', floor: '食堂一楼', shopId: '', shop: '食堂一楼 · 点心台',
+      id: 'f1-tiramisu', name: '食堂小方盒提拉米苏', floor: '食堂一楼', windowId: 'w-dianxin', shopId: '', shop: '',
       cat: '甜点', price: 8, bg: '#f0dfd1', isLsp: false,
       desc: '便携透明小方盒装马斯卡彭奶油与咖啡手指饼，表面厚厚一层微苦可可粉。'
     },
     {
-      id: 'f1-ningmengcha', name: '冰镇柠檬红茶', floor: '食堂一楼', shopId: '', shop: '食堂一楼 · 饮品台',
+      id: 'f1-ningmengcha', name: '冰镇柠檬红茶', floor: '食堂一楼', windowId: 'w-yinpin', shopId: '', shop: '',
       cat: '饮品', price: 5, bg: '#fff0bd', isLsp: false,
       desc: '超大杯加冰鲜切柠檬红茶，酸甜解腻，一楼窗口自助灌装同款。'
     },
     {
-      id: 'f1-barley', name: '冰镇烘焙大麦茶', floor: '食堂一楼', shopId: '', shop: '食堂一楼 · 饮品台',
+      id: 'f1-barley', name: '冰镇烘焙大麦茶', floor: '食堂一楼', windowId: 'w-yinpin', shopId: '', shop: '',
       cat: '饮品', price: 5, bg: '#f4e3c3', isLsp: false,
       desc: '清香解腻的无糖烘焙大麦茶，大杯加冰，一楼最便宜的解渴常客。'
     },
     {
-      id: 'f1-soymilk', name: '现磨热豆浆', floor: '食堂一楼', shopId: '', shop: '食堂一楼 · 饮品台',
+      id: 'f1-soymilk', name: '现磨热豆浆', floor: '食堂一楼', windowId: 'w-yinpin', shopId: '', shop: '',
       cat: '饮品', price: 5, bg: '#f7efd9', isLsp: false,
       desc: '晨班必打的微甜温热现磨豆浆，豆香浓郁，配饭团油条绝佳。'
     },
     {
-      id: 'f1-plum', name: '老式冰酸梅汤', floor: '食堂一楼', shopId: '', shop: '食堂一楼 · 饮品台',
+      id: 'f1-plum', name: '老式冰酸梅汤', floor: '食堂一楼', windowId: 'w-yinpin', shopId: '', shop: '',
       cat: '饮品', price: 6, bg: '#f2dae6', isLsp: false,
       desc: '乌梅山楂甘草慢熬的冰凉酸梅汤，表面漂着几粒金黄干桂花。'
     },
     {
-      id: 'f1-orange', name: '鲜榨冰橙汁', floor: '食堂一楼', shopId: '', shop: '食堂一楼 · 饮品台',
+      id: 'f1-orange', name: '鲜榨冰橙汁', floor: '食堂一楼', windowId: 'w-yinpin', shopId: '', shop: '',
       cat: '饮品', price: 7, bg: '#ffe3bd', isLsp: false,
       desc: '食堂鲜榨甜橙汁，果肉饱满酸甜爽口，补充维 C 一杯搞定。'
     },
@@ -672,6 +684,7 @@
   window.LPMielGoMenu = {
     FLOORS,
     SUB_CATS,
+    FLOOR1_WINDOWS,
     SHOPS,
     FOODS,
     BOOKING_TYPES,

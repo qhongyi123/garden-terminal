@@ -179,7 +179,7 @@
   function mount(root, ctx) {
     const M = window.LPMielGoMenu || {};
     const FLOORS = M.FLOORS || ['全部', '食堂一楼', '食堂二楼', '食堂三楼'];
-    const SUB_CATS = M.SUB_CATS || ['主食', '轻食', '甜点', '饮品', '收藏'];
+    const FLOOR1_WINDOWS = M.FLOOR1_WINDOWS || [];
     const SHOPS = M.SHOPS || [];
     const FOODS = M.FOODS || [];
     const BOOKING_TYPES = M.BOOKING_TYPES || [];
@@ -197,7 +197,8 @@
     if (!Array.isArray(data.orders)) data.orders = [];
     if (!Array.isArray(data.reservations)) data.reservations = [];
 
-    let tab = 'home', floor = '全部', subCat = '', activeShop = '', q = '', detail = null, score = 5, review = '';
+    let tab = 'home', floor = '全部', favOnly = false, activeShop = '', q = '', detail = null, score = 5, review = '';
+    const shelfOffsets = {};
     let addrDraft = { level1: '', level2: '', level3: '' };
     let bookingDraft = { serviceId: (BOOKING_TYPES[0] && BOOKING_TYPES[0].id) || 'private-dinner', slot: '今晚 19:00', guests: 2, note: '' };
 
@@ -231,15 +232,25 @@
     };
     const tabs = { home: '点餐', cart: '购物车', orders: '订单', me: '我的' };
 
-    function renderDishCards(items) {
+    function dishSubLabel(f, showShopName) {
+      if (f.floor === '食堂一楼') return f.cat || '';
+      if (showShopName && f.shop) return f.shop + (f.cat ? (' · ' + f.cat) : '');
+      return f.cat || '';
+    }
+
+    function renderDishCards(items, opts) {
+      const showShopName = Boolean(opts && opts.showShopName);
+      const showDesc = Boolean(opts && opts.showDesc);
       return items.map(f => {
         const isFav = data.favorites.includes(f.id);
-        return '<article class="mg-dish-card">' +
+        const sub = dishSubLabel(f, showShopName);
+        return '<article class="mg-dish-card' + (showDesc ? ' is-store-dish' : '') + '">' +
           '<button type="button" class="mg-fav-corner' + (isFav ? ' is-fav' : '') + '" data-mg="favorite:' + esc(f.id) + '" title="' + (isFav ? '取消收藏' : '收藏餐品') + '" aria-label="' + (isFav ? '取消收藏' : '收藏餐品') + '">' + (isFav ? '★' : '☆') + '</button>' +
           btn('dish:' + f.id,
             pic(f) +
             '<span><strong>' + esc(f.name) + (f.isLsp ? ' <em class="mg-lsp-tag">LSP</em>' : '') + '</strong>' +
-            '<small>' + esc(f.shop) + '</small></span>',
+            (sub ? '<small>' + esc(sub) + '</small>' : '') +
+            (showDesc && f.desc ? '<em class="mg-dish-desc">' + esc(f.desc) + '</em>' : '') + '</span>',
             'mg-food') +
           '<footer>' + money(f.price) + qty(f) + '</footer>' +
         '</article>';
@@ -249,50 +260,105 @@
     function filterFoods() {
       const kw = q.trim();
       return FOODS.filter(f => {
-        if (floor !== '全部' && f.floor !== floor) return false;
-        if (floor === '食堂二楼' && activeShop && f.shopId !== activeShop) return false;
-        if (subCat === '收藏' && !data.favorites.includes(f.id)) return false;
-        if (subCat && subCat !== '收藏' && f.cat !== subCat) return false;
+        if (favOnly && !data.favorites.includes(f.id)) return false;
+        if (!favOnly && floor !== '全部' && f.floor !== floor) return false;
+        if (!favOnly && floor === '食堂二楼' && activeShop && f.shopId !== activeShop) return false;
         if (!kw) return true;
-        return (f.name + f.shop + f.floor + f.cat + f.desc).includes(kw);
+        const winObj = f.windowId ? FLOOR1_WINDOWS.find(w => w.id === f.windowId) : null;
+        return (f.name + (f.shop || '') + (winObj ? winObj.name : '') + f.floor + f.cat + f.desc).includes(kw);
       });
+    }
+
+    function renderFloor1Content() {
+      const f1Foods = FOODS.filter(f => f.floor === '食堂一楼');
+      const sections = FLOOR1_WINDOWS.map(w => {
+        const items = f1Foods.filter(f => f.windowId === w.id);
+        if (!items.length) return '';
+        return '<section class="mg-window-shelf">' +
+          '<div class="mg-window-head">' +
+            '<span class="mg-window-ico" style="background:' + esc(w.bg || '#ffefc2') + '">' + esc(w.icon || '🍽️') + '</span>' +
+            '<div class="mg-window-meta">' +
+              '<div class="mg-window-title"><strong>' + esc(w.name) + '</strong><span class="mg-window-cnt">全部 ' + items.length + ' 款</span></div>' +
+              '<p>' + esc(w.desc || '') + '</p>' +
+            '</div>' +
+          '</div>' +
+          '<div class="mg-grid">' + renderDishCards(items, { showShopName: false }) + '</div>' +
+        '</section>';
+      }).filter(Boolean).join('');
+      return '<div class="mg-window-shelves">' + sections + '</div>';
+    }
+
+    function renderShopShelves() {
+      return '<div class="mg-shop-shelves">' + SHOPS.map(s => {
+        const shopFoods = FOODS.filter(f => f.shopId === s.id);
+        const total = shopFoods.length;
+        const maxOff = Math.max(0, total - 3);
+        const off = Math.max(0, Math.min(maxOff, Number(shelfOffsets[s.id]) || 0));
+        shelfOffsets[s.id] = off;
+        const visibleItems = shopFoods.slice(off, off + 3);
+        const canPage = total > 3;
+        return '<section class="mg-shop-shelf" style="--shop-accent:' + esc(s.accent || '#ff7a1a') + ';--shop-bg:' + esc(s.bg || '#fff2d6') + '">' +
+          '<div class="mg-shelf-head">' +
+            '<button type="button" class="mg-shelf-shop-btn" data-mg="shop:' + esc(s.id) + '">' +
+              '<span class="mg-shop-ico" style="background:' + esc(s.bg) + '">' + shopArt(s) + '</span>' +
+              '<div class="mg-shop-meta">' +
+                '<div class="mg-shop-head"><strong>' + esc(s.name) + '</strong><span class="mg-shop-badge' + (s.isLsp ? ' is-lsp' : '') + '">' + esc(s.badge) + '</span></div>' +
+                '<p>' + esc(s.desc) + '</p>' +
+              '</div>' +
+            '</button>' +
+            '<div class="mg-shelf-ops">' +
+              (canPage
+                ? ('<div class="mg-shelf-arrows">' +
+                    '<button type="button" class="mg-shelf-arr" data-mg="shelfPrev:' + esc(s.id) + '" aria-label="上一批"' + (off <= 0 ? ' disabled' : '') + '>‹</button>' +
+                    '<button type="button" class="mg-shelf-arr" data-mg="shelfNext:' + esc(s.id) + '" aria-label="下一批"' + (off >= maxOff ? ' disabled' : '') + '>›</button>' +
+                  '</div>')
+                : '') +
+              btn('shop:' + s.id, '查看全部 (' + total + ') ›', 'mg-shelf-more') +
+            '</div>' +
+          '</div>' +
+          '<div class="mg-shelf-grid">' + renderDishCards(visibleItems, { showShopName: false }) + '</div>' +
+        '</section>';
+      }).join('') + '</div>';
+    }
+
+    function renderStorefront(s) {
+      const items = FOODS.filter(f => f.shopId === s.id);
+      const minPrice = items.length ? Math.min(...items.map(f => f.price)) : 0;
+      const inShopCount = items.reduce((n, f) => n + (data.cart[f.id] || 0), 0);
+      return '<div class="mg-storefront" style="--shop-accent:' + esc(s.accent || '#ff7a1a') + ';--shop-bg:' + esc(s.bg || '#fff2d6') + '">' +
+        '<section class="mg-store-hero">' +
+          '<div class="mg-store-awning" aria-hidden="true"></div>' +
+          '<div class="mg-store-top">' +
+            btn('shopBack', icon('back') + '返回二楼', 'mg-store-back') +
+            '<div class="mg-store-status"><span class="mg-live-dot"></span>营业中 · 食堂二楼</div>' +
+          '</div>' +
+          '<div class="mg-store-main">' +
+            '<span class="mg-store-logo" style="background:' + esc(s.bg) + '">' + shopArt(s) + '</span>' +
+            '<div class="mg-store-meta">' +
+              '<div class="mg-shop-head"><h2>' + esc(s.name) + '</h2><span class="mg-shop-badge' + (s.isLsp ? ' is-lsp' : '') + '">' + esc(s.badge) + '</span></div>' +
+              '<p>' + esc(s.desc) + '</p>' +
+              '<div class="mg-store-facts">' +
+                '<span>招牌 ' + items.length + ' 款</span>' +
+                '<span>' + minPrice + ' 花园币起</span>' +
+                '<span>' + (s.isLsp ? '支持备注原液浓度' : '现点现做 · 20-40 分钟送达') + '</span>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</section>' +
+        '<div class="mg-store-menu-head"><strong>本店招牌菜单</strong><span>' + (inShopCount ? ('本店已选 ' + inShopCount + ' 份') : ('共 ' + items.length + ' 款')) + '</span></div>' +
+        '<div class="mg-store-grid">' + renderDishCards(items, { showShopName: false, showDesc: true }) + '</div>' +
+      '</div>';
     }
 
     function renderFloor2Content() {
       const kw = q.trim();
       if (activeShop) {
         const s = findShop(activeShop);
-        if (s) {
-          const items = filterFoods();
-          return '<div class="mg-shop-banner">' +
-            btn('shopBack', icon('back') + '返回二楼店铺', 'mg-outline') +
-            '<div class="mg-shop-banner-main">' +
-              '<span class="mg-shop-ico" style="background:' + s.bg + '">' + shopArt(s) + '</span>' +
-              '<div class="mg-shop-meta">' +
-                '<div class="mg-shop-head"><strong>' + esc(s.name) + '</strong><span class="mg-shop-badge' + (s.isLsp ? ' is-lsp' : '') + '">' + esc(s.badge) + '</span></div>' +
-                '<p>' + esc(s.desc) + '</p>' +
-              '</div>' +
-            '</div>' +
-          '</div>' +
-          '<div class="mg-grid">' + renderDishCards(items) + '</div>';
-        }
+        if (s) return renderStorefront(s);
       }
-      if (!kw) {
-        return '<div class="mg-shop-grid">' + SHOPS.map(s => {
-          const shopFoods = FOODS.filter(f => f.shopId === s.id);
-          const minPrice = shopFoods.length ? Math.min(...shopFoods.map(f => f.price)) : 0;
-          return '<button type="button" class="mg-shop-card" data-mg="shop:' + esc(s.id) + '">' +
-            '<span class="mg-shop-ico" style="background:' + s.bg + '">' + shopArt(s) + '</span>' +
-            '<div class="mg-shop-meta">' +
-              '<div class="mg-shop-head"><strong>' + esc(s.name) + '</strong><span class="mg-shop-badge' + (s.isLsp ? ' is-lsp' : '') + '">' + esc(s.badge) + '</span></div>' +
-              '<p>' + esc(s.desc) + '</p>' +
-              '<small>' + shopFoods.length + ' 款招牌 · ' + minPrice + ' 花园币起 ›</small>' +
-            '</div>' +
-          '</button>';
-        }).join('') + '</div>';
-      }
+      if (!kw) return renderShopShelves();
       const shopBar = '<div class="mg-shop-strip">' + SHOPS.map(s => btn('shop:' + s.id, esc(s.name), 'mg-outline')).join('') + '</div>';
-      return shopBar + '<div class="mg-grid">' + renderDishCards(filterFoods()) + '</div>';
+      return shopBar + '<div class="mg-grid">' + renderDishCards(filterFoods(), { showShopName: true }) + '</div>';
     }
 
     function renderFloor3Entry() {
@@ -490,7 +556,8 @@
       } else if (detail?.startsWith('dish:')) {
         const f = findFood(detail.slice(5));
         if (f) {
-          body = '<div class="mg-detail">' + pic(f) + '<h2>' + esc(f.name) + (f.isLsp ? ' <em class="mg-lsp-tag">LSP 特调</em>' : '') + '</h2><small>' + esc(f.shop) + ' · ' + esc(f.cat) + '</small><p>' + esc(f.desc) + '</p>' + btn('favorite:' + f.id, data.favorites.includes(f.id) ? '★ 已收藏' : '☆ 收藏餐品', 'mg-outline') + '<footer>' + money(f.price) + qty(f) + '</footer></div>';
+          const metaSub = dishSubLabel(f, f.floor !== '食堂一楼');
+          body = '<div class="mg-detail">' + pic(f) + '<h2>' + esc(f.name) + (f.isLsp ? ' <em class="mg-lsp-tag">LSP 特调</em>' : '') + '</h2>' + (metaSub ? '<small>' + esc(metaSub) + '</small>' : '') + '<p>' + esc(f.desc) + '</p>' + btn('favorite:' + f.id, data.favorites.includes(f.id) ? '★ 已收藏' : '☆ 收藏餐品', 'mg-outline') + '<footer>' + money(f.price) + qty(f) + '</footer></div>';
           if (count) foot = btn('cart', '查看购物车 · ' + count + ' 份', 'mg-go');
         }
       } else if (detail?.startsWith('rate:')) {
@@ -498,20 +565,41 @@
         body = '<h2>评价餐品</h2><p>' + esc(order.items) + '</p><div class="mg-stars">' + [1, 2, 3, 4, 5].map(i => btn('score:' + i, i <= score ? '★' : '☆')).join('') + '</div><textarea id="mg-review" maxlength="240" placeholder="这餐吃得怎么样？">' + esc(review) + '</textarea>' + btn('submit', '提交评价', 'mg-go');
       } else if (tab === 'home') {
         const heroDish = findFood('f1-hongshaorou') || FOODS[0];
-        const isL3 = floor === '食堂三楼';
+        const isL3 = !favOnly && floor === '食堂三楼';
+        const inShop = !favOnly && floor === '食堂二楼' && Boolean(activeShop);
         const searchBox = isL3
           ? '<span class="mg-l3-hint">三楼仅支持到店服务预约</span>'
           : '<label>' + icon('search') + '<input id="mg-search" type="search" placeholder="搜索餐品、店铺" value="' + esc(q) + '"></label>';
         const heroHtml = heroDish
-          ? btn('dish:' + heroDish.id, '<span><small>蜜露之馆　/　食堂一楼</small><strong>' + esc(heroDish.name) + '</strong><em>今日推荐　' + heroDish.price + ' 花园币 ›</em></span>' + art(heroDish), 'mg-hero')
+          ? btn('dish:' + heroDish.id, '<span><small>蜜露之馆　/　今日推荐</small><strong>' + esc(heroDish.name) + '</strong><em>今日推荐　' + heroDish.price + ' 花园币 ›</em></span>' + art(heroDish), 'mg-hero')
           : '';
-        const floorBar = '<div class="mg-chips">' + FLOORS.map(fl => btn('floor:' + fl, fl, fl === floor ? 'on' : '')).join('') + '</div>';
-        const showSubBar = !isL3 && floor !== '食堂二楼';
-        const subBar = showSubBar ? '<div class="mg-subchips">' + SUB_CATS.map(c => btn('subcat:' + c, c, c === subCat ? 'on' : '')).join('') + '</div>' : '';
-        const contentHtml = isL3
-          ? renderFloor3Entry()
-          : (floor === '食堂二楼' ? renderFloor2Content() : '<div class="mg-grid">' + renderDishCards(filterFoods()) + '</div>');
-        body = '<div class="mg-tools">' + address() + searchBox + '</div>' + heroHtml + floorBar + subBar + contentHtml;
+        const favLabel = '★ 收藏' + (data.favorites.length ? (' ' + data.favorites.length) : '');
+        const floorBar = '<div class="mg-chips">' +
+          FLOORS.map(fl => btn('floor:' + fl, fl, (!favOnly && fl === floor) ? 'on' : '')).join('') +
+          btn('favTab', favLabel, 'mg-fav-tab' + (favOnly ? ' on' : '')) +
+        '</div>';
+        let contentHtml = '';
+        if (favOnly) {
+          contentHtml = '<div class="mg-grid">' + renderDishCards(filterFoods(), { showShopName: true }) + '</div>';
+        } else if (isL3) {
+          contentHtml = renderFloor3Entry();
+        } else if (q.trim()) {
+          contentHtml = '<div class="mg-grid">' + renderDishCards(filterFoods(), { showShopName: true }) + '</div>';
+        } else if (floor === '食堂二楼') {
+          contentHtml = renderFloor2Content();
+        } else if (floor === '食堂一楼') {
+          contentHtml = renderFloor1Content();
+        } else {
+          contentHtml =
+            '<div class="mg-floor-sec-title"><strong>食堂一楼 · 窗口自选</strong><span>全部 20 款</span></div>' +
+            renderFloor1Content() +
+            '<div class="mg-floor-sec-title"><strong>食堂二楼 · 特色店铺</strong><span>5 家精选店铺</span></div>' +
+            renderShopShelves();
+        }
+        body = (inShop ? '' : ('<div class="mg-tools">' + address() + searchBox + '</div>' + heroHtml + floorBar)) + '<div id="mg-home-content">' + contentHtml + '</div>';
+        if (inShop && count) {
+          foot = '<strong>共 ' + count + ' 份<br>' + money(total) + '</strong>' + btn('cart', '去结算 · ' + count + ' 份', 'mg-go');
+        }
       } else if (tab === 'cart') {
         body = '<h2>购物车</h2>' + (!count ? '<div class="mg-empty">' + bee + '还没有选好餐品' + btn('home', '去点餐', 'mg-outline') + '</div>' :
           address() + selected().map(f => '<div class="mg-line">' + pic(f) + '<span>' + esc(f.name) + money(f.price * data.cart[f.id]) + '</span>' + qty(f) + '</div>').join('') +
@@ -532,7 +620,7 @@
           btn('goL3', '三楼预约记录　' + data.reservations.length + ' ›', 'mg-row');
       }
       root.innerHTML = bar + '<div class="mg-wrap">' + nav + '<div class="mg-area"><main>' + (detail ? btn('return', icon('back') + '返回', 'mg-return') : '') + body + '</main>' + (foot ? '<aside>' + foot + '</aside>' : '') + '</div></div>';
-      root.classList.toggle('mg-filtered', !!q.trim() || floor !== '全部' || !!subCat || !!activeShop);
+      root.classList.toggle('mg-filtered', !!q.trim() || floor !== '全部' || favOnly || !!activeShop);
       const canvas = root.querySelector('.mg-pixels canvas');
       if (canvas && window.MielPixel) {
         if (typeof window.MielPixel.playLoop === 'function') {
@@ -550,10 +638,25 @@
       const { id, value } = ev.target;
       if (id === 'mg-search') {
         q = value;
-        root.classList.toggle('mg-filtered', !!q.trim() || floor !== '全部' || !!subCat || !!activeShop);
-        const grid = root.querySelector('.mg-grid');
-        if (grid) grid.innerHTML = renderDishCards(filterFoods());
-        else draw(true);
+        root.classList.toggle('mg-filtered', !!q.trim() || floor !== '全部' || favOnly || !!activeShop);
+        const box = root.querySelector('#mg-home-content');
+        if (box) {
+          if (q.trim() || favOnly) {
+            box.innerHTML = '<div class="mg-grid">' + renderDishCards(filterFoods(), { showShopName: true }) + '</div>';
+          } else if (floor === '食堂二楼') {
+            box.innerHTML = renderFloor2Content();
+          } else if (floor === '食堂一楼') {
+            box.innerHTML = renderFloor1Content();
+          } else {
+            box.innerHTML =
+              '<div class="mg-floor-sec-title"><strong>食堂一楼 · 窗口自选</strong><span>全部 20 款</span></div>' +
+              renderFloor1Content() +
+              '<div class="mg-floor-sec-title"><strong>食堂二楼 · 特色店铺</strong><span>5 家精选店铺</span></div>' +
+              renderShopShelves();
+          }
+        } else {
+          draw(true);
+        }
       }
       if (id === 'mg-addr-detail') {
         addrDraft.level3 = value;
@@ -574,12 +677,18 @@
       if (k === 'exit') return closeBack();
       if (Object.hasOwn(tabs, k)) { tab = k; detail = null; }
       else if (k === 'return') detail = null;
-      else if (k === 'floor') { floor = v; activeShop = ''; if (v === '食堂二楼' || v === '食堂三楼') subCat = ''; if (v === '食堂三楼') q = ''; }
-      else if (k === 'subcat') { subCat = subCat === v ? '' : v; }
-      else if (k === 'shop') { activeShop = v; }
+      else if (k === 'floor') { floor = v; favOnly = false; activeShop = ''; if (v === '食堂三楼') q = ''; }
+      else if (k === 'favTab') { favOnly = !favOnly; activeShop = ''; }
+      else if (k === 'shop') { floor = '食堂二楼'; favOnly = false; activeShop = v; q = ''; }
       else if (k === 'shopBack') { activeShop = ''; }
-      else if (k === 'saved') { floor = '全部'; subCat = '收藏'; activeShop = ''; q = ''; tab = 'home'; }
-      else if (k === 'goL3') { floor = '食堂三楼'; subCat = ''; activeShop = ''; q = ''; tab = 'home'; detail = null; }
+      else if (k === 'shelfPrev') { shelfOffsets[v] = Math.max(0, (Number(shelfOffsets[v]) || 0) - 1); keep = true; }
+      else if (k === 'shelfNext') {
+        const cnt = FOODS.filter(f => f.shopId === v).length;
+        shelfOffsets[v] = Math.min(Math.max(0, cnt - 3), (Number(shelfOffsets[v]) || 0) + 1);
+        keep = true;
+      }
+      else if (k === 'saved') { favOnly = true; activeShop = ''; q = ''; tab = 'home'; }
+      else if (k === 'goL3') { floor = '食堂三楼'; favOnly = false; activeShop = ''; q = ''; tab = 'home'; detail = null; }
       else if (k === 'openBooking') { detail = 'booking'; }
       else if (k === 'bkSvc') { bookingDraft.serviceId = v; keep = true; }
       else if (k === 'bkSlot') { bookingDraft.slot = v; keep = true; }
