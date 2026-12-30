@@ -63,6 +63,45 @@
     const d = new Date(utcMs);
     return d.getUTCFullYear() + '/' + pad2(d.getUTCMonth() + 1) + '/' + pad2(d.getUTCDate()) + ' ' + pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes());
   }
+  const DEFAULT_COURIER_INFO = '蜜露速递外卖员';
+  function formatDeliveryAddress(addrText, addrParts) {
+    const raw = String(addrText || '').trim();
+    if (!raw) return '{{user}}指定的位置';
+    const hasLevel3 = Boolean((addrParts && String(addrParts.level3 || '').trim()) || raw.split('·').length >= 3);
+    return hasLevel3 ? raw : (raw + ' · {{user}}指定的位置');
+  }
+  function extractOrderHM(worldDateStr) {
+    const p = parseWorldDate(worldDateStr, true);
+    if (!p) return '';
+    const d = new Date(p.utcMs);
+    return pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes());
+  }
+  function mergeOrderLines(baseLines, addLines) {
+    const map = new Map();
+    const order = [];
+    const pushLine = (l) => {
+      if (!l || !l.name) return;
+      const key = String(l.id || l.name);
+      const qty = Math.max(1, Number(l.qty) || 1);
+      if (map.has(key)) {
+        map.get(key).qty += qty;
+      } else {
+        const entry = { id: l.id || l.name, name: l.name, qty };
+        map.set(key, entry);
+        order.push(entry);
+      }
+    };
+    (Array.isArray(baseLines) ? baseLines : []).forEach(pushLine);
+    (Array.isArray(addLines) ? addLines : []).forEach(pushLine);
+    return order;
+  }
+  function buildDeliverySummary(opts) {
+    const lines = Array.isArray(opts.lines) ? opts.lines : [];
+    const itemsText = lines.map((l) => l.name + ' × ' + l.qty).join('、');
+    const timePart = opts.orderHM ? ((opts.crossDay ? '于当日深夜' : '于当日') + opts.orderHM) : '';
+    const notePart = opts.note ? ('，备注：' + opts.note) : '';
+    return '{{user}}' + timePart + '在终端上使用APP蜜露速递订购了' + itemsText + '（共' + opts.total + '花园币，已完成扣费' + notePart + '），外卖将送至【' + opts.displayAddr + '】';
+  }
   function randomDeliveryMinutes() {
     return 20 + Math.floor(Math.random() * 21);
   }
@@ -774,11 +813,9 @@
           checkoutBusy = true;
           try {
             const picked = selected();
-            const items = picked.map(f => f.name + ' × ' + data.cart[f.id]).join('、');
             const total = picked.reduce((n, f) => n + f.price * data.cart[f.id], 0);
             const orderLines = picked.map(f => ({ id: f.id, name: f.name, qty: data.cart[f.id] }));
-            const mvuId = '外卖·' + String((picked[0] && picked[0].name) || '蜜露速递').slice(0, 10) + (picked.length > 1 ? '等' : '') + '-' + String(Date.now()).slice(-4);
-            const orderNote = data.note || '';
+            const orderNote = String(data.note || '').trim();
             const payRes = await ctx.bridge?.request?.('mvu:adjustEconomy', {
               deltaGardenCoins: -total,
               requireSufficient: true,
@@ -792,35 +829,101 @@
             const etaMin = randomDeliveryMinutes();
             const worldDate = (payRes && payRes.mvuStatus && payRes.mvuStatus.world && payRes.mvuStatus.world.date) || getWorldDate();
             const etaAt = addMinutesToWorldDate(worldDate, etaMin);
-            const whenText = etaAt ? (etaAt + '（约' + etaMin + '分钟后）') : ('约' + etaMin + '分钟后');
+            const pendingMap = (ctx.snapshot && ctx.snapshot.mvuStatus && ctx.snapshot.mvuStatus.phone && ctx.snapshot.mvuStatus.phone.待触发事件) || {};
+            const activeOrder = data.orders.find((o) => {
+              if (!o || !o.mvuId || o.eventSynced === false) return false;
+              if (o.delivery === 'delivered' || o.delivery === 'cancelled' || o.delivery === 'expired') return false;
+              const liveEv = pendingMap[o.mvuId];
+              if (liveEv && (liveEv.状态 === '已完成' || liveEv.状态 === '已完结' || liveEv.状态 === '已送达' || liveEv.状态 === '已取消')) return false;
+              return true;
+            });
+
+            const mvuId = activeOrder ? activeOrder.mvuId : ('蜜露速递外卖-' + String(Date.now()).slice(-4));
+            const mergedLines = activeOrder ? mergeOrderLines(activeOrder.lines, orderLines) : orderLines;
+            const mergedItems = mergedLines.map(l => l.name + ' × ' + l.qty).join('、');
+            const mergedTotal = activeOrder ? ((Number(activeOrder.total) || 0) + total) : total;
+            const mergedNote = activeOrder
+              ? [String(activeOrder.note || '').trim(), orderNote].filter(Boolean).filter((v, idx, arr) => arr.indexOf(v) === idx).join('；')
+              : orderNote;
+            const baseWorldDate = (activeOrder && activeOrder.orderedWorldDate && parseWorldDate(activeOrder.orderedWorldDate, true))
+              ? activeOrder.orderedWorldDate
+              : worldDate;
+
+            let bestEtaAt = etaAt;
+            let bestEtaMin = etaMin;
+            if (activeOrder) {
+              const prevMs = parseWorldDate(activeOrder.etaAt, false)?.utcMs || 0;
+              const curMs = parseWorldDate(etaAt, false)?.utcMs || 0;
+              if (prevMs && curMs) {
+                if (prevMs >= curMs) {
+                  bestEtaAt = activeOrder.etaAt;
+                  bestEtaMin = Math.max(Number(activeOrder.etaMin) || 0, etaMin);
+                } else {
+                  bestEtaAt = etaAt;
+                  bestEtaMin = Math.max(Number(activeOrder.etaMin) || 0, etaMin);
+                }
+              } else if (prevMs && !curMs) {
+                bestEtaAt = activeOrder.etaAt;
+                bestEtaMin = Math.max(Number(activeOrder.etaMin) || 0, etaMin);
+              } else {
+                bestEtaMin = Math.max(Number(activeOrder.etaMin) || 0, etaMin);
+              }
+            }
+            const whenText = bestEtaAt ? ('约' + bestEtaAt + '送达') : ('约' + bestEtaMin + '分钟后送达');
+            const displayAddr = formatDeliveryAddress(data.address, data.addressParts);
+            const orderParsed = parseWorldDate(baseWorldDate, true);
+            const etaParsed = parseWorldDate(bestEtaAt, false);
+            const crossDay = Boolean(orderParsed && etaParsed && etaParsed.dayNum > orderParsed.dayNum);
+            const summaryText = buildDeliverySummary({
+              orderHM: extractOrderHM(baseWorldDate),
+              crossDay,
+              lines: mergedLines,
+              total: mergedTotal,
+              displayAddr,
+              note: mergedNote
+            });
+
             const evRes = await ctx.bridge?.request?.('mvu:upsertPhoneEvent', {
               id: mvuId,
               类型: '外卖配送',
               来源: '蜜露速递',
               触发时机: whenText,
               地点: data.address,
-              对象: '蜜露速递员',
-              摘要: items + '（共' + total + '花园币' + (orderNote ? '，备注：' + orderNote : '') + '）',
+              对象: DEFAULT_COURIER_INFO,
+              摘要: summaryText,
               状态: '待触发'
             }).catch((err) => ({ ok: false, error: (err && err.message) || '同步外卖事件失败' }));
             if (evRes && evRes.mvuStatus && ctx.snapshot) ctx.snapshot.mvuStatus = evRes.mvuStatus;
             const eventSynced = !(evRes && evRes.ok === false);
-            data.orders.unshift({
-              mvuId,
-              delivery: 'cooking',
-              items,
-              lines: orderLines,
-              total,
-              address: data.address,
-              note: orderNote,
-              time: worldDate || new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
-              etaMin,
-              etaAt,
-              whenText,
-              orderedWorldDate: worldDate,
-              eventSynced,
-              stage: 0
-            });
+            if (activeOrder) {
+              activeOrder.items = mergedItems;
+              activeOrder.lines = mergedLines;
+              activeOrder.total = mergedTotal;
+              activeOrder.address = data.address;
+              activeOrder.note = mergedNote;
+              activeOrder.etaMin = bestEtaMin;
+              activeOrder.etaAt = bestEtaAt;
+              activeOrder.whenText = whenText;
+              activeOrder.orderedWorldDate = baseWorldDate;
+              activeOrder.eventSynced = eventSynced;
+            } else {
+              data.orders.unshift({
+                mvuId,
+                delivery: 'cooking',
+                items: mergedItems,
+                lines: mergedLines,
+                total: mergedTotal,
+                address: data.address,
+                note: mergedNote,
+                time: baseWorldDate || new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
+                etaMin: bestEtaMin,
+                etaAt: bestEtaAt,
+                whenText,
+                orderedWorldDate: baseWorldDate,
+                eventSynced,
+                stage: 0
+              });
+            }
             data.cart = {};
             data.note = '';
             tab = 'orders';
@@ -828,8 +931,10 @@
             const leftCoins = payRes && payRes.economy ? payRes.economy.花园币 : (ctx.snapshot?.mvuStatus?.economy?.花园币 ?? '');
             if (!eventSynced) {
               ctx.showToast?.('蜜露速递 // 扣款成功，但事件写入失败：' + (evRes.error || '请确认已开启变量系统'));
+            } else if (activeOrder) {
+              ctx.showToast?.('蜜露速递 // 已合并至当前配送订单（' + whenText + '），本次扣 ' + total + ' 花园币' + (leftCoins !== '' ? ('（余额 ' + leftCoins + '）') : ''));
             } else {
-              ctx.showToast?.('蜜露速递 // 下单成功，预计约 ' + etaMin + ' 分钟后送达' + (etaAt ? ('（' + etaAt + '）') : '') + '，已扣 ' + total + ' 花园币' + (leftCoins !== '' ? ('（余额 ' + leftCoins + '）') : ''));
+              ctx.showToast?.('蜜露速递 // 下单成功，' + whenText + '，已扣 ' + total + ' 花园币' + (leftCoins !== '' ? ('（余额 ' + leftCoins + '）') : ''));
             }
           } finally {
             checkoutBusy = false;
