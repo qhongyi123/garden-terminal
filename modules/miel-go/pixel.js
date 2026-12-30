@@ -216,17 +216,46 @@
   }
   function play(canvas,state){
     if(!canvas||state==='exception')return;
-    if(state==='riding')canvas.style.imageRendering='pixelated';
+    const token=(canvas._mielPlayToken||0)+1;
+    canvas._mielPlayToken=token;
+    canvas.style.imageRendering=state==='riding'?'pixelated':'auto';
     const still=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const start=performance.now();
     function tick(){
+      if(!canvas.isConnected||canvas._mielPlayToken!==token)return;
       frame(canvas,state,1+Math.floor((performance.now()-start)/100));
-      if(!still&&canvas.isConnected)setTimeout(()=>{if(canvas.isConnected)tick();},100);
+      if(!still)setTimeout(()=>{if(canvas.isConnected&&canvas._mielPlayToken===token)tick();},100);
     }
     // The initial render may precede attachment to the HUD.
-    loadArt(state).then(()=>requestAnimationFrame(()=>{if(canvas.isConnected)tick();}))
-      .catch(()=>{if(canvas.isConnected)canvas.replaceWith('配送动画加载失败，请重新打开订单。');});
+    loadArt(state).then(()=>requestAnimationFrame(()=>{if(canvas.isConnected&&canvas._mielPlayToken===token)tick();}))
+      .catch(()=>{if(canvas.isConnected&&canvas._mielPlayToken===token)canvas.replaceWith('配送动画加载失败，请重新打开订单。');});
   }
-  window.MielPixel={frame,play};
+  function playLoop(canvas,states,intervalMs){
+    if(!canvas)return;
+    const list=Array.isArray(states)&&states.length?states:['cooking','riding','delivered'];
+    const stepMs=Math.max(400,Number(intervalMs)||2000);
+    const token=(canvas._mielPlayToken||0)+1;
+    canvas._mielPlayToken=token;
+    const still=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const start=performance.now();
+    let lastState='';
+    function tick(){
+      if(!canvas.isConnected||canvas._mielPlayToken!==token)return;
+      const elapsed=performance.now()-start;
+      const idx=Math.floor(elapsed/stepMs)%list.length;
+      const curState=list[idx];
+      if(curState!==lastState){
+        lastState=curState;
+        canvas.style.imageRendering=curState==='riding'?'pixelated':'auto';
+      }
+      const localT=1+Math.floor((elapsed%stepMs)/100);
+      frame(canvas,curState,localT);
+      if(!still)setTimeout(()=>{if(canvas.isConnected&&canvas._mielPlayToken===token)tick();},100);
+    }
+    Promise.all(list.map(s=>loadArt(s)))
+      .then(()=>requestAnimationFrame(()=>{if(canvas.isConnected&&canvas._mielPlayToken===token)tick();}))
+      .catch(()=>{if(canvas.isConnected&&canvas._mielPlayToken===token)canvas.replaceWith('配送动画加载失败，请重新打开订单。');});
+  }
+  window.MielPixel={frame,play,playLoop};
 })();
 

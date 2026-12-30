@@ -350,15 +350,86 @@
     }
 
     let current = 0;
-    const states = { cooking: '制作中', riding: '配送中', delivered: '已送达', exception: '订单已结束' };
     const getWorldDate = () => String((ctx.snapshot && ctx.snapshot.mvuStatus && ctx.snapshot.mvuStatus.world && ctx.snapshot.mvuStatus.world.date) || '').trim();
     const orderTiming = o => evalOrderTiming(getWorldDate(), o);
+    const formatHmOnly = (dateStr) => {
+      const m = String(dateStr || '').trim().match(/(\d{1,2})\s*[:：]\s*(\d{2})/);
+      return m ? (pad2(Number(m[1])) + ':' + m[2]) : '';
+    };
+    function computeTopDishes() {
+      const byName = new Map();
+      let validOrders = 0;
+      let totalServings = 0;
+      const addLine = (name, qty, foodId, orderIdx) => {
+        const cleanName = String(name || '').trim();
+        const n = Math.max(1, Number(qty) || 1);
+        if (!cleanName) return;
+        totalServings += n;
+        const matched = (foodId && findFood(foodId)) || FOODS.find(f => f.name === cleanName) || null;
+        const keyName = matched ? matched.name : cleanName;
+        const prev = byName.get(keyName);
+        if (prev) {
+          prev.qty += n;
+          if (!prev.food && matched) prev.food = matched;
+        } else {
+          byName.set(keyName, { name: keyName, qty: n, food: matched, firstSeen: orderIdx });
+        }
+      };
+      data.orders.forEach((o, orderIdx) => {
+        if (!o || o.delivery === 'cancelled') return;
+        validOrders += 1;
+        if (Array.isArray(o.lines) && o.lines.length) {
+          o.lines.forEach(ln => addLine(ln && ln.name, ln && ln.qty, ln && ln.id, orderIdx));
+        } else if (o.items) {
+          String(o.items).split(/[、,，]/).forEach(part => {
+            const p = part.trim();
+            if (!p) return;
+            const m = p.match(/^(.+?)\s*[×xX*]\s*(\d+)$/);
+            if (m) addLine(m[1], Number(m[2]), '', orderIdx);
+            else addLine(p, 1, '', orderIdx);
+          });
+        }
+      });
+      const ranked = Array.from(byName.values()).sort((a, b) => (b.qty - a.qty) || (a.firstSeen - b.firstSeen));
+      return {
+        validOrders,
+        totalServings,
+        uniqueCount: ranked.length,
+        top: ranked.slice(0, 3)
+      };
+    }
+    function renderTopDishesBoard() {
+      const stats = computeTopDishes();
+      const maxQty = stats.top.length ? stats.top[0].qty : 1;
+      const listHtml = stats.top.length
+        ? '<div class="mg-fav-list">' + stats.top.map((item, idx) => {
+            const pct = Math.max(18, Math.round((item.qty / maxQty) * 100));
+            const rankCls = idx === 0 ? ' is-top1' : (idx === 1 ? ' is-top2' : '');
+            const icoHtml = item.food
+              ? '<span class="mg-fav-ico" style="background:' + item.food.bg + '">' + art(item.food) + '</span>'
+              : '';
+            const inner = '<span class="mg-fav-rank">' + (idx + 1) + '</span>' + icoHtml +
+              '<span class="mg-fav-info">' +
+                '<span class="mg-fav-row"><span class="mg-fav-name">' + esc(item.name) + '</span><span class="mg-fav-qty">×' + item.qty + '</span></span>' +
+                '<span class="mg-fav-bar"><i style="width:' + pct + '%"></i></span>' +
+              '</span>';
+            if (item.food) {
+              return '<button type="button" class="mg-fav-item' + rankCls + '" data-mg="dish:' + esc(item.food.id) + '" title="查看「' + esc(item.name) + '」">' + inner + '</button>';
+            }
+            return '<button type="button" class="mg-fav-item' + rankCls + '" disabled>' + inner + '</button>';
+          }).join('') + '</div>'
+        : '<div class="mg-fav-empty">暂无点单记录<br>下单后自动统计常点美味</div>';
+      const footHtml = stats.uniqueCount
+        ? '<div class="mg-fav-foot"><span>已尝 ' + stats.uniqueCount + ' 款</span><span>累计 ' + stats.totalServings + ' 份</span></div>'
+        : '';
+      return '<aside class="mg-fav-board" aria-label="常点菜品记录">' +
+        '<div class="mg-fav-head"><strong>👑 常点美食</strong><span>' + stats.validOrders + ' 单</span></div>' +
+        listHtml + footHtml +
+      '</aside>';
+    }
     function orderView(o) {
       const t = orderTiming(o);
-      const special = t.visual === 'exception';
-      const scene = special
-        ? '<p role="status">' + esc(t.bannerText || '该订单已结束') + '</p>'
-        : '<canvas width="192" height="80" role="img" aria-label="' + esc(t.statusText) + '"></canvas>';
+      const scene = '<canvas width="192" height="80" role="img" aria-label="蜜露速递配送动画"></canvas>';
       const switcher = data.orders.length > 1 ? '<select aria-label="切换订单" id="mg-switch">' + data.orders.map((item, i) => {
         const it = orderTiming(item);
         return '<option value="' + i + '" ' + (i === current ? 'selected' : '') + '>#' + (data.orders.length - i) + ' · ' + esc(item.items.slice(0, 18)) + ' · ' + (item.stage === 2 ? '已评价' : it.statusText) + '</option>';
@@ -375,13 +446,13 @@
       } else {
         action = btn('cancelOrder:' + current, '取消订单', 'mg-outline');
       }
-      const etaLine = o.etaAt
-        ? ('预计送达　' + esc(o.etaAt) + '（下单约 ' + (o.etaMin || 30) + ' 分钟）')
-        : ('预计送达　约 ' + (o.etaMin || 30) + ' 分钟左右');
+      const etaHm = formatHmOnly(o.etaAt || o.whenText);
+      const etaMinVal = Number(o.etaMin) || 30;
+      const etaLine = etaHm
+        ? ('预计送达　' + esc(etaHm) + '（预计' + etaMinVal + '分钟）')
+        : ('预计送达　（预计' + etaMinVal + '分钟）');
       return '<div class="mg-track"><div class="mg-switcher"><strong>我的订单</strong>' + switcher + '</div>' +
-        (t.bannerText ? ('<div class="mg-event-banner ' + esc(t.bannerCls || '') + '">' + esc(t.bannerText) + '</div>') : '') +
-        '<div class="mg-pixels">' + scene + '</div>' +
-        '<div class="mg-progress">' + (special ? esc(t.statusText) : ['cooking', 'riding', 'delivered'].map((id, i) => '<span class="' + (id === t.visual ? 'current' : '') + '">' + (i + 1) + ' ' + states[id] + '</span>').join('')) + '</div>' +
+        '<div class="mg-order-stage">' + renderTopDishesBoard() + '<div class="mg-pixels">' + scene + '</div></div>' +
         '<article class="mg-order"><footer><b>' + esc(t.statusText) + '</b><small>订单 #' + (data.orders.length - current) + ' · ' + esc(o.time) + '</small></footer>' +
         '<h3>' + esc(o.items) + '</h3><p>' + etaLine + '</p><p>送至　' + esc(o.address) + '</p><p>备注　' + esc(o.note || '无') + '</p><footer>' + money(o.total) + action + '</footer>' +
         (o.review ? '<p>评价　' + esc(o.review) + '</p>' : '') + '</article></div>';
@@ -463,7 +534,13 @@
       root.innerHTML = bar + '<div class="mg-wrap">' + nav + '<div class="mg-area"><main>' + (detail ? btn('return', icon('back') + '返回', 'mg-return') : '') + body + '</main>' + (foot ? '<aside>' + foot + '</aside>' : '') + '</div></div>';
       root.classList.toggle('mg-filtered', !!q.trim() || floor !== '全部' || !!subCat || !!activeShop);
       const canvas = root.querySelector('.mg-pixels canvas');
-      if (canvas) window.MielPixel.play(canvas, orderTiming(data.orders[current]).visual);
+      if (canvas && window.MielPixel) {
+        if (typeof window.MielPixel.playLoop === 'function') {
+          window.MielPixel.playLoop(canvas, ['cooking', 'riding', 'delivered'], 2000);
+        } else {
+          window.MielPixel.play(canvas, orderTiming(data.orders[current]).visual);
+        }
+      }
       const picker = root.querySelector('#mg-switch');
       if (picker) picker.onchange = () => { current = Number(picker.value); draw(); };
       if (top) root.querySelector('main').scrollTop = top;
@@ -614,11 +691,13 @@
           }).catch((err) => ({ ok: false, error: (err && err.message) || '同步外卖事件失败' }));
           if (evRes && evRes.mvuStatus && ctx.snapshot) ctx.snapshot.mvuStatus = evRes.mvuStatus;
           const eventSynced = !(evRes && evRes.ok === false);
+          const orderLines = selected().map(f => ({ id: f.id, name: f.name, qty: data.cart[f.id] }));
           current = 0;
           data.orders.unshift({
             mvuId,
             delivery: 'cooking',
             items,
+            lines: orderLines,
             total,
             address: data.address,
             note: orderNote,
