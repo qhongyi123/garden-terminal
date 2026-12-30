@@ -135,9 +135,34 @@
       .trim();
   }
 
+  function repairJsonStrings(str) {
+    let out = '', inStr = false, esc = false;
+    for (let i = 0; i < str.length; i++) {
+      const ch = str[i];
+      if (inStr) {
+        if (esc) { out += ch; esc = false; continue; }
+        if (ch === '\\') { out += ch; esc = true; continue; }
+        if (ch === '"') { out += ch; inStr = false; continue; }
+        if (ch === '\n') { out += '\\n'; continue; }
+        if (ch === '\r') { out += '\\r'; continue; }
+        if (ch === '\t') { out += '\\t'; continue; }
+        if (ch.charCodeAt(0) < 0x20) continue;
+        out += ch;
+      } else {
+        if (ch === '"') inStr = true;
+        out += ch;
+      }
+    }
+    return out.replace(/,\s*([}\]])/g, '$1');
+  }
+
   function parseAIResponse(raw) {
     if (!raw) return null;
-    const tryParse = (s) => { try { return JSON.parse(s); } catch (_) { return null; } };
+    const tryParse = (s) => {
+      if (!s) return null;
+      try { return JSON.parse(s); } catch (_) {}
+      try { return JSON.parse(repairJsonStrings(s)); } catch (_) { return null; }
+    };
     let r = tryParse(raw);
     if (r) return r;
     const re = /```(?:json)?\s*([\s\S]*?)```/g;
@@ -147,7 +172,7 @@
     if (stripped !== raw) { r = tryParse(stripped); if (r) return r; }
     const b1 = extractBalancedJSON(raw);
     if (b1) { r = tryParse(b1); if (r) return r; }
-    if (stripped !== raw) { const b2 = extractBalancedJSON(stripped); if (b2) return r; }
+    if (stripped !== raw) { const b2 = extractBalancedJSON(stripped); if (b2) { r = tryParse(b2); if (r) return r; } }
     return null;
   }
 

@@ -132,10 +132,39 @@
       .trim();
   }
 
+  function repairJsonStrings(str) {
+    let out = '', inStr = false, esc = false;
+    for (let i = 0; i < str.length; i++) {
+      const ch = str[i];
+      if (inStr) {
+        if (esc) { out += ch; esc = false; continue; }
+        if (ch === '\\') { out += ch; esc = true; continue; }
+        if (ch === '"') { out += ch; inStr = false; continue; }
+        if (ch === '\n') { out += '\\n'; continue; }
+        if (ch === '\r') { out += '\\r'; continue; }
+        if (ch === '\t') { out += '\\t'; continue; }
+        const code = ch.charCodeAt(0);
+        if (code < 0x20) continue;
+        out += ch;
+      } else {
+        if (ch === '"') inStr = true;
+        out += ch;
+      }
+    }
+    return out.replace(/,\s*([}\]])/g, '$1');
+  }
+
+  function tryParseLenient(str) {
+    if (!str) return null;
+    try { return JSON.parse(str); } catch (_) {}
+    try { return JSON.parse(repairJsonStrings(str)); } catch (_) { return null; }
+  }
+
   function parseJsonSafe(raw) {
     const cleaned = stripThink(raw);
     if (!cleaned) return null;
-    try { return JSON.parse(cleaned); } catch (_) {}
+    const direct = tryParseLenient(cleaned);
+    if (direct) return direct;
     const start = cleaned.search(/[\{\[]/);
     if (start < 0) return null;
     const openCh = cleaned[start];
@@ -154,8 +183,9 @@
       else if (ch === closeCh) {
         depth--;
         if (depth === 0) {
-          const slice = cleaned.slice(start, i + 1).replace(/,\s*([}\]])/g, '$1');
-          try { return JSON.parse(slice); } catch (_) { return null; }
+          const slice = cleaned.slice(start, i + 1);
+          const parsed = tryParseLenient(slice);
+          if (parsed) return parsed;
         }
       }
     }
