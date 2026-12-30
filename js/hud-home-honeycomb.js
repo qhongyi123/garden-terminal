@@ -79,7 +79,7 @@
     let destroyed = false;
 
     const bubblesHtml = list.map((item, i) => {
-      const icoSrc = (assets.ICONS && assets.ICONS[item.icon]) || (assets.ICONS && assets.ICONS.ext) || '';
+      const icoSrc = (assets.ICONS && assets.ICONS[item.icon]) || (!(svgLib.ICONS && svgLib.ICONS[item.icon]) && assets.ICONS && assets.ICONS.ext) || '';
       const artHtml = icoSrc
         ? '<img src="' + icoSrc + '" alt="" draggable="false" aria-hidden="true">'
         : (svgLib.ICONS[item.icon] || svgLib.ICONS.ext || '◈');

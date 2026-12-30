@@ -37,7 +37,7 @@
     portalEl.innerHTML =
       '<div class="ef-stub-bg" aria-hidden="true">' + METEORS.map((m) => '<span class="gt-meteor ' + m.cls + '" style="--mx:' + m.mx + ';--my:' + m.my + ';--mlen:' + m.len + ';--mdur:' + m.dur + ';--mdel:' + m.del + '"></span>').join('') + '</div>' +
       '<div class="ef-stub-win mg-win" data-orientation="' + orient() + '"></div>';
-    mount(portalEl.querySelector('.mg-win'),ctx);
+    mount(portalEl.querySelector('.mg-win'), ctx);
     portalEl.addEventListener('click', (e) => { if (e.target === portalEl && (!window.LPHudBehavior || window.LPHudBehavior.isBackdropExitEnabled())) closeBack(); });
 
     document.body.appendChild(portalEl);
@@ -45,171 +45,469 @@
     enterTimer = setTimeout(() => { enterTimer = null; if (portalEl) portalEl.classList.remove('is-entering'); }, 460);
     if (typeof window !== 'undefined' && window.addEventListener) { window.addEventListener('resize', syncOrient, { passive: true }); window.addEventListener('orientationchange', syncOrient, { passive: true }); }
   }
-  const foods=[
-    ['红烧肉温泉蛋饭','一层食堂','主食',18,'酱香五花肉、温泉蛋和时蔬，配一碗热米饭。','#aa4322','#ffdb92'],
-    ['香草烤鸡饭','三层餐厅','主食',26,'迷迭香烤鸡配玉米粒和西兰花。','#d57b24','#ffe9b2'],
-    ['蜜桃乌龙','花冠茶铺','饮品',9,'清香乌龙，搭配白桃果肉与一片柠檬。','#f68b66','#ffded3'],
-    ['蜂蜜松饼','花冠茶铺','甜点',14,'两层现烤松饼，淋上金黄蜂蜜。','#ea8c22','#ffe8ad'],
-    ['番茄炖牛腩','一层食堂','主食',22,'番茄慢炖牛腩配香米饭。','#b73521','#ffd5b6'],
-    ['抹茶鲜奶','花冠茶铺','饮品',12,'抹茶与鲜奶分层，微甜。','#89b768','#e1efbd'],
-    ['南瓜浓汤','三层餐厅','轻食',16,'烤南瓜打成细蓉，点缀淡奶油。','#f59824','#ffdda5'],
-    ['莓果松饼','三层餐厅','甜点',19,'酸甜莓果酱配黄油松饼。','#d14d57','#ffd6db']
-  ].map(([name,shop,cat,price,desc,color,bg],id)=>({name,shop,cat,price,desc,color,bg,id}));
-  const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  const svg=(body,box='0 0 100 100')=>'<svg aria-hidden="true" viewBox="'+box+'">'+body+'</svg>';
-  const icons={
-    home:'M3 11L12 3l9 8v10h-6v-7H9v7H3Z',cart:'M2 4h3l3 12h11l3-9H6M10 20h.1m7 0h.1',
-    orders:'M5 3h14v19l-4-2-3 2-3-2-4 2ZM9 9h6m-6 5h5',me:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 8 0 0 1 16 0',
-    pin:'M12 22Q4 14 4 10a8 8 0 1 1 16 0q0 4-8 12ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
-    search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',back:'M15 4l-8 8 8 8'
-  };
-  const icon=k=>svg('<path d="'+icons[k]+'" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>','0 0 24 24');
-  const bee=svg('<g stroke="#562b14" stroke-width="3" stroke-linecap="round"><path fill="#fffcee" d="M63 39C48-7 97 4 71 39C109 10 103 60 69 53"/><path d="M25 37Q12 18 9 29M41 32Q37 12 31 18" fill="none"/><ellipse cx="50" cy="55" rx="37" ry="27" fill="#ffcb29"/><path fill="#562b14" d="M56 29Q72 52 58 81L66 79Q80 55 65 30M78 39Q84 56 76 74Q96 55 78 39"/><path d="M25 47v4m18-4v4m-14 7q5 6 10 0" fill="none"/><path d="M17 71Q37 79 56 69L61 76Q37 90 17 77Z" fill="#ff681a"/></g><circle cx="21" cy="56" r="3" fill="#fa8552"/>');
-  function art(f){
-    const c=f.color;
-    let body='';
-    if(f.id===1){
-      body='<ellipse cx="50" cy="60" rx="47" ry="26" fill="#fff"/><ellipse cx="45" cy="56" rx="34" ry="20" fill="#fff0be"/><path d="M52 42L76 18Q76 9 83 13Q93 18 84 24Q88 36 77 32L59 51" fill="#fff" stroke="#d99755" stroke-width="2"/><path d="M20 39Q37 23 57 30Q74 38 56 61Q30 81 16 59Q10 48 20 39" fill="#af4920"/><ellipse cx="38" cy="44" rx="24" ry="16" fill="#ee8726" transform="rotate(-23 38 44)"/><path d="M23 41l10 13m1-20 10 14m0-17 9 12" stroke="#a84a1f" stroke-width="4" stroke-linecap="round"/><g fill="#479844"><circle cx="71" cy="57" r="9"/><circle cx="80" cy="53" r="8"/><circle cx="76" cy="63" r="7"/></g><circle cx="55" cy="69" r="6" fill="#ec4027"/>';
-    }else if(f.id===4){
-      body='<rect x="2" y="44" width="96" height="13" rx="6" fill="#613a36"/><path d="M12 39H88V65Q87 86 50 86T12 65" fill="#97362a"/><ellipse cx="50" cy="41" rx="39" ry="22" fill="#552e32"/><ellipse cx="50" cy="41" rx="35" ry="18" fill="#e34a24"/>'+
-        [[29,37],[53,34],[43,49],[68,43]].map(([x,y])=>'<rect x="'+(x-8)+'" y="'+(y-7)+'" width="16" height="13" rx="4" fill="#872f1b"/><path d="M'+(x-5)+' '+(y-4)+'h9" stroke="#d17d44" stroke-width="3"/>').join('')+'<path d="M50 34Q28 31 39 19Q48 19 50 34Q55 14 69 20Q68 31 50 34" fill="#75ac35"/><path d="M21 65q23 14 57 0" stroke="#d76237" fill="none" stroke-width="5"/>';
-    }else if(f.id===5){
-      body='<path d="M68 39Q98 32 92 55Q88 69 67 67" stroke="white" fill="none" stroke-width="9"/><path d="M9 30H76V60Q75 84 43 84T9 60Z" fill="white"/><path d="M14 34H71V62Q44 54 14 66Z" fill="#82b757"/><ellipse cx="42" cy="31" rx="34" ry="14" fill="#fff"/><ellipse cx="42" cy="31" rx="29" ry="10" fill="#67983b"/><path d="M42 37Q12 24 38 26L42 30Q47 19 57 28Q57 32 42 37" fill="#fffde9"/><path d="M43 79Q41 60 25 65Q26 78 43 79Q63 79 61 63Q45 64 43 79" fill="#42793a"/>';
-    }else if(f.cat==='饮品'){
-      body='<path d="M53 42L63 5" stroke="#865431" stroke-width="5"/><path fill="white" d="M23 22H77L70 87H30Z"/><path fill="'+c+'" d="M28 33Q48 41 72 32L67 77Q45 68 33 79Z"/><rect x="19" y="20" width="62" height="8" rx="4" fill="#fff9ed"/><circle cx="50" cy="54" r="14" fill="#fff5cb"/><path d="M50 45Q34 63 50 63Q66 63 50 45" fill="#ffac19"/>';
-    }else if(f.cat==='甜点'){
-      body='<ellipse cx="50" cy="65" rx="47" ry="23" fill="white"/>'+[57,44,31].map(y=>'<rect x="13" y="'+y+'" width="74" height="22" rx="11" fill="#bd6322"/><ellipse cx="50" cy="'+y+'" rx="37" ry="13" fill="#ffc358"/>').join('')+'<path fill="'+c+'" d="M21 30Q48 12 78 30Q80 37 68 38V59Q62 69 59 59V40Q45 36 40 42V50Q35 55 32 48V38Z"/><rect x="39" y="23" width="21" height="11" rx="3" fill="#fff2a1"/>';
-    }else{
-      body='<path fill="#f5e4cb" d="M5 43Q12 88 50 88Q88 88 95 43"/><path fill="#fff" d="M5 43Q9 75 51 78Q90 76 95 43"/><ellipse cx="50" cy="43" rx="46" ry="25" fill="white"/><ellipse cx="50" cy="43" rx="41" ry="21" fill="'+(f.cat==='轻食'?c:'#ffebbf')+'"/>';
-      if(f.cat==='主食')body+=[[26,34],[46,27],[24,49],[42,47],[55,56]].map(([x,y])=>'<g transform="translate('+x+' '+y+') rotate(-15)"><rect x="-10" y="-9" width="22" height="17" rx="5" fill="'+c+'"/><path d="M-7-4h12" stroke="#ffb16a" stroke-width="3"/></g>').join('')+'<path fill="#fffdf6" d="M49 29Q48 11 64 16Q81 14 84 32Q79 44 63 43Q43 41 49 29"/><circle cx="66" cy="29" r="10" fill="#ffae0a"/><circle cx="64" cy="26" r="3" fill="#ffe177"/>';
-      else body+='<path d="M50 43q14 0 5 5t-18-3q-8-12 18-13t18 17" fill="none" stroke="white" stroke-width="3"/>';
-      body+='<path d="M72 56Q53 42 71 43Q75 31 80 45Q96 45 72 56" fill="#619e37"/><path d="M19 68q29 20 62 0" fill="none" stroke="#ff8e29" stroke-width="3"/>';
-    }
-    if(f.id===7)body+='<ellipse cx="48" cy="26" rx="20" ry="9" fill="#fff9ef"/><circle cx="34" cy="24" r="7" fill="#433d79"/><circle cx="58" cy="25" r="7" fill="#60498e"/><path d="M38 20Q48 4 60 18L49 32Z" fill="#ee374f"/><path d="M49 17Q28 6 43 6L49 12Q65 0 61 10Z" fill="#58922d"/>';
-    if(f.id===2)body+='<circle cx="69" cy="23" r="14" fill="#ffae2d"/><circle cx="69" cy="23" r="11" fill="#fff8ad"/><path d="M69 12v22M58 23h22M61 15l16 16M61 31l16-16" stroke="#ffba32" stroke-width="2"/>';
-    return svg('<ellipse cx="50" cy="84" rx="36" ry="6" fill="#883d101e"/>'+body);
-  }
-  function mount(root,ctx){
-    const vars=ctx.globals,key='mielGo.preview.v1';
-    const data=vars?.get(key)||{cart:{},orders:[],address:'',note:'',favorites:[]};
-    let tab='home',cat='全部',q='',detail=null,score=5,review='';
-    const btn=(k,label,cls='')=>'<button type="button" class="'+cls+'" data-mg="'+k+'">'+label+'</button>';
-    const pic=f=>'<span class="mg-pic" style="background:'+f.bg+'">'+art(f)+'</span>';
-    const money=n=>'<b class="mg-price">'+n+' <small>花园币</small></b>';
-    const qty=f=>'<div class="mg-step">'+(data.cart[f.id]?btn('minus:'+f.id,'−')+'<strong>'+data.cart[f.id]+'</strong>':'')+btn('plus:'+f.id,'＋')+'</div>';
-    const selected=()=>foods.filter(f=>data.cart[f.id]);
-    const address=()=>btn('address',icon('pin')+'<span>'+esc(data.address||'设置送餐地址')+'</span> ›','mg-place');
-    const save=async()=>{
-      try{if(await vars?.set(key,data))return;}catch(_){}
-      if(root.isConnected)ctx.showToast?.('本次修改未能持久保存');
-    };
-    const tabs={home:'点餐',cart:'购物车',orders:'订单',me:'我的'};
-    function list(){
-      const matches=foods.filter(f=>(cat==='全部'||cat===f.cat||(cat==='收藏'&&data.favorites.includes(f.id)))&&(f.name+f.shop+f.desc).includes(q.trim()));
-      return matches.map(f=>'<article>'+btn('dish:'+f.id,pic(f)+'<span><strong>'+f.name+'</strong><small>'+f.shop+'</small></span>','mg-food')+'<footer>'+money(f.price)+qty(f)+'</footer></article>').join('')||'<p class="mg-empty">没找到符合条件的餐品</p>';
-    }
-    let current=0;
-    // Delivery state is independent of receipt/review. Set delivery to exception with exceptionMessage to suspend normal actions.
-    const states={cooking:'制作中',riding:'配送中',delivered:'已送达',exception:'配送出现特殊状况'};
-    const status=o=>Object.hasOwn(states,o.delivery)?o.delivery:o.stage?'delivered':'riding';
-    function orderView(o){
-      const state=status(o),special=state==='exception';
-      const scene=special?'<p role="status">'+esc(o.exceptionMessage||'等待配送信息更新')+'</p>':
-        '<canvas width="192" height="80" role="img" aria-label="'+states[state]+'"></canvas>';
-      const switcher=data.orders.length>1?'<select aria-label="切换订单" id="mg-switch">'+data.orders.map((item,i)=>
-        '<option value="'+i+'" '+(i===current?'selected':'')+'>#'+(data.orders.length-i)+' · '+esc(item.items.slice(0,18))+' · '+(item.stage===2?'已评价':states[status(item)])+'</option>').join('')+'</select>':'';
-      const action=special?'':state==='cooking'?btn('dispatch','模拟出发','mg-go'):state==='riding'?btn('deliver','模拟送达','mg-go'):
-        !o.stage?btn('receive:'+current,'确认收货','mg-go'):o.stage===1?btn('rate:'+current,'评价餐品','mg-go'):'<b>已评价　'+'★'.repeat(o.score)+'</b>';
-      return '<div class="mg-track"><div class="mg-switcher"><strong>我的订单</strong>'+switcher+'</div><div class="mg-pixels">'+scene+'</div>'+
-        '<div class="mg-progress">'+(special?states.exception:['cooking','riding','delivered'].map((id,i)=>'<span class="'+(id===state?'current':'')+'">'+(i+1)+' '+states[id]+'</span>').join(''))+'</div>'+
-        '<article class="mg-order"><footer><b>'+states[state]+'</b><small>模拟订单 #'+(data.orders.length-current)+' · '+esc(o.time)+'</small></footer>'+
-        '<h3>'+esc(o.items)+'</h3><p>送至　'+esc(o.address)+'</p><p>备注　'+esc(o.note||'无')+'</p><footer>'+money(o.total)+action+'</footer>'+
-        (o.review?'<p>评价　'+esc(o.review)+'</p>':'')+'</article></div>';
-    }
-    function draw(keep=false){
-      const top=keep?root.querySelector('main')?.scrollTop:0;
-      const count=selected().reduce((n,f)=>n+data.cart[f.id],0);
-      const total=selected().reduce((n,f)=>n+data.cart[f.id]*f.price,0);
-      const bar='<header><strong>'+bee+'蜜露速递 <small>MIEL GO</small></strong>'+btn('exit','返回主界面')+'</header>';
-      const nav='<nav>'+Object.entries(tabs).map(([k,v])=>btn(k,icon(k)+v+(k==='cart'&&count?'<i>'+count+'</i>':''),k===tab?'active':'')).join('')+'</nav>';
-      let body='',foot='';
-      if(detail==='address'){
-        body='<h2>送餐地址</h2><label>花园内的配送地点<input maxlength="60" id="mg-location" placeholder="例如 花冠层第三宿舍" value="'+esc(data.address)+'"></label><div class="mg-chips">'+['花冠层第三宿舍','巡防署大厅','温室东门'].map((v,i)=>btn('loc:'+i,v)).join('')+'</div>'+btn('saveAddress','保存地址','mg-go');
-      }else if(detail?.startsWith('dish:')){
-        const f=foods[+detail.split(':')[1]];
-        body='<div class="mg-detail">'+pic(f)+'<h2>'+f.name+'</h2><small>'+f.shop+'</small><p>'+f.desc+'</p>'+btn('favorite:'+f.id,data.favorites.includes(f.id)?'★ 已收藏':'☆ 收藏餐品','mg-outline')+'<footer>'+money(f.price)+qty(f)+'</footer></div>';
-        if(count)foot=btn('cart','查看购物车 · '+count+' 份','mg-go');
-      }else if(detail?.startsWith('rate:')){
-        const order=data.orders[+detail.split(':')[1]];
-        body='<h2>评价餐品</h2><p>'+esc(order.items)+'</p><div class="mg-stars">'+[1,2,3,4,5].map(i=>btn('score:'+i,i<=score?'★':'☆')).join('')+'</div><textarea id="mg-review" maxlength="240" placeholder="这餐吃得怎么样？">'+esc(review)+'</textarea>'+btn('submit','提交评价','mg-go');
-      }else if(tab==='home'){
-        body='<div class="mg-tools">'+address()+'<label>'+icon('search')+'<input id="mg-search" type="search" placeholder="搜索餐品、店铺" value="'+esc(q)+'"></label></div>'+
-          btn('dish:0','<span><small>蜜露之馆　/　一层食堂</small><strong>红烧肉温泉蛋饭</strong><em>今日推荐　18 花园币 ›</em></span>'+art(foods[0]),'mg-hero')+
-          '<div class="mg-chips">'+['全部','主食','轻食','甜点','饮品','收藏'].map(c=>btn('cat:'+c,c,c===cat?'on':'')).join('')+'</div><div class="mg-grid">'+list()+'</div>';
-      }else if(tab==='cart'){
-        body='<h2>购物车</h2>'+(!count?'<div class="mg-empty">'+bee+'还没有选好餐品'+btn('home','去点餐','mg-outline')+'</div>':
-          address()+selected().map(f=>'<div class="mg-line">'+pic(f)+'<span>'+f.name+money(f.price*data.cart[f.id])+'</span>'+qty(f)+'</div>').join('')+
-          '<label>订单备注<input id="mg-note" maxlength="100" value="'+esc(data.note)+'" placeholder="口味偏好、配送说明"></label><p>界面体验 · 不扣花园币，不影响正文</p>');
-        if(count)foot='<strong>共 '+count+' 份<br>'+money(total)+'</strong>'+btn('checkout',data.address?'模拟下单':'填写地址','mg-go');
-      }else if(tab==='orders'){
-        body=data.orders.length?orderView(data.orders[current]):'<h2>我的订单</h2><div class="mg-empty">'+bee+'暂无订单'+btn('home','去点餐','mg-outline')+'</div>';
-      }else{
-        body='<h2>我的</h2><div class="mg-user">'+bee+esc(ctx.snapshot?.userName||'巡防官')+'</div>'+address()+btn('saved','收藏餐品　'+data.favorites.length+' ›','mg-row')+btn('orders','历史订单　'+data.orders.length+' ›','mg-row');
+
+  const BASE_ADDR = {
+    地表: {
+      label: '地表',
+      zones: {
+        地表接待处: { label: '地表接待处', needDetail: false, spots: [] }
       }
-      root.innerHTML=bar+'<div class="mg-wrap">'+nav+'<div class="mg-area"><main>'+(detail?btn('return',icon('back')+'返回','mg-return'):'')+body+'</main>'+(foot?'<aside>'+foot+'</aside>':'')+'</div></div>';
-      root.classList.toggle('mg-filtered',!!q.trim()||cat!=='全部');
-      const canvas=root.querySelector('.mg-pixels canvas');
-      if(canvas)window.MielPixel.play(canvas,status(data.orders[current]));
-      const picker=root.querySelector('#mg-switch');
-      if(picker)picker.onchange=()=>{current=Number(picker.value);draw();};
-      if(top)root.querySelector('main').scrollTop=top;
-    }
-    root.oninput=ev=>{
-      const {id,value}=ev.target;
-      if(id==='mg-search'){q=value;root.classList.toggle('mg-filtered',!!q.trim()||cat!=='全部');root.querySelector('.mg-grid').innerHTML=list();}
-      if(id==='mg-note'){data.note=value;save();}
-      if(id==='mg-review')review=value;
-    };
-    root.onclick=ev=>{
-      const b=ev.target.closest('[data-mg]');
-      if(!b)return;
-      const action=b.dataset.mg,[k,v]=action.split(':'),i=Number(v);
-      let keep=false,changed=false;
-      if(k==='exit')return closeBack();
-      if(Object.hasOwn(tabs,k)){tab=k;detail=null;}
-      else if(k==='return')detail=null;
-      else if(k==='cat'){cat=v;}
-      else if(k==='saved'){cat='收藏';q='';tab='home';}
-      else if(k==='dish'||k==='address'||k==='rate'){detail=action;score=5;review='';}
-      else if(k==='loc'){root.querySelector('#mg-location').value=b.textContent;return;}
-      else if(k==='saveAddress'){
-        const input=root.querySelector('#mg-location');
-        if(!input.value.trim()){input.focus();return;}
-        data.address=input.value.trim();detail=null;changed=true;
-      }else if(k==='favorite'){
-        data.favorites=data.favorites.includes(i)?data.favorites.filter(id=>id!==i):[i,...data.favorites];changed=keep=true;
-      }else if(k==='plus'||k==='minus'){
-        const n=Math.min(99,(data.cart[i]||0)+(k==='plus'?1:-1));
-        if(n>0)data.cart[i]=n;else delete data.cart[i];
-        changed=keep=true;
-      }else if(k==='checkout'){
-        if(!data.address)detail='address';
-        else if(selected().length){
-          const items=selected().map(f=>f.name+' × '+data.cart[f.id]).join('、');
-          const total=selected().reduce((n,f)=>n+f.price*data.cart[f.id],0);
-          current=0;data.orders.unshift({delivery:'cooking',items,total,address:data.address,note:data.note,time:new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}),stage:0});
-          data.cart={};data.note='';tab='orders';changed=true;
+    },
+    地下: {
+      label: '地下',
+      zones: {
+        花冠层: {
+          label: '花冠层',
+          needDetail: true,
+          spots: ['花苞之巢', '园丁之家', '知海之庭', '滋养院', '蜜露之馆', '割麦小屋', '丰收之厅', '永不凋谢的乐园', '静默病房']
+        },
+        花萼层: {
+          label: '花萼层',
+          needDetail: true,
+          spots: ['中央大厅', '高层办公室', '后勤与维护区', '中央情报分析所', '综合职能区']
         }
-      }else if(k==='dispatch'||k==='deliver'){
-        data.orders[current].delivery=k==='dispatch'?'riding':'delivered';changed=keep=true;
-      }else if(k==='receive'){data.orders[i].stage=1;changed=keep=true;}
-      else if(k==='score'){score=i;keep=true;}
-      else if(k==='submit'){
-        Object.assign(data.orders[Number(detail.split(':')[1])],{stage:2,score,review});
-        detail=null;changed=true;
+      }
+    }
+  };
+
+  const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const svg = (body, box = '0 0 100 100') => '<svg aria-hidden="true" viewBox="' + box + '">' + body + '</svg>';
+  const icons = {
+    home: 'M3 11L12 3l9 8v10h-6v-7H9v7H3Z',
+    cart: 'M2 4h3l3 12h11l3-9H6M10 20h.1m7 0h.1',
+    orders: 'M5 3h14v19l-4-2-3 2-3-2-4 2ZM9 9h6m-6 5h5',
+    me: 'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 8 0 0 1 16 0',
+    pin: 'M12 22Q4 14 4 10a8 8 0 1 1 16 0q0 4-8 12ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+    search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
+    back: 'M15 4l-8 8 8 8'
+  };
+  const icon = k => svg('<path d="' + icons[k] + '" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>', '0 0 24 24');
+  const bee = svg('<g stroke="#562b14" stroke-width="3" stroke-linecap="round"><path fill="#fffcee" d="M63 39C48-7 97 4 71 39C109 10 103 60 69 53"/><path d="M25 37Q12 18 9 29M41 32Q37 12 31 18" fill="none"/><ellipse cx="50" cy="55" rx="37" ry="27" fill="#ffcb29"/><path fill="#562b14" d="M56 29Q72 52 58 81L66 79Q80 55 65 30M78 39Q84 56 76 74Q96 55 78 39"/><path d="M25 47v4m18-4v4m-14 7q5 6 10 0" fill="none"/><path d="M17 71Q37 79 56 69L61 76Q37 90 17 77Z" fill="#ff681a"/></g><circle cx="21" cy="56" r="3" fill="#fa8552"/>');
+
+  function mount(root, ctx) {
+    const M = window.LPMielGoMenu || {};
+    const FLOORS = M.FLOORS || ['全部', '食堂一楼', '食堂二楼', '食堂三楼'];
+    const SUB_CATS = M.SUB_CATS || ['主食', '轻食', '甜点', '饮品', '收藏'];
+    const SHOPS = M.SHOPS || [];
+    const FOODS = M.FOODS || [];
+    const BOOKING_TYPES = M.BOOKING_TYPES || [];
+    const art = f => (M.renderDishArt ? M.renderDishArt(f) : '');
+    const shopArt = s => (M.renderShopArt ? M.renderShopArt(s) : '');
+    const findFood = id => FOODS.find(f => f.id === id);
+    const findShop = id => SHOPS.find(s => s.id === id);
+    const validIds = new Set(FOODS.map(f => f.id));
+
+    const vars = ctx.globals, key = 'mielGo.preview.v1';
+    const data = vars?.get(key) || { cart: {}, orders: [], reservations: [], address: '', addressParts: null, note: '', favorites: [] };
+    if (!data.cart || typeof data.cart !== 'object') data.cart = {};
+    Object.keys(data.cart).forEach(k => { if (!validIds.has(k)) delete data.cart[k]; });
+    data.favorites = Array.isArray(data.favorites) ? data.favorites.filter(id => validIds.has(id)) : [];
+    if (!Array.isArray(data.orders)) data.orders = [];
+    if (!Array.isArray(data.reservations)) data.reservations = [];
+
+    let tab = 'home', floor = '全部', subCat = '', activeShop = '', q = '', detail = null, score = 5, review = '';
+    let addrDraft = { level1: '', level2: '', level3: '' };
+    let bookingDraft = { serviceId: (BOOKING_TYPES[0] && BOOKING_TYPES[0].id) || 'private-dinner', slot: '今晚 19:00', guests: 2, note: '' };
+
+    const initAddrDraft = () => {
+      const p = data.addressParts;
+      if (p && BASE_ADDR[p.level1]) {
+        const z = BASE_ADDR[p.level1].zones[p.level2] ? p.level2 : '';
+        addrDraft = { level1: p.level1, level2: z, level3: String(p.level3 || '') };
+        return;
+      }
+      addrDraft = { level1: '', level2: '', level3: '' };
+    };
+    const buildAddrText = (d) => {
+      if (!d.level1 || !BASE_ADDR[d.level1]) return '';
+      const zoneObj = BASE_ADDR[d.level1].zones[d.level2];
+      if (!zoneObj) return '';
+      if (!zoneObj.needDetail) return d.level1 + ' · ' + d.level2;
+      const loc = String(d.level3 || '').trim();
+      return loc ? (d.level1 + ' · ' + d.level2 + ' · ' + loc) : '';
+    };
+
+    const btn = (k, label, cls = '') => '<button type="button" class="' + cls + '" data-mg="' + k + '">' + label + '</button>';
+    const pic = f => '<span class="mg-pic" style="background:' + f.bg + '">' + art(f) + '</span>';
+    const money = n => '<b class="mg-price">' + n + ' <small>花园币</small></b>';
+    const qty = f => '<div class="mg-step">' + (data.cart[f.id] ? btn('minus:' + f.id, '−') + '<strong>' + data.cart[f.id] + '</strong>' : '') + btn('plus:' + f.id, '＋') + '</div>';
+    const selected = () => FOODS.filter(f => data.cart[f.id]);
+    const address = () => btn('address', icon('pin') + '<span>' + esc(data.address || '设置送餐地址（仅限花园基地）') + '</span> ›', 'mg-place');
+    const save = async () => {
+      try { if (await vars?.set(key, data)) return; } catch (_) {}
+      if (root.isConnected) ctx.showToast?.('本次修改未能持久保存');
+    };
+    const tabs = { home: '点餐', cart: '购物车', orders: '订单', me: '我的' };
+
+    function renderDishCards(items) {
+      return items.map(f => {
+        const isFav = data.favorites.includes(f.id);
+        return '<article class="mg-dish-card">' +
+          '<button type="button" class="mg-fav-corner' + (isFav ? ' is-fav' : '') + '" data-mg="favorite:' + esc(f.id) + '" title="' + (isFav ? '取消收藏' : '收藏餐品') + '" aria-label="' + (isFav ? '取消收藏' : '收藏餐品') + '">' + (isFav ? '★' : '☆') + '</button>' +
+          btn('dish:' + f.id,
+            pic(f) +
+            '<span><strong>' + esc(f.name) + (f.isLsp ? ' <em class="mg-lsp-tag">LSP</em>' : '') + '</strong>' +
+            '<small>' + esc(f.shop) + '</small></span>',
+            'mg-food') +
+          '<footer>' + money(f.price) + qty(f) + '</footer>' +
+        '</article>';
+      }).join('') || '<p class="mg-empty">没找到符合条件的餐品</p>';
+    }
+
+    function filterFoods() {
+      const kw = q.trim();
+      return FOODS.filter(f => {
+        if (floor !== '全部' && f.floor !== floor) return false;
+        if (floor === '食堂二楼' && activeShop && f.shopId !== activeShop) return false;
+        if (subCat === '收藏' && !data.favorites.includes(f.id)) return false;
+        if (subCat && subCat !== '收藏' && f.cat !== subCat) return false;
+        if (!kw) return true;
+        return (f.name + f.shop + f.floor + f.cat + f.desc).includes(kw);
+      });
+    }
+
+    function renderFloor2Content() {
+      const kw = q.trim();
+      if (activeShop) {
+        const s = findShop(activeShop);
+        if (s) {
+          const items = filterFoods();
+          return '<div class="mg-shop-banner">' +
+            btn('shopBack', icon('back') + '返回二楼店铺', 'mg-outline') +
+            '<div class="mg-shop-banner-main">' +
+              '<span class="mg-shop-ico" style="background:' + s.bg + '">' + shopArt(s) + '</span>' +
+              '<div class="mg-shop-meta">' +
+                '<div class="mg-shop-head"><strong>' + esc(s.name) + '</strong><span class="mg-shop-badge' + (s.isLsp ? ' is-lsp' : '') + '">' + esc(s.badge) + '</span></div>' +
+                '<p>' + esc(s.desc) + '</p>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="mg-grid">' + renderDishCards(items) + '</div>';
+        }
+      }
+      if (!kw) {
+        return '<div class="mg-shop-grid">' + SHOPS.map(s => {
+          const shopFoods = FOODS.filter(f => f.shopId === s.id);
+          const minPrice = shopFoods.length ? Math.min(...shopFoods.map(f => f.price)) : 0;
+          return '<button type="button" class="mg-shop-card" data-mg="shop:' + esc(s.id) + '">' +
+            '<span class="mg-shop-ico" style="background:' + s.bg + '">' + shopArt(s) + '</span>' +
+            '<div class="mg-shop-meta">' +
+              '<div class="mg-shop-head"><strong>' + esc(s.name) + '</strong><span class="mg-shop-badge' + (s.isLsp ? ' is-lsp' : '') + '">' + esc(s.badge) + '</span></div>' +
+              '<p>' + esc(s.desc) + '</p>' +
+              '<small>' + shopFoods.length + ' 款招牌 · ' + minPrice + ' 花园币起 ›</small>' +
+            '</div>' +
+          '</button>';
+        }).join('') + '</div>';
+      }
+      const shopBar = '<div class="mg-shop-strip">' + SHOPS.map(s => btn('shop:' + s.id, esc(s.name), 'mg-outline')).join('') + '</div>';
+      return shopBar + '<div class="mg-grid">' + renderDishCards(filterFoods()) + '</div>';
+    }
+
+    function renderFloor3Entry() {
+      const listHtml = data.reservations.length
+        ? '<div class="mg-l3-list"><h3>我的三楼预约 (' + data.reservations.length + ')</h3>' +
+            data.reservations.map((r, idx) =>
+              '<div class="mg-res-item">' +
+                '<div><strong>' + esc(r.serviceName) + '</strong>' +
+                '<small>' + esc(r.slot) + ' · ' + esc(r.guests) + ' 位' + (r.note ? ' · 备注：' + esc(r.note) : '') + '</small></div>' +
+                btn('cancelBooking:' + idx, '取消预约', 'mg-outline') +
+              '</div>'
+            ).join('') +
+          '</div>'
+        : '';
+      return '<section class="mg-l3-card">' +
+        '<div class="mg-l3-entry">' +
+          '<span class="mg-shop-badge is-lsp">蜜露私享阁 · 仅限预约</span>' +
+          '<h2>食堂三楼 · 专属服务预约</h2>' +
+          '<p>三楼为高阶私密包间与定制服务区域，不提供外卖配送。可提前预约私密包间晚宴、小队庆功长桌席、专属侍应陪餐或定制滋补私宴。</p>' +
+          btn('openBooking', '立即预约三楼服务 ›', 'mg-go') +
+        '</div>' +
+        listHtml +
+      '</section>';
+    }
+
+    function renderBookingForm() {
+      const slots = ['今晚 19:00', '今晚 21:00', '明日午间 12:30', '明日晚间 19:30'];
+      return '<h2>三楼服务预约</h2>' +
+        '<div class="mg-addr-card">' +
+          '<div class="mg-addr-step">' +
+            '<div class="mg-addr-lbl">1. 选择预约服务项目</div>' +
+            '<div class="mg-booking-opts">' +
+              BOOKING_TYPES.map(b =>
+                '<button type="button" class="mg-booking-opt' + (bookingDraft.serviceId === b.id ? ' on' : '') + '" data-mg="bkSvc:' + esc(b.id) + '">' +
+                  '<div class="mg-shop-head"><strong>' + esc(b.name) + '</strong><small>' + esc(b.priceHint) + '</small></div>' +
+                  '<p>' + esc(b.desc) + '</p>' +
+                '</button>'
+              ).join('') +
+            '</div>' +
+          '</div>' +
+          '<div class="mg-addr-step">' +
+            '<div class="mg-addr-lbl">2. 选择到店时段</div>' +
+            '<div class="mg-chips">' + slots.map(s => btn('bkSlot:' + s, s, bookingDraft.slot === s ? 'on' : '')).join('') + '</div>' +
+            '<input id="mg-bk-slot" maxlength="30" placeholder="可自定义预约时段" value="' + esc(bookingDraft.slot) + '">' +
+          '</div>' +
+          '<div class="mg-addr-step">' +
+            '<div class="mg-addr-lbl">3. 到店人数与补充备注</div>' +
+            '<div class="mg-bk-guests"><span>预约人数</span><div class="mg-step">' +
+              btn('bkGuest:-1', '−') + '<strong>' + bookingDraft.guests + ' 位</strong>' + btn('bkGuest:1', '＋') +
+            '</div></div>' +
+            '<textarea id="mg-bk-note" maxlength="160" placeholder="忌口、偏好包间、是否需要 LSP 佐餐或指定侍应风格…">' + esc(bookingDraft.note) + '</textarea>' +
+          '</div>' +
+        '</div>' +
+        btn('submitBooking', '确认提交三楼预约', 'mg-go');
+    }
+
+    let current = 0;
+    const states = { cooking: '制作中', riding: '配送中', delivered: '已送达', exception: '配送出现特殊状况' };
+    const status = o => Object.hasOwn(states, o.delivery) ? o.delivery : o.stage ? 'delivered' : 'riding';
+    function orderView(o) {
+      const state = status(o), special = state === 'exception';
+      const scene = special ? '<p role="status">' + esc(o.exceptionMessage || '等待配送信息更新') + '</p>' :
+        '<canvas width="192" height="80" role="img" aria-label="' + states[state] + '"></canvas>';
+      const switcher = data.orders.length > 1 ? '<select aria-label="切换订单" id="mg-switch">' + data.orders.map((item, i) =>
+        '<option value="' + i + '" ' + (i === current ? 'selected' : '') + '>#' + (data.orders.length - i) + ' · ' + esc(item.items.slice(0, 18)) + ' · ' + (item.stage === 2 ? '已评价' : states[status(item)]) + '</option>').join('') + '</select>' : '';
+      const action = special ? '' : state === 'cooking' ? btn('dispatch', '模拟出发', 'mg-go') : state === 'riding' ? btn('deliver', '模拟送达', 'mg-go') :
+        !o.stage ? btn('receive:' + current, '确认收货', 'mg-go') : o.stage === 1 ? btn('rate:' + current, '评价餐品', 'mg-go') : '<b>已评价　' + '★'.repeat(o.score) + '</b>';
+      return '<div class="mg-track"><div class="mg-switcher"><strong>我的订单</strong>' + switcher + '</div><div class="mg-pixels">' + scene + '</div>' +
+        '<div class="mg-progress">' + (special ? states.exception : ['cooking', 'riding', 'delivered'].map((id, i) => '<span class="' + (id === state ? 'current' : '') + '">' + (i + 1) + ' ' + states[id] + '</span>').join('')) + '</div>' +
+        '<article class="mg-order"><footer><b>' + states[state] + '</b><small>模拟订单 #' + (data.orders.length - current) + ' · ' + esc(o.time) + '</small></footer>' +
+        '<h3>' + esc(o.items) + '</h3><p>送至　' + esc(o.address) + '</p><p>备注　' + esc(o.note || '无') + '</p><footer>' + money(o.total) + action + '</footer>' +
+        (o.review ? '<p>评价　' + esc(o.review) + '</p>' : '') + '</article></div>';
+    }
+
+    function draw(keep = false) {
+      const top = keep ? root.querySelector('main')?.scrollTop : 0;
+      const count = selected().reduce((n, f) => n + data.cart[f.id], 0);
+      const total = selected().reduce((n, f) => n + data.cart[f.id] * f.price, 0);
+      const bar = '<header><strong>' + bee + '蜜露速递 <small>MIEL GO</small></strong>' + btn('exit', '返回主界面') + '</header>';
+      const nav = '<nav>' + Object.entries(tabs).map(([k, v]) => btn(k, icon(k) + v + (k === 'cart' && count ? '<i>' + count + '</i>' : ''), k === tab ? 'active' : '')).join('') + '</nav>';
+      let body = '', foot = '';
+      if (detail === 'address') {
+        const lv1Obj = BASE_ADDR[addrDraft.level1] || null;
+        const lv2Obj = lv1Obj && lv1Obj.zones[addrDraft.level2] || null;
+        const previewAddr = buildAddrText(addrDraft);
+        const lv1Html = '<div class="mg-addr-step"><div class="mg-addr-lbl">1. 选择区域层级（仅限花园基地，最远至地表接待处）</div><div class="mg-chips">'
+          + Object.keys(BASE_ADDR).map(k => btn('addr1:' + k, k, addrDraft.level1 === k ? 'on' : '')).join('')
+          + '</div></div>';
+        const lv2Html = lv1Obj
+          ? ('<div class="mg-addr-step"><div class="mg-addr-lbl">2. 选择' + esc(addrDraft.level1) + '层区</div><div class="mg-chips">'
+            + Object.keys(lv1Obj.zones).map(z => btn('addr2:' + z, z, addrDraft.level2 === z ? 'on' : '')).join('')
+            + '</div></div>')
+          : '';
+        const lv3Html = (lv2Obj && lv2Obj.needDetail)
+          ? ('<div class="mg-addr-step"><div class="mg-addr-lbl">3. 选择或填写' + esc(addrDraft.level2) + '具体地点</div>'
+            + '<div class="mg-chips is-spots">' + lv2Obj.spots.map(s => btn('addr3:' + s, s, addrDraft.level3 === s ? 'on' : '')).join('') + '</div>'
+            + '<label>具体位置 / 房间号<input maxlength="40" id="mg-addr-detail" placeholder="例如 ' + esc(lv2Obj.spots[0] || '具体地点') + '（可补充房号）" value="' + esc(addrDraft.level3) + '"></label></div>')
+          : '';
+        body = '<h2>送餐地址</h2><div class="mg-addr-card">' + lv1Html + lv2Html + lv3Html
+          + '<div class="mg-addr-preview"><span>配送至：</span><strong>' + esc(previewAddr || '请按层级选择基地内地址') + '</strong></div></div>'
+          + btn('saveAddress', '保存地址', 'mg-go');
+      } else if (detail === 'booking') {
+        body = renderBookingForm();
+      } else if (detail?.startsWith('dish:')) {
+        const f = findFood(detail.slice(5));
+        if (f) {
+          body = '<div class="mg-detail">' + pic(f) + '<h2>' + esc(f.name) + (f.isLsp ? ' <em class="mg-lsp-tag">LSP 特调</em>' : '') + '</h2><small>' + esc(f.shop) + ' · ' + esc(f.cat) + '</small><p>' + esc(f.desc) + '</p>' + btn('favorite:' + f.id, data.favorites.includes(f.id) ? '★ 已收藏' : '☆ 收藏餐品', 'mg-outline') + '<footer>' + money(f.price) + qty(f) + '</footer></div>';
+          if (count) foot = btn('cart', '查看购物车 · ' + count + ' 份', 'mg-go');
+        }
+      } else if (detail?.startsWith('rate:')) {
+        const order = data.orders[+detail.split(':')[1]];
+        body = '<h2>评价餐品</h2><p>' + esc(order.items) + '</p><div class="mg-stars">' + [1, 2, 3, 4, 5].map(i => btn('score:' + i, i <= score ? '★' : '☆')).join('') + '</div><textarea id="mg-review" maxlength="240" placeholder="这餐吃得怎么样？">' + esc(review) + '</textarea>' + btn('submit', '提交评价', 'mg-go');
+      } else if (tab === 'home') {
+        const heroDish = findFood('f1-hongshaorou') || FOODS[0];
+        const isL3 = floor === '食堂三楼';
+        const searchBox = isL3
+          ? '<span class="mg-l3-hint">三楼仅支持到店服务预约</span>'
+          : '<label>' + icon('search') + '<input id="mg-search" type="search" placeholder="搜索餐品、店铺" value="' + esc(q) + '"></label>';
+        const heroHtml = heroDish
+          ? btn('dish:' + heroDish.id, '<span><small>蜜露之馆　/　食堂一楼</small><strong>' + esc(heroDish.name) + '</strong><em>今日推荐　' + heroDish.price + ' 花园币 ›</em></span>' + art(heroDish), 'mg-hero')
+          : '';
+        const floorBar = '<div class="mg-chips">' + FLOORS.map(fl => btn('floor:' + fl, fl, fl === floor ? 'on' : '')).join('') + '</div>';
+        const showSubBar = !isL3 && floor !== '食堂二楼';
+        const subBar = showSubBar ? '<div class="mg-subchips">' + SUB_CATS.map(c => btn('subcat:' + c, c, c === subCat ? 'on' : '')).join('') + '</div>' : '';
+        const contentHtml = isL3
+          ? renderFloor3Entry()
+          : (floor === '食堂二楼' ? renderFloor2Content() : '<div class="mg-grid">' + renderDishCards(filterFoods()) + '</div>');
+        body = '<div class="mg-tools">' + address() + searchBox + '</div>' + heroHtml + floorBar + subBar + contentHtml;
+      } else if (tab === 'cart') {
+        body = '<h2>购物车</h2>' + (!count ? '<div class="mg-empty">' + bee + '还没有选好餐品' + btn('home', '去点餐', 'mg-outline') + '</div>' :
+          address() + selected().map(f => '<div class="mg-line">' + pic(f) + '<span>' + esc(f.name) + money(f.price * data.cart[f.id]) + '</span>' + qty(f) + '</div>').join('') +
+          '<label>订单备注<input id="mg-note" maxlength="100" value="' + esc(data.note) + '" placeholder="口味偏好、LSP 浓度、配送说明"></label><p>当前余额：<strong>' + Number(ctx.snapshot?.mvuStatus?.economy?.花园币 ?? 3000) + ' 花园币</strong> · 下单将实时扣除花园币并同步至终端变量</p>');
+        if (count) foot = '<strong>共 ' + count + ' 份<br>' + money(total) + '</strong>' + btn('checkout', data.address ? '支付并下单' : '填写地址', 'mg-go');
+      } else if (tab === 'orders') {
+        body = data.orders.length ? orderView(data.orders[current]) : '<h2>我的订单</h2><div class="mg-empty">' + bee + '暂无订单' + btn('home', '去点餐', 'mg-outline') + '</div>';
+      } else {
+        const syncedAvatar = (ctx.snapshot && ctx.snapshot.userAvatarUrl)
+          || (window.LPHudAssets && window.LPHudAssets.getSyncedUserAvatarUrl && window.LPHudAssets.getSyncedUserAvatarUrl())
+          || '';
+        const avatarHtml = syncedAvatar
+          ? '<img src="' + esc(syncedAvatar) + '" alt="" style="width:40px;height:40px;border-radius:50%;object-fit:cover;flex:0 0 40px;border:1.5px solid rgba(180,120,40,0.22);">'
+          : bee;
+        body = '<h2>我的</h2><div class="mg-user">' + avatarHtml + esc(ctx.snapshot?.userName || '巡防官') + '</div>' + address() +
+          btn('saved', '收藏餐品　' + data.favorites.length + ' ›', 'mg-row') +
+          btn('orders', '历史订单　' + data.orders.length + ' ›', 'mg-row') +
+          btn('goL3', '三楼预约记录　' + data.reservations.length + ' ›', 'mg-row');
+      }
+      root.innerHTML = bar + '<div class="mg-wrap">' + nav + '<div class="mg-area"><main>' + (detail ? btn('return', icon('back') + '返回', 'mg-return') : '') + body + '</main>' + (foot ? '<aside>' + foot + '</aside>' : '') + '</div></div>';
+      root.classList.toggle('mg-filtered', !!q.trim() || floor !== '全部' || !!subCat || !!activeShop);
+      const canvas = root.querySelector('.mg-pixels canvas');
+      if (canvas) window.MielPixel.play(canvas, status(data.orders[current]));
+      const picker = root.querySelector('#mg-switch');
+      if (picker) picker.onchange = () => { current = Number(picker.value); draw(); };
+      if (top) root.querySelector('main').scrollTop = top;
+    }
+
+    root.oninput = ev => {
+      const { id, value } = ev.target;
+      if (id === 'mg-search') {
+        q = value;
+        root.classList.toggle('mg-filtered', !!q.trim() || floor !== '全部' || !!subCat || !!activeShop);
+        const grid = root.querySelector('.mg-grid');
+        if (grid) grid.innerHTML = renderDishCards(filterFoods());
+        else draw(true);
+      }
+      if (id === 'mg-addr-detail') {
+        addrDraft.level3 = value;
+        const pv = root.querySelector('.mg-addr-preview strong');
+        if (pv) pv.textContent = buildAddrText(addrDraft) || '请按层级选择基地内地址';
+      }
+      if (id === 'mg-bk-slot') bookingDraft.slot = value;
+      if (id === 'mg-bk-note') bookingDraft.note = value;
+      if (id === 'mg-note') { data.note = value; save(); }
+      if (id === 'mg-review') review = value;
+    };
+
+    root.onclick = async ev => {
+      const b = ev.target.closest('[data-mg]');
+      if (!b) return;
+      const action = b.dataset.mg, sep = action.indexOf(':'), k = sep < 0 ? action : action.slice(0, sep), v = sep < 0 ? '' : action.slice(sep + 1), i = Number(v);
+      let keep = false, changed = false;
+      if (k === 'exit') return closeBack();
+      if (Object.hasOwn(tabs, k)) { tab = k; detail = null; }
+      else if (k === 'return') detail = null;
+      else if (k === 'floor') { floor = v; activeShop = ''; if (v === '食堂二楼' || v === '食堂三楼') subCat = ''; if (v === '食堂三楼') q = ''; }
+      else if (k === 'subcat') { subCat = subCat === v ? '' : v; }
+      else if (k === 'shop') { activeShop = v; }
+      else if (k === 'shopBack') { activeShop = ''; }
+      else if (k === 'saved') { floor = '全部'; subCat = '收藏'; activeShop = ''; q = ''; tab = 'home'; }
+      else if (k === 'goL3') { floor = '食堂三楼'; subCat = ''; activeShop = ''; q = ''; tab = 'home'; detail = null; }
+      else if (k === 'openBooking') { detail = 'booking'; }
+      else if (k === 'bkSvc') { bookingDraft.serviceId = v; keep = true; }
+      else if (k === 'bkSlot') { bookingDraft.slot = v; keep = true; }
+      else if (k === 'bkGuest') { bookingDraft.guests = Math.max(1, Math.min(8, (bookingDraft.guests || 2) + i)); keep = true; }
+      else if (k === 'submitBooking') {
+        const svc = BOOKING_TYPES.find(x => x.id === bookingDraft.serviceId) || BOOKING_TYPES[0];
+        const slotTxt = String(bookingDraft.slot || '').trim() || '今晚 19:00';
+        const resId = 'res-' + Date.now().toString(36);
+        const noteTxt = String(bookingDraft.note || '').trim();
+        data.reservations.unshift({
+          id: resId,
+          serviceId: svc ? svc.id : 'private-dinner',
+          serviceName: svc ? svc.name : '三楼专属预约',
+          slot: slotTxt,
+          guests: bookingDraft.guests || 2,
+          note: noteTxt
+        });
+        ctx.bridge?.request?.('mvu:upsertPhoneEvent', {
+          id: resId,
+          类型: '服务预约',
+          来源: '蜜露之馆三楼',
+          触发时机: slotTxt,
+          地点: '地下 · 花冠层 · 蜜露之馆三楼',
+          对象: '蜜露之馆三楼侍应',
+          摘要: (svc ? svc.name : '三楼专属预约') + '（' + (bookingDraft.guests || 2) + '人' + (noteTxt ? '，备注：' + noteTxt : '') + '）',
+          状态: '待触发'
+        }).catch(() => {});
+        bookingDraft.note = '';
+        detail = null;
+        floor = '食堂三楼';
+        tab = 'home';
+        changed = true;
+        ctx.showToast?.('已提交三楼预约并同步至终端变量：' + (svc ? svc.name : '专属服务'));
+      } else if (k === 'cancelBooking') {
+        const removed = data.reservations.splice(i, 1)[0];
+        if (removed && removed.id) {
+          ctx.bridge?.request?.('mvu:upsertPhoneEvent', { id: removed.id, 状态: '已取消' }).catch(() => {});
+        }
+        changed = keep = true;
+        ctx.showToast?.('已取消该条三楼预约');
+      } else if (k === 'address') { initAddrDraft(); detail = 'address'; }
+      else if (k === 'dish' || k === 'rate') { detail = action; score = 5; review = ''; }
+      else if (k === 'addr1') {
+        addrDraft.level1 = v;
+        const zoneKeys = Object.keys(BASE_ADDR[v]?.zones || {});
+        addrDraft.level2 = zoneKeys.length === 1 ? zoneKeys[0] : '';
+        addrDraft.level3 = '';
+      } else if (k === 'addr2') {
+        addrDraft.level2 = v;
+        addrDraft.level3 = '';
+      } else if (k === 'addr3') {
+        addrDraft.level3 = v;
+      } else if (k === 'saveAddress') {
+        const finalAddr = buildAddrText(addrDraft);
+        if (!finalAddr) {
+          ctx.showToast?.('请依次完成花园基地内的地址选择');
+          const inp = root.querySelector('#mg-addr-detail');
+          if (inp) inp.focus();
+          return;
+        }
+        data.address = finalAddr;
+        data.addressParts = { level1: addrDraft.level1, level2: addrDraft.level2, level3: String(addrDraft.level3 || '').trim() };
+        detail = null; changed = true;
+      } else if (k === 'favorite') {
+        data.favorites = data.favorites.includes(v) ? data.favorites.filter(id => id !== v) : [v, ...data.favorites]; changed = keep = true;
+      } else if (k === 'plus' || k === 'minus') {
+        const n = Math.min(99, (data.cart[v] || 0) + (k === 'plus' ? 1 : -1));
+        if (n > 0) data.cart[v] = n; else delete data.cart[v];
+        changed = keep = true;
+      } else if (k === 'checkout') {
+        if (!data.address) { initAddrDraft(); detail = 'address'; }
+        else if (selected().length) {
+          const items = selected().map(f => f.name + ' × ' + data.cart[f.id]).join('、');
+          const total = selected().reduce((n, f) => n + f.price * data.cart[f.id], 0);
+          const mvuId = 'mg-ord-' + Date.now().toString(36);
+          const orderNote = data.note || '';
+          const payRes = await ctx.bridge?.request?.('mvu:adjustEconomy', {
+            deltaGardenCoins: -total,
+            requireSufficient: true,
+            reason: '蜜露速递点单'
+          }).catch((err) => ({ ok: false, error: (err && err.message) || '扣款失败' }));
+          if (payRes && payRes.ok === false) {
+            ctx.showToast?.('蜜露速递 // ' + (payRes.error || '花园币不足，无法下单'));
+            return;
+          }
+          if (payRes && payRes.mvuStatus && ctx.snapshot) ctx.snapshot.mvuStatus = payRes.mvuStatus;
+          current = 0; data.orders.unshift({ mvuId, delivery: 'cooking', items, total, address: data.address, note: orderNote, time: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }), stage: 0 });
+          ctx.bridge?.request?.('mvu:upsertPhoneEvent', {
+            id: mvuId,
+            类型: '外卖配送',
+            来源: '蜜露速递',
+            触发时机: '约20分钟后 / 下一幕',
+            地点: data.address,
+            对象: '蜜露速递员',
+            摘要: items + '（共' + total + '花园币' + (orderNote ? '，备注：' + orderNote : '') + '）',
+            状态: '待触发'
+          }).catch(() => {});
+          data.cart = {}; data.note = ''; tab = 'orders'; changed = true;
+          const leftCoins = payRes && payRes.economy ? payRes.economy.花园币 : (ctx.snapshot?.mvuStatus?.economy?.花园币 ?? '');
+          ctx.showToast?.('蜜露速递 // 下单成功，已扣 ' + total + ' 花园币' + (leftCoins !== '' ? ('（余额 ' + leftCoins + '）') : ''));
+        }
+      } else if (k === 'dispatch' || k === 'deliver') {
+        data.orders[current].delivery = k === 'dispatch' ? 'riding' : 'delivered'; changed = keep = true;
+      } else if (k === 'receive') {
+        data.orders[i].stage = 1;
+        if (data.orders[i] && data.orders[i].mvuId) {
+          ctx.bridge?.request?.('mvu:upsertPhoneEvent', { id: data.orders[i].mvuId, 状态: '已完结' }).catch(() => {});
+        }
+        changed = keep = true;
+      }
+      else if (k === 'score') { score = i; keep = true; }
+      else if (k === 'submit') {
+        Object.assign(data.orders[Number(detail.split(':')[1])], { stage: 2, score, review });
+        detail = null; changed = true;
       }
       draw(keep);
-      if(changed)save();
+      if (changed) save();
     };
     draw();
   }
@@ -217,13 +515,30 @@
   if (window.LPHudModules) {
     window.LPHudModules.register({
       id: 'miel-go', name: '蜜露速递', routePrefix: 'mg:',
-      wheel: { id: 'mg:open', name: '蜜露速递\nMielGo', icon: 'storage', order: 65 },
+      wheel: { id: 'mg:open', name: '蜜露速递\nMielGo', icon: 'storage', order: 50 },
       getMeta() { return { kicker: 'GHUD / MIELGO', title: '蜜露速递', code: 'MGO-01' }; },
-      onEvent(event,data,ctx) {
-        if(event==='chat-context-changed' && portalEl)portalEl.querySelector('.mg-win').replaceChildren();
-        if(event==='snapshot-updated' && portalEl && ctx.globals && hudCtxRef?.globals!==ctx.globals){
-          hudCtxRef=ctx;
-          mount(portalEl.querySelector('.mg-win'),ctx);
+      onEvent(event, data, ctx) {
+        if (event === 'chat-context-changed' && portalEl) portalEl.querySelector('.mg-win').replaceChildren();
+        if (event === 'mvu-updated' && data && data.phone && data.phone.待触发事件 && ctx?.globals) {
+          const saved = ctx.globals.get(KEY);
+          if (saved && Array.isArray(saved.orders)) {
+            let dirty = false;
+            saved.orders.forEach((o) => {
+              const ev = o && o.mvuId ? data.phone.待触发事件[o.mvuId] : null;
+              if (ev && ev.状态 === '已完结' && o.delivery !== 'delivered') {
+                o.delivery = 'delivered';
+                dirty = true;
+              }
+            });
+            if (dirty) {
+              ctx.globals.set(KEY, saved);
+              if (portalEl) mount(portalEl.querySelector('.mg-win'), ctx);
+            }
+          }
+        }
+        if (event === 'snapshot-updated' && portalEl && ctx.globals && hudCtxRef?.globals !== ctx.globals) {
+          hudCtxRef = ctx;
+          mount(portalEl.querySelector('.mg-win'), ctx);
         }
       },
       render, onLeave: teardown, destroy: teardown

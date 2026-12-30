@@ -32,8 +32,39 @@
     return ICONS[pool[idx]] || ICONS['02'] || '';
   }
 
+  const MVU_TO_PHONE_ATTITUDE = {
+    '稳重周全': '稳重周全',
+    '全力死战': '全力死战',
+    '伺机脱身': '伺机逃跑',
+    '交涉周旋': '交涉劝和',
+    '魅惑勾引': '色诱迷惑',
+    '示弱屈从': '求饶示弱'
+  };
+  const PHONE_TO_MVU_ATTITUDE = {
+    '稳重周全': '稳重周全',
+    '全力死战': '全力死战',
+    '激进冒险': '全力死战',
+    '伺机逃跑': '伺机脱身',
+    '交涉劝和': '交涉周旋',
+    '色诱迷惑': '魅惑勾引',
+    '戏谑调戏': '魅惑勾引',
+    '求饶示弱': '示弱屈从',
+    '顺从屈服': '示弱屈从'
+  };
+
+  function combatIdentityKey(combat) {
+    const c = (combat && typeof combat === 'object') ? combat : {};
+    return JSON.stringify({
+      status: c.status || '未交战',
+      allies: c.allies || {},
+      enemies: c.enemies || {}
+    });
+  }
+
+  let lastSyncedMvuAttitude = '';
+
   const cState = {
-    combat: { status: '未交战', allies: {}, enemies: {} },
+    combat: { status: '未交战', attitude: '稳重周全', allies: {}, enemies: {} },
     user: null,
     phase: 'idle', // 'idle' | 'loading' | 'events' | 'result' | 'error'
     selectedAttitude: '稳重周全',
@@ -90,7 +121,7 @@
     const state = cState.session.state;
     try {
       localStorage.setItem(progressKey(), JSON.stringify({
-        version: 1, combatKey: JSON.stringify(cState.combat), battle: cState.battle,
+        version: 1, combatKey: combatIdentityKey(cState.combat), battle: cState.battle,
         phase: cState.phase, reportDraft: cState.reportDraft, replaysUsed: cState.replaysUsed,
         reveal: cState.reveal, history: cState.history,
         state: {
@@ -115,7 +146,7 @@
     try {
       const saved = JSON.parse(localStorage.getItem(progressKey()) || 'null');
       if (!saved) return;
-      if (saved.version !== 1 || saved.combatKey !== JSON.stringify(cState.combat)) { clearProgress(); return; }
+      if (saved.version !== 1 || saved.combatKey !== combatIdentityKey(cState.combat)) { clearProgress(); return; }
       if (!['events', 'result'].includes(saved.phase) || !saved.battle?.targets || !saved.state?.logs ||
           !Array.isArray(saved.state.visitedNodes) || !Array.isArray(saved.state.discardedNodes) ||
           !Number.isInteger(saved.state.stepsTaken) || saved.state.stepsTaken < 0 ||
@@ -524,9 +555,19 @@
     if (!prep) return;
     prep.querySelectorAll('[data-cb-att]').forEach((btn) => {
       btn.onclick = () => {
-        cState.selectedAttitude = btn.getAttribute('data-cb-att') || '稳重周全';
+        const picked = btn.getAttribute('data-cb-att') || '稳重周全';
+        cState.selectedAttitude = picked;
         cState.customAttitude = '';
         cState.customWeights = {};
+        const mappedMvu = PHONE_TO_MVU_ATTITUDE[picked];
+        if (mappedMvu && mappedMvu !== lastSyncedMvuAttitude) {
+          lastSyncedMvuAttitude = mappedMvu;
+          if (cState.combat && typeof cState.combat === 'object') cState.combat.attitude = mappedMvu;
+          const bridge = callbacks?.getBridge?.();
+          if (bridge && typeof bridge.request === 'function') {
+            Promise.resolve(bridge.request('mvu:setCombatAttitude', { attitude: mappedMvu })).catch(() => {});
+          }
+        }
         callbacks?.onRefresh?.();
         prep.querySelectorAll('[data-cb-att]').forEach((b) => b.classList.toggle('is-on', b === btn));
       };
@@ -743,7 +784,8 @@
           await resetCombatOnHost();
           await callbacks.onSendReport(text);
           clearProgress();
-          cState.combat = { status: '未交战', allies: {}, enemies: {} };
+          cState.combat = { status: '未交战', attitude: '稳重周全', allies: {}, enemies: {} };
+          lastSyncedMvuAttitude = '稳重周全';
           cState.phase = 'idle';
           cState.session = null;
           cState.battle = null;
@@ -867,11 +909,13 @@
     cState.user = mvuStatus.user || cState.user;
     const nextCombat = (mvuStatus.combat && typeof mvuStatus.combat === 'object')
       ? mvuStatus.combat
-      : { status: '未交战', allies: {}, enemies: {} };
+      : { status: '未交战', attitude: '稳重周全', allies: {}, enemies: {} };
     const chatId = String(callbacks?.getChatId?.() || 'default');
     const switchingChat = activeChatId !== chatId;
-    const previousKey = JSON.stringify(cState.combat);
-    if (switchingChat || previousKey !== JSON.stringify(nextCombat)) {
+    const previousKey = combatIdentityKey(cState.combat);
+    const nextIdentity = combatIdentityKey(nextCombat);
+    const combatChanged = previousKey !== nextIdentity;
+    if (switchingChat || combatChanged) {
       pauseRevealCountdown();
       cancelCardMotion();
     }
@@ -888,7 +932,8 @@
       cState.regenerationError = '';
       cState.pickingAnim = false;
       cState.replaysUsed = 0;
-    } else if ((cState.session || cState.phase === 'loading') && previousKey !== JSON.stringify(nextCombat)) {
+      lastSyncedMvuAttitude = '';
+    } else if ((cState.session || cState.phase === 'loading') && combatChanged) {
       generationId++;
       generationBackup = null;
       clearProgress();
@@ -900,12 +945,21 @@
       cState.regenerationError = '';
       cState.pickingAnim = false;
     }
-    const prevKey = JSON.stringify(cState.combat);
-    const nextKey = JSON.stringify(nextCombat);
+    const nextAtt = typeof nextCombat.attitude === 'string' ? nextCombat.attitude.trim() : '';
+    let attitudeChanged = false;
+    if (nextAtt && nextAtt !== lastSyncedMvuAttitude) {
+      lastSyncedMvuAttitude = nextAtt;
+      if (cState.phase === 'idle' && MVU_TO_PHONE_ATTITUDE[nextAtt]) {
+        cState.selectedAttitude = MVU_TO_PHONE_ATTITUDE[nextAtt];
+        cState.customAttitude = '';
+        cState.customWeights = {};
+        attitudeChanged = true;
+      }
+    }
     cState.combat = nextCombat;
     if (switchingChat) restoreProgress();
-    if (modalEl && (switchingChat || prevKey !== nextKey)) renderModal();
-    return switchingChat || prevKey !== nextKey;
+    if (modalEl && (switchingChat || combatChanged)) renderModal();
+    return switchingChat || combatChanged || attitudeChanged;
   }
 
   function init(cbs) {

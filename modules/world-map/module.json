@@ -7,5 +7,16 @@
   "distFile": "酒馆助手脚本-模块-世界地图.json",
   "info": "GARDENHUD 独立模块：1:1 终末地世界地图（完整全球轮廓 + 2.5D 高亮渲染 + 花园1.json五大总部区 + MVU自动定位 + 论坛IP属地联动）",
   "css": ["map.css"],
-  "js": ["geo-data.js", "districts.js", "painter.js", "main.js"]
+  "js": [
+    "geo-data.js",
+    "districts.js",
+    "regions/jpn.js",
+    "regions/usa.js",
+    "details/jp-tokyo.js",
+    "details/jp-kanagawa.js",
+    "details/us-nyc.js",
+    "details/us-hudson-valley.js",
+    "painter.js",
+    "main.js"
+  ]
 }

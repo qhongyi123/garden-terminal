@@ -1,0 +1,376 @@
+(function () {
+  'use strict';
+
+  const D = () => window.LPPollenDateData;
+  const esc = (v) => D().esc(v);
+  const ico = (n, c) => D().ico(n, c);
+  const typeCls = (t) => (t === '伊菈' ? 'is-ira' : 'is-eve');
+
+  function renderPollination(state, ui, region) {
+    const shortlistCnt = state.shortlistIds.length;
+    const myPrefs = Array.isArray(state.profile?.myPrefs) ? state.profile.myPrefs : [];
+    const signals = D().LIVE_SIGNALS || [];
+    const curSig = signals.length ? signals[(ui.tickerIdx || 0) % signals.length] : null;
+
+    const liveTickerHtml = '<section class="pd-live-ticker" aria-label="此刻大厅匿名动态">' +
+      '<div class="pd-ticker-left">' +
+        '<span class="pd-live-dot" aria-hidden="true"></span>' +
+        '<span class="pd-ticker-tag">' + esc(state.mySignal ? '我的邀约' : (curSig ? curSig.tag : '此刻大厅')) + '</span>' +
+        '<span class="pd-ticker-txt">' + esc(state.mySignal
+          ? (state.mySignal.intent + ' · ' + state.mySignal.venue + ' · ' + state.mySignal.text)
+          : (curSig ? (curSig.text + '（' + curSig.time + '）') : '深夜花冠层信号活跃中…')) + '</span>' +
+      '</div>' +
+      '<div class="pd-ticker-acts">' +
+        (state.mySignal
+          ? '<button type="button" class="pd-ticker-btn" data-pd="signal:clear">撤回信号</button>'
+          : '<button type="button" class="pd-ticker-btn" data-pd="ticker:next" title="看下一条实时动态">换一条</button>') +
+        '<button type="button" class="pd-gold-btn pd-ticker-pub" data-pd="signal:open">' + ico('plus') + '<span>发今晚邀约</span></button>' +
+      '</div>' +
+    '</section>';
+
+    const topBar = liveTickerHtml + '<div class="pd-sub-bar">' +
+      '<div class="pd-seg" role="tablist" aria-label="传粉栏目">' +
+        '<button type="button" class="pd-seg-btn' + (ui.sub === 'recommend' ? ' is-on' : '') + '" data-pd="sub:recommend">感官大厅</button>' +
+        '<button type="button" class="pd-seg-btn' + (ui.sub === 'encounter' ? ' is-on' : '') + '" data-pd="sub:encounter">盲盒偶遇 (' + state.deckIds.length + ')</button>' +
+      '</div>' +
+      '<div style="display:flex;align-items:center;gap:6px">' +
+        '<button type="button" class="pd-pill-btn' + (shortlistCnt ? ' is-on' : '') + '" data-pd="shortlist:open">' + ico('heart') + '<span>备选栏 (' + shortlistCnt + ')</span></button>' +
+        (ui.sub === 'recommend' ? '<button type="button" class="pd-primary-btn" data-pd="refresh">' + ico('refresh') + '<span>换一批</span></button>' : '') +
+      '</div>' +
+    '</div>';
+
+    if (ui.sub === 'encounter') {
+      const deckProfiles = state.deckIds.map((id) => state.profiles.find((p) => p.id === id)).filter(Boolean);
+      const topCards = deckProfiles.slice(0, 3);
+      if (!topCards.length) {
+        return topBar + '<div class="pd-card" style="text-align:center;padding:34px 18px;margin-top:6px;display:flex;flex-direction:column;align-items:center;gap:10px">' +
+          '<div style="width:48px;height:48px;border-radius:16px;background:var(--pd-rose-soft);color:var(--pd-rose-deep);display:grid;place-items:center">' + ico('cards') + '</div>' +
+          '<strong style="font-size:15px">本轮匿名盲盒已划完啦</strong>' +
+          '<p style="font-size:12.5px;color:var(--pd-mid)">已有 ' + shortlistCnt + ' 位心动对象留在备选栏，或点下面重新洗牌再抽一轮~</p>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">' +
+            '<button type="button" class="pd-pill-btn" data-pd="shortlist:open">查看备选栏 (' + shortlistCnt + ')</button>' +
+            '<button type="button" class="pd-primary-btn" data-pd="swipe:reset">' + ico('refresh') + '<span>重新洗牌</span></button>' +
+          '</div>' +
+        '</div>';
+      }
+      const topP = topCards[0];
+      const stackHtml = topCards.slice().reverse().map((p, rIdx) => {
+        const idxFromTop = topCards.length - 1 - rIdx;
+        const cls = idxFromTop === 0 ? 'is-top' : idxFromTop === 1 ? 'is-back-1' : 'is-back-2';
+        const nm = p.revealed ? p.realName : p.alias;
+        const isFlipped = idxFromTop === 0 && Boolean(ui.deckFlipped);
+        const frontHtml =
+          '<div class="pd-velvet-top">' +
+            '<span class="pd-velvet-intent">' + esc(p.intent || '今晚有空') + '</span>' +
+            '<span class="pd-velvet-win">' + esc(p.window || '随时可聊') + '</span>' +
+          '</div>' +
+          '<div class="pd-velvet-id">' +
+            '<div class="pd-velvet-name-row"><strong>' + esc(nm) + '</strong><span class="pd-badge ' + typeCls(p.constitution) + '">' + esc(p.constitution + ' · ' + (p.dominance || '看氛围')) + '</span></div>' +
+            '<div class="pd-velvet-sub">' + esc(p.role) + ' · ' + esc(p.dist) + '</div>' +
+          '</div>' +
+          '<div class="pd-velvet-sensory">' +
+            '<div><span>外形</span><b>' + esc(p.appearance || '匿名保密中') + '</b></div>' +
+            '<div><span>气息</span><b>' + esc(p.scent || '淡花香') + '</b></div>' +
+          '</div>' +
+          '<blockquote class="pd-velvet-quote">“' + esc(p.quote) + '”</blockquote>' +
+          '<div class="pd-velvet-foot"><span>以太/LSP 契合 ' + p.matchPct + '%</span><span class="pd-velvet-flip-tip">' + ico('flip') + ' 轻点卡片翻看背面 XP 与底线</span></div>';
+
+        const backHtml =
+          '<div class="pd-velvet-top">' +
+            '<span class="pd-velvet-intent">背面档案 · ' + esc(nm) + '</span>' +
+            '<span class="pd-velvet-win">契合 ' + p.matchPct + '%</span>' +
+          '</div>' +
+          '<div class="pd-velvet-back-sec"><small>XP / 关系偏好（高亮项与你重合）</small>' +
+            '<div class="pd-tag-row">' + (p.tags || []).map((t) => '<span class="pd-velvet-tag' + (myPrefs.includes(t) ? ' is-match' : '') + '">' + esc(t) + '</span>').join('') + '</div>' +
+          '</div>' +
+          '<div class="pd-velvet-back-sec"><small>常去场地与偏好</small><p>' + esc(p.pref || '永不凋谢的乐园') + '</p></div>' +
+          '<div class="pd-velvet-back-sec"><small>安全边界与底线</small><p>' + esc(p.boundary || '彼此尊重安全词与隐私') + '</p></div>' +
+          '<div class="pd-velvet-foot"><span>' + esc(p.region) + ' · ' + esc(p.venueKey || '永不凋谢的乐园') + '</span><span class="pd-velvet-flip-tip">' + ico('flip') + ' 轻点翻回正面</span></div>';
+
+        return '<article class="pd-swipe-card pd-velvet-card is-tone-' + esc(p.tone || 'rose') + ' ' + cls + (isFlipped ? ' is-flipped' : '') + '"' + (idxFromTop === 0 ? ' data-pd-swipe="1"' : '') + '>' +
+          (idxFromTop === 0 ? '<span class="pd-stamp pd-stamp-like">左滑喜欢 · 入备选</span><span class="pd-stamp pd-stamp-pass">右滑划走</span>' : '') +
+          '<div class="pd-velvet-inner">' + (isFlipped ? backHtml : frontHtml) + '</div>' +
+        '</article>';
+      }).join('');
+
+      return topBar + '<div class="pd-deck-wrap">' +
+        '<div class="pd-deck-hint"><span>← <b>左滑</b>心动入备选</span><span>·</span><span><b>轻点</b>翻转看 XP/底线</span><span>·</span><span><b>右滑</b>划走 →</span>' + (state.settings.leftSwipeAutoFriend ? '<span class="pd-badge is-gold">左滑自动加好友</span>' : '') + '</div>' +
+        '<div class="pd-deck-stack">' + stackHtml + '</div>' +
+        '<div class="pd-deck-ctrls">' +
+          '<button type="button" class="pd-circle-btn is-like" data-pd="swipe:left" title="左滑喜欢（放入备选栏）">' + ico('heart') + '</button>' +
+          '<button type="button" class="pd-circle-btn" data-pd="swipe:undo" title="撤回上一张">' + ico('undo') + '</button>' +
+          '<button type="button" class="pd-circle-btn" data-pd="deck:flip" title="翻转卡片正背面">' + ico('flip') + '</button>' +
+          '<button type="button" class="pd-circle-btn is-friend" data-pd="friend:add:' + esc(topP.id) + '" title="直接加好友开聊">' + ico('chat') + '</button>' +
+          '<button type="button" class="pd-circle-btn is-pass" data-pd="swipe:right" title="右滑划走">' + ico('close') + '</button>' +
+        '</div>' +
+      '</div>';
+    }
+
+    const baseFilters = [['all', '全部体质'], ['伊菈', '伊菈'], ['伊芙', '伊芙'], ['tonight', '今晚有空']];
+    const paceFilters = ['all', ...(D().PACE_FILTERS || [])];
+    const venueFilters = ['all', ...(D().VENUE_FILTERS || [])];
+    const pool = state.recommendIds.map((id) => state.profiles.find((p) => p.id === id)).filter(Boolean);
+    const list = pool.filter((p) => {
+      if (ui.flt === '伊菈' || ui.flt === '伊芙') { if (p.constitution !== ui.flt) return false; }
+      else if (ui.flt === 'tonight') { if (!p.freeTonight) return false; }
+      if (ui.paceFlt && ui.paceFlt !== 'all') {
+        if (p.pace !== ui.paceFlt && !(p.tags || []).includes(ui.paceFlt)) return false;
+      }
+      if (ui.venueFlt && ui.venueFlt !== 'all') {
+        if (p.venueKey !== ui.venueFlt && !(p.tags || []).includes(ui.venueFlt)) return false;
+      }
+      return true;
+    });
+
+    const filterBox = '<div class="pd-filter-panel">' +
+      '<div class="pd-filter-row"><span class="pd-flt-lbl">体质</span>' + baseFilters.map(([k, lbl]) => '<button type="button" class="pd-chip' + (ui.flt === k ? ' is-on' : '') + '" data-pd="flt:' + esc(k) + '">' + esc(lbl) + '</button>').join('') + '</div>' +
+      '<div class="pd-filter-row"><span class="pd-flt-lbl">节奏</span>' + paceFilters.map((k) => '<button type="button" class="pd-chip' + ((ui.paceFlt || 'all') === k ? ' is-on' : '') + '" data-pd="pace:' + esc(k) + '">' + esc(k === 'all' ? '不限' : k) + '</button>').join('') + '</div>' +
+      '<div class="pd-filter-row"><span class="pd-flt-lbl">场地</span>' + venueFilters.map((k) => '<button type="button" class="pd-chip' + ((ui.venueFlt || 'all') === k ? ' is-on' : '') + '" data-pd="venue:' + esc(k) + '">' + esc(k === 'all' ? '不限' : k) + '</button>').join('') + '</div>' +
+    '</div>';
+
+    return topBar + filterBox +
+      (list.length ? '<div class="pd-rec-list">' + list.map((p) => {
+        const inShort = state.shortlistIds.includes(p.id);
+        const inChat = state.chats.some((c) => c.id === p.id);
+        const nm = p.revealed ? p.realName : p.alias;
+        return '<article class="pd-sensory-card">' +
+          '<div class="pd-intent-bar' + (p.freeTonight ? ' is-hot' : '') + '">' +
+            '<span class="pd-intent-txt">' + esc(p.intent || (p.freeTonight ? '🔥 今晚有空' : '线下留号')) + '</span>' +
+            '<span class="pd-intent-win">' + esc(p.window || p.region) + '</span>' +
+          '</div>' +
+          '<div class="pd-sensory-body">' +
+            '<div class="pd-sensory-hdr">' +
+              '<img class="pd-av" src="' + esc(D().makeAvatar(nm)) + '" alt="">' +
+              '<div class="pd-sensory-id">' +
+                '<div class="pd-sensory-name"><strong>' + esc(nm) + '</strong><span class="pd-badge ' + typeCls(p.constitution) + '">' + esc(p.constitution + ' · ' + (p.dominance || '看氛围')) + '</span></div>' +
+                '<div class="pd-sensory-sub">' + esc(p.role) + ' · ' + esc(p.dist) + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="pd-match-meter">' +
+              '<div class="pd-match-row"><span>以太 / LSP 契合度</span><strong>' + p.matchPct + '%</strong></div>' +
+              '<div class="pd-match-track"><span style="width:' + Math.max(0, Math.min(100, p.matchPct || 85)) + '%"></span></div>' +
+            '</div>' +
+            '<div class="pd-sensory-box">' +
+              '<div class="pd-sensory-kv"><span>外形</span><p>' + esc(p.appearance || '匿名保密中') + '</p></div>' +
+              '<div class="pd-sensory-kv"><span>气息</span><p>' + esc(p.scent || '淡花香') + '</p></div>' +
+            '</div>' +
+            '<p class="pd-rec-quote">“' + esc(p.quote) + '”</p>' +
+            '<div class="pd-tag-row">' + (p.tags || []).map((t) => '<span class="pd-badge' + (myPrefs.includes(t) ? ' is-match' : '') + '">' + (myPrefs.includes(t) ? '✦ ' : '') + esc(t) + '</span>').join('') + '</div>' +
+            '<div class="pd-rec-acts">' +
+              '<button type="button" class="pd-pill-btn" data-pd="detail:open:' + esc(p.id) + '">看详情</button>' +
+              '<div style="display:flex;gap:5px">' +
+                '<button type="button" class="pd-pill-btn' + (inShort ? ' is-on' : '') + '" data-pd="' + (inShort ? 'shortlist:rm:' : 'shortlist:add:') + esc(p.id) + '">' + ico('heart') + '<span>' + (inShort ? '已备选' : '入备选') + '</span></button>' +
+                '<button type="button" class="pd-primary-btn" data-pd="friend:add:' + esc(p.id) + '">' + (inChat ? '去私聊' : '直接撩') + '</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</article>';
+      }).join('') + '</div>' : '<div class="pd-card" style="text-align:center;padding:28px;color:var(--pd-soft)">当前筛选条件下暂时没有匹配对象，放宽节奏/场地筛选或点右上「换一批」试试~</div>');
+  }
+
+  function renderChat(state, ui) {
+    if (!state.chats.length) {
+      return '<div class="pd-card" style="text-align:center;padding:34px 18px;display:flex;flex-direction:column;align-items:center;gap:10px">' +
+        '<strong>还没有开启的私聊会话</strong><p style="font-size:12.5px;color:var(--pd-mid)">去「传粉」推荐栏或偶遇卡片堆里左滑喜欢、加一位巡防官好友吧~</p>' +
+        '<button type="button" class="pd-primary-btn" data-pd="tab:pollination">去传粉大厅挑人</button></div>';
+    }
+    const active = state.chats.find((c) => c.id === ui.chatId) || state.chats[0];
+    const partner = state.profiles.find((p) => p.id === active.id);
+    const pName = D().displayName(partner, active);
+    const listHtml = state.chats.map((c) => {
+      const p = state.profiles.find((x) => x.id === c.id);
+      if (!p) return '';
+      const nm = D().displayName(p, c);
+      const lastMsg = c.messages[c.messages.length - 1];
+      return '<button type="button" class="pd-thread-item' + (c.id === active.id ? ' is-on' : '') + '" data-pd="chat:open:' + esc(c.id) + '">' +
+        '<img class="pd-av" src="' + esc(D().makeAvatar(nm)) + '" alt="">' +
+        '<div style="flex:1;min-width:0">' +
+          '<div style="display:flex;align-items:center;gap:4px"><strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(nm) + '</strong>' + (c.unread ? '<span class="pd-badge" style="padding:0 5px">' + c.unread + '</span>' : '') + '</div>' +
+          '<small style="display:block;font-size:11px;color:var(--pd-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (lastMsg ? esc(lastMsg.invite ? '【乐园约见邀请】' : lastMsg.text) : '打个招呼吧') + '</small>' +
+        '</div>' +
+      '</button>';
+    }).join('');
+
+    const msgsHtml = active.messages.map((m) => {
+      if (m.invite) {
+        const iv = m.invite;
+        return '<div class="pd-invite-card">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><strong style="color:var(--pd-rose-deep);font-size:13px">永不凋谢的乐园 · 私密约见</strong><span class="pd-badge ' + (iv.status === '已确认赴约' ? 'is-green' : 'is-gold') + '">' + esc(iv.status) + '</span></div>' +
+          '<div style="font-size:12.5px;font-weight:700">' + esc(iv.venue) + '</div>' +
+          '<div style="font-size:12px;color:var(--pd-mid)">时段：' + esc(iv.time) + ' · 默契：' + esc(iv.boundary) + '</div>' +
+          (iv.note ? '<div style="font-size:11.5px;color:var(--pd-soft)">备注：' + esc(iv.note) + '</div>' : '') +
+          (iv.status === '已确认赴约' && iv.dateId ? '<div style="display:flex;justify-content:flex-end;margin-top:2px"><button type="button" class="pd-gold-btn" data-pd="date:push:' + esc(iv.dateId) + '">' + ico('send') + '<span>推送约见剧情到酒馆</span></button></div>' : '') +
+        '</div>';
+      }
+      return '<div class="pd-msg' + (m.from === 'me' ? ' is-me' : '') + '">' + esc(m.text) + '</div>';
+    }).join('');
+
+    return '<div class="pd-chat-shell">' +
+      '<aside class="pd-thread-list" aria-label="花粉私聊列表">' + listHtml + '</aside>' +
+      '<section class="pd-chat-pane">' +
+        '<header class="pd-chat-hdr">' +
+          '<div style="display:flex;align-items:center;gap:8px;min-width:0">' +
+            '<img class="pd-av" style="width:36px;height:36px" src="' + esc(D().makeAvatar(pName)) + '" alt="">' +
+            '<div><div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap"><strong style="font-size:14px">' + esc(pName) + '</strong>' +
+              (partner ? '<span class="pd-badge ' + typeCls(partner.constitution) + '">' + esc(partner.constitution) + '</span>' : '') +
+              '<span class="pd-badge' + (active.revealed ? ' is-green' : ' is-gold') + '">' + (active.revealed ? '已互相揭面' : '匿名保护中') + '</span>' +
+            '</div><small style="font-size:11px;color:var(--pd-soft)">' + esc(partner ? partner.region + ' · ' + partner.role : '') + '</small></div>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' +
+            (!active.revealed ? '<button type="button" class="pd-pill-btn" data-pd="chat:reveal:' + esc(active.id) + '">' + ico('shield') + '<span>申请互相揭面</span></button>' : '') +
+            '<button type="button" class="pd-gold-btn" data-pd="invite:open:' + esc(active.id) + '">' + ico('calendar') + '<span>发起约见</span></button>' +
+          '</div>' +
+        '</header>' +
+        '<div class="pd-chat-msgs" id="pd-chat-msgs">' + msgsHtml + '</div>' +
+        '<div class="pd-ice-row">' + D().ICEBREAKERS.map((txt, idx) => '<button type="button" class="pd-pill-btn" style="font-size:11.5px" data-pd="chat:ice:' + idx + '">' + esc(txt.slice(0, 16)) + '…</button>').join('') + '</div>' +
+        '<div class="pd-chat-in"><input id="pd-chat-input" placeholder="匿名私信聊几句，或直接邀约「永不凋谢的乐园」…"><button type="button" class="pd-primary-btn" data-pd="chat:send">' + ico('send') + '<span>发送</span></button></div>' +
+      '</section>' +
+    '</div>';
+  }
+
+  function renderProfile(state, ui, region) {
+    const p = state.profile;
+    const s = state.settings;
+    let subHtml = '';
+    if (ui.meTab === 'dates') {
+      subHtml = '<section class="pd-card" style="padding:8px 14px">' +
+        (state.dates.length ? state.dates.map((d) => {
+          const partner = state.profiles.find((x) => x.id === d.personId);
+          const chat = state.chats.find((c) => c.id === d.personId);
+          const nm = D().displayName(partner, chat);
+          return '<div class="pd-row" style="flex-wrap:wrap">' +
+            '<div style="flex:1;min-width:190px"><strong>' + esc(d.venue) + '</strong>' +
+              '<div style="font-size:12px;color:var(--pd-mid)">同行：' + esc(nm) + '（' + esc(partner?.constitution || '伊芙') + '）· ' + esc(d.time) + '</div>' +
+              '<div style="font-size:11.5px;color:var(--pd-soft)">默契边界：' + esc(d.boundary) + (d.note ? ' · ' + esc(d.note) : '') + '</div>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:6px"><span class="pd-badge is-green">' + esc(d.status) + '</span><button type="button" class="pd-gold-btn" data-pd="date:push:' + esc(d.id) + '">推送剧情到酒馆</button><button type="button" class="pd-pill-btn" data-pd="date:cancel:' + esc(d.id) + '">取消</button></div>' +
+          '</div>';
+        }).join('') : '<div style="text-align:center;padding:24px;color:var(--pd-soft)">还没有预约的「永不凋谢的乐园」行程，去私聊页发起邀约吧~</div>') +
+      '</section>';
+    } else if (ui.meTab === 'settings') {
+      const items = [
+        ['anonDefault', '匿名花瓣代号保护', '默认只向未揭面对象展示花瓣代号与属地，双方同意后才显示真名。'],
+        ['sameRegionFirst', '同花区优先推荐', '「换一批」推荐池优先排列与当前共享属地一致的巡防官与花园同伴。'],
+        ['leftSwipeAutoFriend', '偶遇左滑自动加好友', '开启后在偶遇卡片堆左滑喜欢，除放入备选栏外，自动加好友开启私聊。']
+      ];
+      subHtml = '<section class="pd-card" style="padding:6px 14px">' + items.map(([k, title, desc]) =>
+        '<div class="pd-row"><div><strong style="font-size:13.5px">' + title + '</strong><small style="display:block;font-size:11.5px;color:var(--pd-soft)">' + desc + '</small></div>' +
+        '<button type="button" class="pd-switch' + (s[k] ? ' is-on' : '') + '" data-pd="prof:tog:' + k + '">' + (s[k] ? '已开启' : '已关闭') + '</button></div>'
+      ).join('') + '</section>';
+    } else {
+      const shortlist = state.shortlistIds.map((id) => state.profiles.find((x) => x.id === id)).filter(Boolean);
+      subHtml = '<section class="pd-card" style="padding:6px 14px">' +
+        (shortlist.length ? shortlist.map((x) => {
+          const nm = x.revealed ? x.realName : x.alias;
+          return '<div class="pd-row" style="flex-wrap:wrap">' +
+            '<div style="display:flex;align-items:center;gap:9px;flex:1;min-width:180px"><img class="pd-av" src="' + esc(D().makeAvatar(nm)) + '" alt=""><div><strong>' + esc(nm) + '</strong> <span class="pd-badge ' + typeCls(x.constitution) + '">' + esc(x.constitution) + '</span><small style="display:block;font-size:11.5px;color:var(--pd-soft)">' + esc(x.role) + ' · ' + esc(x.dist) + '</small></div></div>' +
+            '<div style="display:flex;gap:6px"><button type="button" class="pd-pill-btn" data-pd="detail:open:' + esc(x.id) + '">资料</button><button type="button" class="pd-primary-btn" data-pd="friend:add:' + esc(x.id) + '">加好友私聊</button><button type="button" class="pd-pill-btn" data-pd="shortlist:rm:' + esc(x.id) + '">移出</button></div>' +
+          '</div>';
+        }).join('') : '<div style="text-align:center;padding:24px;color:var(--pd-soft)">备选栏还是空的，去「传粉 · 偶遇」左滑喜欢放几张心动卡片进来吧~</div>') +
+      '</section>';
+    }
+
+    return '<div style="display:flex;flex-direction:column;gap:12px">' +
+      '<section class="pd-card">' +
+        '<div class="pd-me-hero"><img class="pd-me-av" src="' + esc(p.avatar || D().makeAvatar(p.name)) + '" alt=""></div>' +
+        '<div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:8px">' +
+          '<div><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><strong style="font-size:16.5px">' + esc(p.name) + '</strong><span class="pd-badge ' + typeCls(p.constitution) + '">自身：' + esc(p.constitution) + '</span><span class="pd-badge is-gold">代号：' + esc(p.alias) + '</span><span class="pd-badge">' + esc(region) + '</span></div>' +
+            '<div style="font-size:12px;color:var(--pd-soft);margin-top:3px">偏好倾向：' + esc(p.seeking) + ' · ' + (p.freeTonight ? '今晚可约见' : '仅线下留号') + '</div>' +
+            '<p style="font-size:12.5px;color:var(--pd-mid);margin-top:6px">' + esc(p.bio) + '</p></div>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="pd-pill-btn' + (p.freeTonight ? ' is-on' : '') + '" data-pd="prof:free">' + (p.freeTonight ? '今晚有空 ✓' : '设为有空') + '</button><button type="button" class="pd-pill-btn" data-pd="prof:edit">' + (ui.editProfile ? '收起' : '编辑名片') + '</button></div>' +
+        '</div>' +
+        (ui.editProfile ? '<div style="margin-top:11px;display:flex;flex-direction:column;gap:7px;padding-top:10px;border-top:1px solid var(--pd-line)">' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px"><input id="pd-me-name" value="' + esc(p.name) + '" placeholder="真实昵称"><input id="pd-me-alias" value="' + esc(p.alias) + '" placeholder="花瓣匿名代号"></div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px"><select id="pd-me-const"><option value="伊芙"' + (p.constitution === '伊芙' ? ' selected' : '') + '>自身：伊芙</option><option value="伊菈"' + (p.constitution === '伊菈' ? ' selected' : '') + '>自身：伊菈</option></select><select id="pd-me-seek"><option value="不限（伊芙 / 伊菈）"' + (p.seeking.includes('不限') ? ' selected' : '') + '>偏好：不限</option><option value="偏好 伊菈"' + (p.seeking === '偏好 伊菈' ? ' selected' : '') + '>偏好 伊菈</option><option value="偏好 伊芙"' + (p.seeking === '偏好 伊芙' ? ' selected' : '') + '>偏好 伊芙</option></select></div>' +
+          '<input id="pd-me-bio" value="' + esc(p.bio) + '" placeholder="交友签名">' +
+          '<div style="display:flex;justify-content:flex-end;gap:6px"><button type="button" class="pd-pill-btn" data-pd="prof:av">换头像</button><button type="button" class="pd-primary-btn" data-pd="prof:save">保存名片</button></div>' +
+        '</div>' : '') +
+      '</section>' +
+      '<div class="pd-filter-row">' +
+        [['shortlist', '备选栏 (' + state.shortlistIds.length + ')'], ['dates', '乐园行程单 (' + state.dates.length + ')'], ['settings', '隐私与匹配设置']].map(([k, lbl]) => '<button type="button" class="pd-chip' + (ui.meTab === k ? ' is-on' : '') + '" data-pd="prof:tab:' + k + '">' + lbl + '</button>').join('') +
+      '</div>' +
+      subHtml +
+    '</div>';
+  }
+
+  function renderOverlay(state, ui) {
+    if (ui.signalOpen) {
+      const sd = ui.signalDraft || {};
+      const intents = D().INTENT_PRESETS || [];
+      const venues = D().VENUE_FILTERS || [];
+      return '<div class="pd-modal-bg" data-pd="modal:close"><div class="pd-modal" data-pd="noop">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><strong style="font-size:15px;color:var(--pd-rose-deep)">发布今晚匿名邀约信号</strong><button type="button" class="pd-pill-btn" data-pd="modal:close">关闭</button></div>' +
+        '<p style="font-size:12px;color:var(--pd-mid)">发出的信号会以你的匿名代号（' + esc(state.profile.alias) + '）置顶在「此刻大厅」，并即时推送给同频在线的巡防官。</p>' +
+        '<div style="font-size:12px;font-weight:700;color:var(--pd-rose-deep)">此刻意图</div>' +
+        '<div class="pd-filter-row" style="flex-wrap:wrap">' + intents.map((it, idx) => '<button type="button" class="pd-chip' + (sd.intent === it ? ' is-on' : '') + '" data-pd="signal:intent:' + idx + '">' + esc(it) + '</button>').join('') + '</div>' +
+        '<div style="font-size:12px;font-weight:700;color:var(--pd-rose-deep)">偏好场地</div>' +
+        '<div class="pd-filter-row" style="flex-wrap:wrap">' + venues.map((vn, idx) => '<button type="button" class="pd-chip' + (sd.venue === vn ? ' is-on' : '') + '" data-pd="signal:venue:' + idx + '">' + esc(vn) + '</button>').join('') + '</div>' +
+        '<textarea id="pd-sig-text" rows="2" maxlength="100" placeholder="写一句勾人的今晚邀约（例如：刚下夜班，已开好乐园夜樱温泉房，缺个贴贴搭档…）">' + esc(sd.text || '') + '</textarea>' +
+        '<div style="display:flex;justify-content:flex-end;gap:7px"><button type="button" class="pd-pill-btn" data-pd="modal:close">取消</button><button type="button" class="pd-gold-btn" data-pd="signal:send">' + ico('send') + '<span>发出匿名信号</span></button></div>' +
+      '</div></div>';
+    }
+    if (ui.detailId) {
+      const p = state.profiles.find((x) => x.id === ui.detailId);
+      if (p) {
+        const chat = state.chats.find((c) => c.id === p.id);
+        const nm = D().displayName(p, chat);
+        const inShort = state.shortlistIds.includes(p.id);
+        const myPrefs = Array.isArray(state.profile?.myPrefs) ? state.profile.myPrefs : [];
+        return '<div class="pd-modal-bg" data-pd="modal:close"><div class="pd-modal" data-pd="noop">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><strong style="font-size:15px;color:var(--pd-rose-deep)">花瓣感官档案</strong><button type="button" class="pd-pill-btn" data-pd="modal:close">关闭</button></div>' +
+          '<div class="pd-intent-bar is-hot" style="border-radius:12px"><span class="pd-intent-txt">' + esc(p.intent || '今晚有空') + '</span><span class="pd-intent-win">' + esc(p.window || p.region) + '</span></div>' +
+          '<div class="pd-sensory-hdr"><img class="pd-av" src="' + esc(D().makeAvatar(nm)) + '" alt=""><div class="pd-sensory-id"><div class="pd-sensory-name"><strong>' + esc(nm) + '</strong><span class="pd-badge ' + typeCls(p.constitution) + '">' + esc(p.constitution + ' · ' + (p.dominance || '看氛围')) + '</span></div><div class="pd-sensory-sub">' + esc(p.role) + ' · ' + esc(p.dist) + ' · 契合 ' + p.matchPct + '%</div></div></div>' +
+          '<div class="pd-sensory-box"><div class="pd-sensory-kv"><span>外形</span><p>' + esc(p.appearance || '匿名保密中') + '</p></div><div class="pd-sensory-kv"><span>气息</span><p>' + esc(p.scent || '淡花香') + '</p></div></div>' +
+          '<p style="font-size:13px;line-height:1.6;color:var(--pd-ink)">“' + esc(p.quote) + '”</p>' +
+          '<div style="font-size:12px;color:var(--pd-mid);background:var(--pd-subtle);padding:9px 11px;border-radius:12px"><b>约见偏好：</b>' + esc(p.pref) + '<br><b>安全底线：</b>' + esc(p.boundary || '尊重安全词与隐私') + '</div>' +
+          '<div class="pd-tag-row">' + (p.tags || []).map((t) => '<span class="pd-badge' + (myPrefs.includes(t) ? ' is-match' : '') + '">' + (myPrefs.includes(t) ? '✦ ' : '') + esc(t) + '</span>').join('') + '</div>' +
+          '<div style="display:flex;justify-content:flex-end;gap:7px;flex-wrap:wrap">' +
+            '<button type="button" class="pd-pill-btn' + (inShort ? ' is-on' : '') + '" data-pd="' + (inShort ? 'shortlist:rm:' : 'shortlist:add:') + esc(p.id) + '">' + ico('heart') + '<span>' + (inShort ? '已在备选栏' : '收入备选栏') + '</span></button>' +
+            '<button type="button" class="pd-primary-btn" data-pd="friend:add:' + esc(p.id) + '">' + ico('chat') + '<span>直接加好友开聊</span></button>' +
+          '</div>' +
+        '</div></div>';
+      }
+    }
+    if (ui.shortlistOpen) {
+      const shortlist = state.shortlistIds.map((id) => state.profiles.find((x) => x.id === id)).filter(Boolean);
+      return '<div class="pd-modal-bg" data-pd="modal:close"><div class="pd-modal" data-pd="noop">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between"><strong style="font-size:15px;color:var(--pd-rose-deep)">备选栏 (' + shortlist.length + ')</strong><button type="button" class="pd-pill-btn" data-pd="modal:close">关闭</button></div>' +
+        (shortlist.length ? shortlist.map((x) => {
+          const nm = x.revealed ? x.realName : x.alias;
+          return '<div class="pd-row" style="flex-wrap:wrap">' +
+            '<div style="display:flex;align-items:center;gap:8px;flex:1;min-width:170px"><img class="pd-av" src="' + esc(D().makeAvatar(nm)) + '" alt=""><div><strong>' + esc(nm) + '</strong> <span class="pd-badge ' + typeCls(x.constitution) + '">' + esc(x.constitution) + '</span><small style="display:block;font-size:11px;color:var(--pd-soft)">' + esc(x.region) + ' · ' + esc(x.role) + '</small></div></div>' +
+            '<div style="display:flex;gap:5px"><button type="button" class="pd-primary-btn" data-pd="friend:add:' + esc(x.id) + '">加好友</button><button type="button" class="pd-pill-btn" data-pd="shortlist:rm:' + esc(x.id) + '">移除</button></div>' +
+          '</div>';
+        }).join('') : '<div style="text-align:center;padding:24px;color:var(--pd-soft)">备选栏暂无对象，去偶遇左滑喜欢放几张进来吧~</div>') +
+      '</div></div>';
+    }
+    if (ui.inviteForId) {
+      const partner = state.profiles.find((x) => x.id === ui.inviteForId);
+      const chat = state.chats.find((c) => c.id === ui.inviteForId);
+      const iv = ui.invite;
+      return '<div class="pd-modal-bg" data-pd="modal:close"><div class="pd-modal" data-pd="noop">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between"><strong style="font-size:15px;color:var(--pd-rose-deep)">发起「永不凋谢的乐园」约见</strong><button type="button" class="pd-pill-btn" data-pd="modal:close">关闭</button></div>' +
+        '<div style="font-size:12.5px;color:var(--pd-mid)">邀约对象：<b>' + esc(D().displayName(partner, chat)) + '</b>（' + esc(partner?.constitution || '伊芙') + '）</div>' +
+        '<div style="font-size:12px;font-weight:700;color:var(--pd-rose-deep)">选择地点包厢</div>' +
+        '<div class="pd-choice-grid">' + D().VENUES.map((v) => '<button type="button" class="pd-choice-card' + (iv.venue === v.name ? ' is-on' : '') + '" data-pd="invite:venue:' + esc(v.id) + '"><strong style="font-size:12px">' + esc(v.name) + '</strong><small style="font-size:11px;color:var(--pd-soft)">' + esc(v.tag) + '</small></button>').join('') + '</div>' +
+        '<div style="font-size:12px;font-weight:700;color:var(--pd-rose-deep)">约见时段</div>' +
+        '<div class="pd-filter-row" style="flex-wrap:wrap">' + D().TIME_SLOTS.map((t, ti) => '<button type="button" class="pd-chip' + (iv.time === t ? ' is-on' : '') + '" data-pd="invite:time:' + ti + '">' + esc(t) + '</button>').join('') + '</div>' +
+        '<div style="font-size:12px;font-weight:700;color:var(--pd-rose-deep)">安全与默契边界</div>' +
+        '<div class="pd-filter-row" style="flex-wrap:wrap">' + D().BOUNDARIES.map((b, bi) => '<button type="button" class="pd-chip' + (iv.boundary === b ? ' is-on' : '') + '" data-pd="invite:tag:' + bi + '">' + esc(b) + '</button>').join('') + '</div>' +
+        '<textarea id="pd-iv-note" rows="2" placeholder="可选补充备注（例如带花茶/提前到达等）…">' + esc(iv.note) + '</textarea>' +
+        '<div style="display:flex;justify-content:flex-end;gap:7px"><button type="button" class="pd-pill-btn" data-pd="modal:close">取消</button><button type="button" class="pd-gold-btn" data-pd="invite:send">' + ico('send') + '<span>发出私密约见卡</span></button></div>' +
+      '</div></div>';
+    }
+    if (ui.tavernPreview) {
+      return '<div class="pd-modal-bg" data-pd="modal:close"><div class="pd-modal" data-pd="noop">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between"><strong style="font-size:15px;color:var(--pd-rose-deep)">推送约见剧情到酒馆（预留接口）</strong><button type="button" class="pd-pill-btn" data-pd="modal:close">关闭</button></div>' +
+        '<p style="font-size:12px;color:var(--pd-mid)">已生成标准花粉约见剧情触发指令。接入酒馆宿主后点击「立即推送」将自动发出剧情开场；当前沙盒支持预览与一键复制：</p>' +
+        '<textarea readonly rows="4" style="font-size:12px;line-height:1.5">' + esc(ui.tavernPreview) + '</textarea>' +
+        '<div style="display:flex;justify-content:flex-end;gap:7px;flex-wrap:wrap"><button type="button" class="pd-pill-btn" data-pd="tavern:copy">复制指令</button><button type="button" class="pd-gold-btn" data-pd="tavern:exec">' + ico('send') + '<span>立即推送到酒馆</span></button></div>' +
+      '</div></div>';
+    }
+    return '';
+  }
+
+  window.LPPollenDateViews = { renderPollination, renderChat, renderProfile, renderOverlay };
+})();

@@ -295,11 +295,17 @@
     }
     const avEl = document.getElementById('ef-id-avatar');
     if (avEl) {
+      const syncedAvatar = (snapshot && snapshot.userAvatarUrl)
+        || (window.LPHudAssets && window.LPHudAssets.getSyncedUserAvatarUrl && window.LPHudAssets.getSyncedUserAvatarUrl())
+        || '';
       if (p.avatarData) {
         avEl.innerHTML = '<img alt="">';
         const img = avEl.firstChild;
         img.src = p.avatarData;
         img.style.transform = imgTransform(p.avatarZoom, p.avatarOffsetX, p.avatarOffsetY);
+      } else if (syncedAvatar) {
+        avEl.innerHTML = '<img alt="" style="width:100%;height:100%;object-fit:cover;">';
+        avEl.firstChild.src = syncedAvatar;
       } else if (window.LPHudSvg && window.LPHudSvg.ICONS) {
         avEl.innerHTML = window.LPHudSvg.ICONS.emblem;
       }

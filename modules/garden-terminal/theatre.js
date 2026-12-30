@@ -103,7 +103,7 @@
       content.classList.add('th-editor');
       window.LPMomoStudio.renderStudioView(content,app);
     } else if(ui.tab==='make'){
-      content.innerHTML='<section class="th-banner"><small>GARDEN　/　SIDE STORIES</small><h2>幕间小剧场</h2><p>正文之外，让他们换个地方相遇。</p></section>'+
+      content.innerHTML='<section class="th-banner"><small>花园幕间 · 番外演绎</small><h2>幕间小剧场</h2><p>正文之外，让他们换个地方相遇。</p></section>'+
         '<section class="th-form"><div class="th-head"><strong>演出要素</strong>'+btn('roll','⚄ 随机组合')+'</div><div class="th-grid">'+Object.keys(fields).map(row).join('')+'</div>'+
         '<label>开场设定<input name="idea" maxlength="120" placeholder="例如，停电后，两人只剩一盏灯" value="'+esc(d.idea||'')+'"></label>'+
         '<div class="th-head"><small>提示词预览 · 不调用 API</small>'+btn('compose','生成提示词 →','active')+'</div></section>';

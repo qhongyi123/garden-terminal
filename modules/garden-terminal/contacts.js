@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const S = window.LPGardenStore, M = window.LPMomoUtils, e = S.esc;
-  const labels = { messages:'消息', friends:'好友', groups:'群聊', saved:'收藏' };
+  const labels = { messages:'消息', friends:'好友', archive:'归档', saved:'收藏' };
   const statuses = ['未知','在线','忙碌','离线','休息中'];
   const pref = (app,key) => (app.store.getState().desk.prefs[key] ||= {});
   const save = app => app.store.saveDesk().catch(err => app.showToast(err.message));
@@ -42,8 +42,8 @@
 
   function bindProfile(el,app,id,person) {
     const p=pref(app,'chat:'+id), desk=app.store.getState().desk;
-    const fields={note:'好友备注',label:'联系人分组',relation:'当前关系',met:'初识日期',area:'所属花区',org:'所属组织',location:'当前所在地',tags:'特殊标签',past:'共同经历',plans:'未完成约定',memo:'私人笔记'};
-    const defaults={area:person.region,org:person.organization,relation:person.relationship,location:person.location};
+    const fields={note:'好友备注',label:'联系人分组',relation:'当前关系',met:'初识日期',area:'花区',org:'所属组织',location:'IP',activeHours:'活跃时间',past:'共同经历',plans:'未完成约定'};
+    const defaults={area:S.inferFlowerName((person.region||'')+' '+(person.location||'')),org:person.organization,relation:person.relationship,location:String(person.location||person.region||'').replace(/[·•]+/g,''),activeHours:person.activeHours||''};
     const form=document.createElement('section');
     form.className='gc-file';
     const age=()=> {
@@ -53,13 +53,16 @@
     form.innerHTML='<div class="gc-line"><strong>关系档案</strong><span data-days></span></div>'+
       '<div class="gc-fields">'+Object.entries(fields).map(([k,title])=>{
         const v=e(p[k]??defaults[k]??'');
-        const long=['plans','past','memo'].includes(k);
+        const long=['plans','past'].includes(k);
+        const ph = k==='label' ? '输入或选择分组' : (k==='activeHours' ? '如 08:00-23:00（留空全天活跃）' : (k==='area' ? '如 雏菊 / 玫瑰' : (k==='location' ? '如 日本东京' : '')));
         return '<label '+(long?'class="gc-wide"':'')+'>'+title+(long?'<textarea rows="2" name="'+k+'">'+v+'</textarea>':
-          '<input name="'+k+'" type="'+(k==='met'?'date':'text')+'" value="'+v+'" '+(k==='label'?'list="gc-labels" placeholder="输入或选择分组"':'')+'>')+'</label>';
-      }).join('')+'<label>在线状态<select name="status">'+statuses.map(x=>'<option '+(p.status===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label></div>'+
+          '<input name="'+k+'" type="'+(k==='met'?'date':'text')+'" value="'+v+'" '+(k==='label'?'list="gc-labels" ':'')+(ph?'placeholder="'+ph+'"':'')+'>')+'</label>';
+      }).join('')+'</div>'+
       '<datalist id="gc-labels">'+desk.labels.map(x=>'<option value="'+e(x)+'"></option>').join('')+'</datalist>'+
       '<p data-last>最后联系 · 暂无记录</p>'+button('save','保存关系档案','primary');
-    el.querySelector('[data-tag="DOSSIER"]').after(form);
+    const relSlot = el.querySelector('#gp-rel-slot');
+    if (relSlot) relSlot.appendChild(form);
+    else el.querySelector('[data-tag="DOSSIER"]').after(form);
     const updateAge=()=>form.querySelector('[data-days]').textContent='相识 '+age();
     form.querySelector('[name=met]').onchange=updateAge;
     updateAge();
@@ -67,14 +70,6 @@
       const m=list.at(-1);
       if(m) form.querySelector('[data-last]').textContent='最后联系 · '+(m.gameTime?.text || (m.at?new Date(m.at).toLocaleString('zh-CN'):m.time));
     });
-    if(storedFriend()) {
-      form.insertAdjacentHTML('beforeend',button('simulate','模拟好友来信'));
-      form.querySelector('[data-do=simulate]').onclick=async()=>{
-        const ok=await receive(app,{chatId:app.snapshot.chatId,terminalId:id,nickname:nameOf(person),text:'【模拟来信】刚经过花园，看到你上次说的花开了。要来看看吗？'});
-        if(ok)app.openSubView('chat:'+id);
-      };
-    }
-    function storedFriend(){return app.store.getState().friends.some(f=>f.terminalId===id);}
     form.querySelector('[data-do=save]').onclick=async ()=>{
       form.querySelectorAll('[name]').forEach(n=>p[n.name]=n.value.trim());
       if(p.label&&!desk.labels.includes(p.label))desk.labels.push(p.label);
@@ -91,24 +86,34 @@
     input.value=p.draft||'';
     input.oninput=()=>{p.draft=input.value;save(app);};
     if(p.unread){p.unread=0;save(app);}
-    if(p.note)el.querySelector('.gt-chat-hdr>div>div').textContent=p.note+' · '+name;
-    const bar=document.createElement('div');
-    bar.className='gc-tools';
-    const actions={star:['☆ 特别关注','★ 已关注'],muted:['免打扰','已静音'],archived:['归档','移出归档']};
-    bar.innerHTML=Object.keys(actions).map(k=>button(k,actions[k][+!!p[k]],p[k]?'on':'')).join('');
-    if (key.startsWith('chat:')) {
+    if(p.note)el.querySelector('.gt-chat-hdr-name').textContent=p.note+' · '+name;
+    const hdr=el.querySelector('.gt-chat-hdr');
+    const sub=el.querySelector('.gt-chat-hdr-sub');
+    const more=el.querySelector('.gc-more-list');
+    const actions={star:['☆ 特别关注','<span class="gc-star-ico">★</span> 已特别关注'],muted:['开启免打扰','✓ 已开启免打扰'],archived:['归档此会话','移出归档']};
+    const itemsHtml=Object.keys(actions).map(k=>'<button type="button" class="gc-more-item '+(p[k]?'is-on':'')+'" data-do="'+k+'">'+(k==='star'&&p[k]?actions[k][1]:e(actions[k][+!!p[k]]))+'</button>').join('');
+    if(key.startsWith('chat:')) {
       const id=key.slice(5);
-      if(d.accepted.includes(id))bar.innerHTML+=button('add','加好友','primary');
-      bar.insertAdjacentHTML('afterbegin','<span class="gc-state">'+e(p.status||'状态未知')+'</span>');
+      if(sub && p.status) sub.insertAdjacentHTML('beforeend',' · <span class="gc-state">'+e(p.status)+'</span>');
+      if(d.accepted.includes(id)) hdr.querySelector('.gt-btn-row')?.insertAdjacentHTML('afterbegin',button('add','＋ 加好友','primary'));
     }
-    el.querySelector('.gt-chat-hdr').after(bar);
-    bar.onclick=async ev=>{
-      const k=ev.target.dataset.do;
+    if(more) {
+      more.insertAdjacentHTML('afterbegin',itemsHtml+'<hr class="gc-more-sep">');
+    } else {
+      const bar=document.createElement('div');
+      bar.className='gc-tools';
+      bar.innerHTML=itemsHtml;
+      hdr.after(bar);
+    }
+    hdr.addEventListener('click',async ev=>{
+      const btn=ev.target.closest('[data-do]');
+      const k=btn?.dataset.do;
+      if(!k)return;
       if(k==='add') await befriend(app,key.slice(5));
       else if(Object.hasOwn(actions,k)){p[k]=!p[k];await save(app);}
       else return;
       app.rerender();
-    };
+    });
     el.querySelectorAll('[data-keep]').forEach(b=>{
       const m=msgs[Number(b.dataset.keep)];
       const match=()=>d.collections.findIndex(x=>x.key===key&&x.when===(m.at||m.time)&&x.content===m.content&&x.sender===m.sender);
@@ -122,17 +127,6 @@
         reflect();
       };
     });
-    const add=el.querySelector('[data-pack-add]');
-    if(add)add.onclick=async()=>{
-      try{
-        const src=await M.pickLocalImage({maxSize:210});
-        if(!src||app.store.getState()!==st||d.packs.includes(src))return;
-        if(!M.isImageContent(src))throw Error('请选择 PNG、JPG、WebP 或 GIF 图片');
-        d.packs.unshift(src);
-        try{await app.store.saveDesk();}catch(err){d.packs.shift();throw err;}
-        app.rerender();
-      }catch(err){app.showToast(err.message);}
-    };
     el.querySelectorAll('[data-drop-pack]').forEach(b=>b.onclick=async()=>{
       d.packs.splice(+b.dataset.dropPack,1);await save(app);app.rerender();
     });
@@ -178,22 +172,27 @@
   }
   async function render(root,app,view) {
     const st=app.store.getState(), d=st.desk;
-    const ui=app.contactUI ||= {tab:'messages',q:'',filter:'',last:null};
+    const ui=app.contactUI ||= {tab:'messages',q:'',filter:'',last:null,chatFull:false};
+    if (ui.tab === 'groups') ui.tab = 'friends';
     const chat=window.LPGardenChat;
     if(ui.last!==view)chat.closeStickers();
     ui.last=view;
+    const isChatView = Boolean(view && (view.startsWith('chat:') || view.startsWith('group:')));
+    if (!isChatView) ui.chatFull = false;
     root.classList.add('gc-root');
     root.classList.toggle('gc-open',!!view);
+    root.classList.toggle('is-chat-full', Boolean(ui.chatFull && isChatView));
     root.innerHTML='<aside class="gc-nav"></aside><section class="gc-detail"></section>';
     const nav=root.firstChild, el=root.lastChild;
     const rows=[];
+    const previewPlain = s => String(s||'').replace(/\|\|.+?\|\|/g,'[剧透]').replace(/(\*\*|~~)/g,'').replace(/\[color:[^\]]+\]\(([^)]+)\)/g,'$1');
     async function row(id,group) {
       const key=(group?'group:':'chat:')+id,p=pref(app,key);
       const f=group||st.profiles[id]||st.friends.find(x=>x.terminalId===id);
       if(!f)return;
       const messages=await (group?app.store.loadGroupChat(id):app.store.loadChat(id));
       const m=messages.at(-1);
-      const text=m?(M.isImageContent(m.content)?'[图片 / 表情]':m.content):'';
+      const text=m?(M.isImageContent(m.content)?(m.media?.caption?('['+(m.media.kind==='sticker'?'表情':'图片')+'] '+m.media.caption):'[图片 / 表情]'):previewPlain(m.content)):'';
       const base=group?group.groupName:nameOf(f);
       const name=p.note||base;
       const pinned=(group?st.pinnedGroups:st.pinnedContacts).includes(id);
@@ -206,11 +205,14 @@
     rows.push(...(await Promise.all([...new Set([...st.friends.map(x=>x.terminalId),...d.accepted])].map(id=>row(id)).concat(st.groups.map(g=>row(g.groupId,g))))).filter(Boolean));
     if(st!==app.store.getState()||!root.isConnected)return;
     rows.sort((a,b)=>Number(b.pinned)-Number(a.pinned)||Number(!!b.p.star)-Number(!!a.p.star)||b.at-a.at);
-    const tabs=Object.entries(labels).map(([id,title])=>button(id,title,id===ui.tab?'selected':'')).join('');
-    nav.innerHTML='<div class="gc-line gc-title"><strong>联络</strong><div>'+button('discover','找人')+button('manage','管理')+button('create-group','＋ 建群','primary')+'</div></div>'+
-      '<div class="gc-tabs">'+tabs+'</div><input id="gt-contact-search" aria-label="搜索" placeholder="搜索好友、群聊、备注或标签" value="'+e(ui.q)+'">'+
-      '<div class="gc-shortcuts">'+button('requests','陌生人消息  '+d.requests.length)+button('archive','归档  '+rows.filter(r=>r.p.archived).length,ui.tab==='messages'&&ui.filter==='archive'?'on':'')+'</div>'+
-      (ui.tab==='friends'?'<select aria-label="分组筛选"><option value="">全部分组</option>'+d.labels.map(x=>'<option '+(ui.filter===x?'selected':'')+'>'+e(x)+'</option>').join('')+'</select>':'')+
+    const arcCount=rows.filter(r=>r.p.archived).length;
+    const tabs=Object.entries(labels).map(([id,title])=>{
+      const lbl = id === 'archive' && arcCount ? (title + ' ' + arcCount) : title;
+      return button(id,lbl,id===ui.tab?'selected':'');
+    }).join('');
+    nav.innerHTML='<div class="gc-line gc-title"><strong>联络</strong><div class="gc-head-btns">'+button('manage','管理')+button('create-group','＋ 建群','primary')+'</div></div>'+
+      '<div class="gc-tabs">'+tabs+'</div><div class="gc-search-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="gt-contact-search" aria-label="搜索" placeholder="搜索好友、群聊、备注或标签" value="'+e(ui.q)+'"></div>'+
+      (ui.tab==='friends'?'<select aria-label="好友与群聊筛选"><option value="">全部（好友与群聊）</option><option value="__friends__"'+(ui.filter==='__friends__'?' selected':'')+'>仅好友</option><option value="__groups__"'+(ui.filter==='__groups__'?' selected':'')+'>仅群聊</option>'+d.labels.map(x=>'<option '+(ui.filter===x?'selected':'')+'>'+e(x)+'</option>').join('')+'</select>':'')+
       '<div class="gc-rows"></div>';
     const list=nav.lastChild;
     function populate(){
@@ -224,15 +226,34 @@
         }).join('')||'<div class="gc-none">没有匹配的收藏<br>点击消息旁的 ☆ 保存文字或图片</div>';
         return;
       }
-      const visible=rows.filter(r=>r.search.includes(query)&&(ui.tab==='friends'?r.friend&&(!ui.filter||ui.filter===r.p.label):ui.tab==='groups'?r.group:!!r.p.archived===(ui.tab==='messages'&&ui.filter==='archive')));
-      list.innerHTML=visible.map(r=>{
-        const route=ui.tab==='friends'?'profile:'+r.id:r.key;
-        const sub=ui.tab==='friends'?[r.p.label||'未分组',r.p.relation||'好友'].join(' · '):r.hint;
+      const strangerFold = (ui.tab === 'messages' && d.requests.length > 0)
+        ? ('<details class="gc-req-fold"><summary><span>陌生人消息<em class="gc-pill-num">' + d.requests.length + '</em></span><span class="gc-req-chev">▾</span></summary>' +
+            '<div class="gc-req-fold-body">' +
+              d.requests.slice(0, 3).map((x) => '<div class="gc-req-mini"><b>' + e(x.name) + '</b><small>' + e(String(x.text || '').slice(0, 48)) + '</small></div>').join('') +
+              '<button type="button" class="gc-btn primary" data-do="requests" style="width:100%;margin-top:6px">查看并处理陌生人消息</button>' +
+            '</div></details>')
+        : '';
+      const visible=rows.filter(r=>{
+        if(!r.search.includes(query))return false;
+        if(ui.tab==='friends'){
+          if(ui.filter==='__friends__')return r.friend;
+          if(ui.filter==='__groups__')return Boolean(r.group);
+          if(ui.filter)return r.friend && r.p.label===ui.filter;
+          return r.friend || Boolean(r.group);
+        }
+        if(ui.tab==='archive')return Boolean(r.p.archived);
+        return !r.p.archived;
+      });
+      const rowsHtml = visible.map(r=>{
+        const route=ui.tab==='friends'?(r.group?r.key:'profile:'+r.id):r.key;
+        const sub=ui.tab==='friends'?(r.group?('群聊 · '+r.group.members.length+' 位成员'):[r.p.label||'未分组',r.p.relation||'好友'].join(' · ')):r.hint;
         const badge=r.p.unread&&!r.p.muted?'<em>'+r.p.unread+'</em>':'';
-        return '<button class="gc-row '+(view===route?'current':'')+'" data-route="'+e(route)+'"><img src="'+e(r.avatar)+'" alt="">'+
-          '<span><b>'+ (r.p.star?'★ ':'')+e(r.name)+'</b><small>'+e(sub)+'</small></span><span class="gc-tail">'+
-          (r.group?'群聊':'<i data-status="'+e(r.status)+'"></i>'+e(r.status))+'<small>'+e(r.p.muted?'静音':r.pinned?'置顶':r.clock||'')+badge+'</small></span></button>';
-      }).join('') || '<div class="gc-none">'+(query?'没有匹配结果':ui.tab==='messages'&&ui.filter==='archive'?'暂无归档会话':ui.tab==='groups'?'暂无群聊':ui.filter?'该组暂无好友':'还没有联络人')+'<br>'+button('discover','前往发现 →')+'</div>';
+        const dot=r.group?'':'<i class="gc-av-dot" data-status="'+e(r.status)+'" title="'+e(r.status)+'"></i>';
+        return '<button class="gc-row '+(view===route?'current':'')+'" data-route="'+e(route)+'"><span class="gc-av-wrap"><img src="'+e(r.avatar)+'" alt="">'+dot+'</span>'+
+          '<span><b>'+ (r.p.star?'<span class="gc-star-ico">★</span> ':'')+e(r.name)+'</b><small>'+e(sub)+'</small></span><span class="gc-tail">'+
+          '<small>'+e(r.p.muted?'静音':r.pinned?'置顶':r.clock||(r.group?'群聊':''))+badge+'</small></span></button>';
+      }).join('');
+      list.innerHTML = strangerFold + (rowsHtml || '<div class="gc-none">'+(query?'没有匹配结果':ui.tab==='archive'?'暂无归档会话':ui.filter?'该筛选下暂无联络人':'还没有联络人')+'<br>'+button('discover','前往发现 →')+'</div>');
     }
     populate();
     nav.querySelector('input').oninput=ev=>{ui.q=ev.target.value;populate();};
@@ -243,20 +264,19 @@
       if(!b)return;
       if(b.dataset.route)return app.openSubView(b.dataset.route);
       const k=b.dataset.do;
+      if(!k)return;
       if(k==='discover')return app.openTab('discover');
       if(k.startsWith('remove:')){d.collections.splice(Number(k.slice(7)),1);await save(app);app.rerender();return;}
-      if(Object.hasOwn(labels,k)||k==='archive'){
-        const archive=k==='archive';
-        const wasArchive=ui.tab==='messages'&&ui.filter==='archive';
-        ui.tab=archive?'messages':k;
-        ui.filter=archive&&!wasArchive?'archive':'';
+      if(Object.hasOwn(labels,k)){
+        ui.tab=k;
+        ui.filter='';
         ui.q='';app.openSubView(null);return;
       }
       app.openSubView(k);
     };
     if(!view){
-      el.innerHTML='<div class="gc-blank">'+art+'<strong>'+e(ui.tab==='saved'?'收藏夹':ui.tab==='messages'&&ui.filter==='archive'?'会话归档':'花园通讯录')+'</strong><p>'+st.friends.length+' 位好友　·　'+st.groups.length+' 个群聊　·　'+d.collections.length+' 条收藏</p><div>'+button('discover','前往发现','primary')+button('requests','陌生人消息')+'</div></div>';
-      el.onclick=ev=>{if(ev.target.dataset.do==='requests')app.openSubView('requests');if(ev.target.dataset.do==='discover')app.openTab('discover');};
+      el.innerHTML='<div class="gc-blank">'+art+'<strong>'+e(ui.tab==='saved'?'收藏夹':ui.tab==='archive'?'会话归档':'花园通讯录')+'</strong><p>'+st.friends.length+' 位好友　·　'+st.groups.length+' 个群聊　·　'+d.collections.length+' 条收藏</p><div>'+button('discover','前往发现','primary')+'</div></div>';
+      el.onclick=ev=>{if(ev.target.dataset.do==='discover')app.openTab('discover');};
       return;
     }
     if(view==='requests')return inbox(el,app);
@@ -293,6 +313,13 @@
     else if(view.startsWith('group:'))await chat.renderGroupChat(el,app,id);
     else if(view.startsWith('chat:'))await chat.renderPrivateChat(el,app,id);
   }
-  window.GardenContacts={render,bindProfile,bindChat,clearDraft,receive};
+  function isChatFull(app) { return Boolean(app && app.contactUI && app.contactUI.chatFull); }
+  function setChatFull(app, flag) {
+    if (!app) return;
+    app.contactUI ||= { tab: 'messages', q: '', filter: '', last: null, chatFull: false };
+    app.contactUI.chatFull = Boolean(flag);
+    app.rerender();
+  }
+  window.GardenContacts={render,bindProfile,bindChat,clearDraft,receive,isChatFull,setChatFull};
 })();
 

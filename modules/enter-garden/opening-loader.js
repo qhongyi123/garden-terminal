@@ -14,10 +14,15 @@
         try {
           const r = await ctx.bridge.request('host:runSlash', { command: textCmd });
           console.log('[GardenOpening][BRIDGE] triggerSlash response <-', r);
-          if (/^\s*\/(?:sendas|send|sys)\b/i.test(textCmd) && typeof onOpeningSent === 'function') {
-            setTimeout(() => {
-              try { onOpeningSent(textCmd); } catch (e) { console.error('[GardenOpening][BRIDGE] onOpeningSent err:', e); }
-            }, 350);
+          if (/^\s*\/(?:sendas|send|sys)\b/i.test(textCmd)) {
+            if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+              try { window.dispatchEvent(new CustomEvent('lp-opening-loaded', { detail: { preview: textCmd.slice(0, 120) } })); } catch (_) {}
+            }
+            if (typeof onOpeningSent === 'function') {
+              setTimeout(() => {
+                try { onOpeningSent(textCmd); } catch (e) { console.error('[GardenOpening][BRIDGE] onOpeningSent err:', e); }
+              }, 350);
+            }
           }
           return r && r.result !== undefined ? r.result : '';
         } catch (err) {

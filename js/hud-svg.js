@@ -223,6 +223,8 @@
     discover: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>',
     moments: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>',
     profile: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>',
+    gardenGate: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M6 20V11a6 6 0 0 1 12 0v9"/><path d="M12 20v-7"/><path d="M12 13c0-2.5-2.2-4-4-4 0 2 1.4 4 4 4Z"/><path d="M12 13c0-2.5 2.2-4 4-4 0 2-1.4 4-4 4Z"/></svg>',
+    pollenHeart: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.4l-1.3-1.2C6.2 15.1 3.5 12.6 3.5 9.4A4.4 4.4 0 0 1 7.9 5c1.6 0 3.1.8 4.1 2.1C13 5.8 14.5 5 16.1 5a4.4 4.4 0 0 1 4.4 4.4c0 3.2-2.7 5.7-7.2 9.8L12 20.4z"/><path d="M19 3v3M17.5 4.5h3"/></svg>',
     ext: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 21 7 21 17 12 22 3 17 3 7"/></svg>',
     emblem: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 21 7 21 17 12 22 3 17 3 7"/><circle cx="12" cy="12" r="3.5"/></svg>'
   };

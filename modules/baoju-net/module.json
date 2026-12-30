@@ -1,8 +1,8 @@
 {
   "id": "baoju-net",
   "name": "爆菊网",
-  "version": "1.1.0",
-  "info": "爆菊网、会员制影厅、爆菊论坛与个人主页",
+  "version": "1.2.0",
+  "info": "爆菊网、会员制影厅（1000花园币解锁+两阶段下载制）、爆菊论坛与个人主页",
   "css": ["style.css"],
-  "js": ["main.js"]
+  "js": ["prompts.js", "main.js"]
 }

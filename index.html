@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="modules/garden-terminal/terminal.css">
   <link rel="stylesheet" href="modules/garden-terminal/momotalk.css">
   <link rel="stylesheet" href="modules/miel-go/style.css">
+  <link rel="stylesheet" href="modules/pollen-date/style.css">
   <link rel="stylesheet" href="modules/garden-terminal/moments.css">
   <link rel="stylesheet" href="modules/garden-terminal/contacts.css">
   <link rel="stylesheet" href="modules/garden-terminal/discovery.css">
@@ -30,6 +31,7 @@
   <link rel="stylesheet" href="modules/enter-garden/plot-ui.css">
   <link rel="stylesheet" href="modules/enter-garden/app-dock.css">
   <link rel="stylesheet" href="modules/enter-garden/combat-ui.css">
+  <link rel="stylesheet" href="modules/flower-net/style.css">
   <link rel="stylesheet" href="modules/garden-theme/theme.css">
   <!-- hud-modules-css:end -->
 </head>
@@ -47,17 +49,6 @@
       <div class="ef-brand-block">
         <div class="ef-brand-title">GARDENHUD</div>
         <div class="ef-brand-sub">GARDEN SYSTEM INTERFACE</div>
-      </div>
-
-      <div class="ef-hazards" id="ef-hazards">
-        <div class="ef-hazard-pill" id="hz-api" title="点击换一条总部播报 · 每 4~5 分钟自动刷新">
-          <span id="hz-api-txt">▲ 蜜露一层红烧肉余量告急</span>
-          <button type="button" class="ef-hazard-close" data-dismiss="hz-api" aria-label="关闭">×</button>
-        </div>
-        <div class="ef-hazard-pill" id="hz-mvu" title="点击换一条总部播报 · 每 4~5 分钟自动刷新">
-          <span id="hz-mvu-txt">▲ 圣母系统温馨提示：别摸鱼</span>
-          <button type="button" class="ef-hazard-close" data-dismiss="hz-mvu" aria-label="关闭">×</button>
-        </div>
       </div>
 
       <div class="ef-stat-pill" id="ef-stat-pill" role="button" tabindex="0" title="点击换一条总部状态 · 每 4~5 分钟自动刷新">
@@ -195,6 +186,10 @@
   <script src="js/hud-preset-data.js"></script>
   <script src="js/hud-preset-editor.js"></script>
   <script src="js/hud-preset-ui.js"></script>
+  <script src="js/hud-prompt-blueprint.js"></script>
+  <script src="js/hud-dynamic-viewer.js"></script>
+  <script src="js/hud-varwrite-viewer.js"></script>
+  <script src="js/hud-save-manager.js"></script>
   <script src="js/hud-views.js"></script>
   <!-- hud-modules-js:begin -->
   <script src="modules/garden-terminal/store.js"></script>
@@ -218,10 +213,16 @@
   <script src="modules/garden-forum/main.js"></script>
   <script src="modules/world-map/geo-data.js"></script>
   <script src="modules/world-map/districts.js"></script>
+  <script src="modules/world-map/regions/jpn.js"></script>
+  <script src="modules/world-map/regions/usa.js"></script>
+  <script src="modules/world-map/details/jp-tokyo.js"></script>
+  <script src="modules/world-map/details/jp-kanagawa.js"></script>
+  <script src="modules/world-map/details/us-nyc.js"></script>
+  <script src="modules/world-map/details/us-hudson-valley.js"></script>
   <script src="modules/world-map/painter.js"></script>
   <script src="modules/world-map/main.js"></script>
   <script src="modules/lust-monitor/main.js"></script>
-  <script src="modules/notes/main.js"></script>
+  <script src="modules/baoju-net/prompts.js"></script>
   <script src="modules/baoju-net/main.js"></script>
   <script src="modules/shadow-embrace/main.js"></script>
   <script src="modules/enter-garden/rewrite-lib.js"></script>
@@ -233,8 +234,19 @@
   <script src="modules/enter-garden/main.js"></script>
   <script src="modules/miel-go/crew.js"></script>
   <script src="modules/miel-go/pixel.js"></script>
+  <script src="modules/miel-go/menu.js"></script>
   <script src="modules/miel-go/main.js"></script>
+  <script src="modules/pollen-date/data.js"></script>
+  <script src="modules/pollen-date/views.js"></script>
   <script src="modules/pollen-date/main.js"></script>
+  <script src="modules/flower-net/bloggers.js"></script>
+  <script src="modules/flower-net/bloggers-rose.js"></script>
+  <script src="modules/flower-net/bloggers-sunflower.js"></script>
+  <script src="modules/flower-net/bloggers-iris.js"></script>
+  <script src="modules/flower-net/bloggers-maple.js"></script>
+  <script src="modules/flower-net/prompts.js"></script>
+  <script src="modules/flower-net/data.js"></script>
+  <script src="modules/flower-net/views.js"></script>
   <script src="modules/flower-net/main.js"></script>
   <script src="modules/reap-guild/main.js"></script>
   <script src="modules/garden-theme/main.js"></script>

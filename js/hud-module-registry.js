@@ -139,6 +139,21 @@
       if (remove ? !data.has(key) : JSON.stringify(data.get(key)) === JSON.stringify(next)) return slot.lastWrite || Promise.resolve(slot.writable);
       if (remove) data.delete(key); else data.set(key, next);
       const saved = slot.lastWrite = persist();
+      if (typeof window !== 'undefined' && window.LPHudWriteLog && typeof window.LPHudWriteLog.push === 'function') {
+        try {
+          const previewVal = remove ? null : next;
+          const previewLen = remove ? 0 : JSON.stringify(next).length;
+          window.LPHudWriteLog.push({
+            channel: 'globals',
+            method: remove ? 'ctx.globals.remove' : 'ctx.globals.set',
+            target: 'ctx.globals.' + key,
+            summary: (remove ? '删除共享变量 ' : '写入共享变量 ') + key + (remove ? '' : (' (' + previewLen + ' 字符)')),
+            payload: remove ? { key, removed: true } : { key, value: previewLen > 2400 ? ('<' + previewLen + ' chars JSON>') : previewVal },
+            ok: true,
+            error: ''
+          });
+        } catch (_) {}
+      }
       dispatchEvent('shared-state:' + key, copy(next), sourceCtx || slot.ctx);
       return saved;
     }

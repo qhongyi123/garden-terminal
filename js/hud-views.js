@@ -28,6 +28,7 @@
   }
 
   function renderSystem(body, ctx) {
+    let sysTab = 'api';
     const s = ctx.snapshot.settings || {};
     const cfg = s.apiConfig || {};
     const routing = s.apiRouting || { mode: 'custom', lightModel: '' };
@@ -85,6 +86,20 @@
     }
 
     function paint() {
+      const tabBar = '<div class="ef-sys-tabs" role="tablist" aria-label="系统设置切换">' +
+        '<button type="button" class="ef-sys-tab' + (sysTab === 'api' ? ' is-on' : '') + '" id="v-sys-tab-api">API 配置</button>' +
+        '<button type="button" class="ef-sys-tab' + (sysTab === 'theme' ? ' is-on' : '') + '" id="v-sys-tab-theme">主题选择</button>' +
+      '</div>';
+
+      if (sysTab === 'theme') {
+        body.innerHTML = tabBar + '<div id="v-sys-theme-pane"></div>';
+        byId('v-sys-tab-api').onclick = () => { sysTab = 'api'; paint(); if (routeMode === 'follow-st' && !hostInfo && !hostErr) loadHostStatus(true); };
+        byId('v-sys-tab-theme').onclick = () => {};
+        const pane = byId('v-sys-theme-pane');
+        if (pane) renderDisplay(pane, ctx);
+        return;
+      }
+
       const isFollow = routeMode === 'follow-st';
       const stSource = hostErr
         ? hostErr
@@ -132,10 +147,14 @@
       ];
 
       body.innerHTML = [
+        tabBar,
         '<div class="ef-bar-row" data-tag="SYS-00"><span class="ef-bar-lbl">API 路由</span><div class="ef-toggle"><button type="button" id="v-rt-follow" class="' + (isFollow ? 'is-on' : '') + '">跟随酒馆</button><button type="button" id="v-rt-custom" class="' + (!isFollow ? 'is-on' : '') + '">独立 API</button></div></div>',
         ...(isFollow ? followRows : customRows),
         '<div class="ef-bar-row" data-tag="SYS-06"><span class="ef-bar-lbl">应用配置 Save</span><button type="button" class="ef-act-btn" id="v-save">✓ 保存设置</button></div>'
       ].join('');
+
+      byId('v-sys-tab-api').onclick = () => {};
+      byId('v-sys-tab-theme').onclick = () => { syncDraftFromDom(); sysTab = 'theme'; paint(); };
 
       byId('v-rt-follow').onclick = async () => {
         syncDraftFromDom();
@@ -293,6 +312,14 @@
     const acc = ctx.uiPrefs.accent;
     const orbIcon = (ctx.snapshot && ctx.snapshot.orbIcon) || '';
     const emblemSvg = (window.LPHudSvg && window.LPHudSvg.ICONS && window.LPHudSvg.ICONS.emblem) || '◆';
+    const customWps = (window.LPHudAssets && window.LPHudAssets.getCustomWallpapers)
+      ? window.LPHudAssets.getCustomWallpapers()
+      : [];
+    const customWpRow = customWps.length
+      ? '<div class="ef-bar-row" data-tag="DSP-04B"><span class="ef-bar-lbl">预设壁纸 Preset</span><div style="display:flex;gap:5px"><select class="ef-dark-sel" id="d-wp-preset"><option value="">选择内置壁纸...</option>'
+        + customWps.map((w) => '<option value="' + esc(w.url) + '">' + esc(w.name) + '</option>').join('')
+        + '</select><button type="button" class="ef-act-btn" id="d-wp-preset-ok">应用</button></div></div>'
+      : '';
     body.innerHTML = [
       '<div class="ef-bar-row" data-tag="DSP-01"><span class="ef-bar-lbl">强调色 Accent</span><select class="ef-dark-sel" id="d-acc">',
       '<option value="ef-yellow"' + (acc === 'ef-yellow' ? ' selected' : '') + '>经典警示黄 (#FFFA00)</option>',
@@ -301,6 +328,7 @@
       '</select></div>',
       '<div class="ef-bar-row" data-tag="DSP-02"><span class="ef-bar-lbl">3D 视差 Parallax</span><div class="ef-toggle"><button type="button" id="d-px-off" class="' + (!ctx.uiPrefs.parallax ? 'is-on' : '') + '">OFF</button><button type="button" id="d-px-on" class="' + (ctx.uiPrefs.parallax ? 'is-on' : '') + '">ON</button></div></div>',
       '<div class="ef-bar-row" data-tag="DSP-03"><span class="ef-bar-lbl">工业斜切 Slant</span><div class="ef-toggle"><button type="button" id="d-sl-off" class="' + (!ctx.uiPrefs.slant ? 'is-on' : '') + '">OFF</button><button type="button" id="d-sl-on" class="' + (ctx.uiPrefs.slant ? 'is-on' : '') + '">ON</button></div></div>',
+      customWpRow,
       '<div class="ef-bar-row" data-tag="DSP-04"><span class="ef-bar-lbl">背景壁纸 URL</span><div style="display:flex;gap:5px"><input class="ef-dark-in" id="d-wp" style="min-width:112px;max-width:132px" placeholder="https://..."><button type="button" class="ef-act-btn" id="d-wp-ok">应用</button></div></div>',
       '<div class="ef-bar-row" data-tag="DSP-05"><span class="ef-bar-lbl">本地上传壁纸</span><input class="ef-dark-in" id="d-file" type="file" accept="image/*" style="max-width:184px"></div>',
       '<div class="ef-bar-row" data-tag="DSP-06"><span class="ef-bar-lbl">恢复默认壁纸</span><button type="button" class="ef-act-btn" id="d-reset">↻ RESTORE</button></div>',
@@ -394,6 +422,27 @@
         ctx.showToast((r && r.error) || '应用失败');
       }
     };
+    const presetOkBtn = byId('d-wp-preset-ok');
+    if (presetOkBtn) {
+      presetOkBtn.onclick = async () => {
+        const sel = byId('d-wp-preset');
+        const val = sel ? String(sel.value || '').trim() : '';
+        if (!val) return;
+        const prevWp = captureWallpaper();
+        const r = await ctx.bridge.request('wallpaper:setCustom', { value: val, type: 'url' });
+        if (r && r.ok) {
+          const css = r.wallpaperCss || '';
+          ctx.applyWallpaper(css);
+          if (ctx.snapshot) {
+            ctx.snapshot.wallpaperCss = css;
+            if (ctx.snapshot.settings) ctx.snapshot.settings.wallpaper = { type: 'url', presetId: null, value: val };
+          }
+          notifyPreview('预设壁纸', () => restoreWallpaper(prevWp));
+        } else {
+          ctx.showToast((r && r.error) || '应用失败');
+        }
+      };
+    }
     byId('d-file').onchange = (e) => {
       const f = e.target.files && e.target.files[0];
       if (!f || typeof FileReader === 'undefined') return;
@@ -464,99 +513,276 @@
     };
   }
 
-  function renderPrompts(body, ctx, mode) {
-    const snap = ctx.snapshot.inspector || { apiCalls: [], filteredLogs: [], apiCount: 0 };
+  function copyTextSafe(text, ctx, okMsg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(String(text || '')).then(
+        () => ctx && ctx.showToast && ctx.showToast(okMsg || 'COPIED // 已复制'),
+        () => ctx && ctx.showToast && ctx.showToast('复制失败，请手动框选复制')
+      );
+    } else if (ctx && ctx.showToast) {
+      ctx.showToast('请直接框选内容复制');
+    }
+  }
+
+  function renderPvMsgList(list, emptyText) {
+    const arr = Array.isArray(list) ? list : [];
+    if (!arr.length) return '<div class="pv-empty-line">' + esc(emptyText || '(无条目)') + '</div>';
+    return arr.map((m, idx) => {
+      const role = String((m && m.role) || 'unknown').toLowerCase();
+      const cls = role === 'system' ? 'is-system' : (role === 'assistant' || role === 'model' ? 'is-assistant' : 'is-user');
+      const nameTag = (m && m.name) ? ' <span class="pv-entry-name">' + esc(m.name) + '</span>' : '';
+      return '<div class="pv-msg-blk"><span class="pv-role ' + cls + '">#' + (idx + 1) + ' ' + esc(role.toUpperCase()) + '</span>' + nameTag + '\n' + esc((m && m.content) || '') + '</div>';
+    }).join('');
+  }
+
+  function formatPvMessagesHtml(trace) {
+    const t = trace || {};
+    let sec = t.sections;
+    if (!sec) {
+      const list = Array.isArray(t.messages) ? t.messages : [];
+      const presetBefore = [], appSystem = [], appUser = [], presetAfter = [];
+      for (const m of list) {
+        if (!m) continue;
+        if (m.section === 'preset-before') presetBefore.push(m);
+        else if (m.section === 'preset-after') presetAfter.push(m);
+        else if (String(m.role || '').toLowerCase() === 'system') appSystem.push(m);
+        else appUser.push(m);
+      }
+      sec = { presetBefore, appSystem, appUser, presetAfter };
+    }
+    const appCnt = (sec.appSystem?.length || 0) + (sec.appUser?.length || 0);
+    return [
+      '<div class="pv-grp">',
+        '<div class="pv-grp-hdr is-pre"><span>预设内容-前</span><span class="pv-grp-cnt">' + (sec.presetBefore?.length || 0) + ' 条</span></div>',
+        '<div class="pv-grp-body">' + renderPvMsgList(sec.presetBefore, '(无前置预设内容)') + '</div>',
+      '</div>',
+      '<div class="pv-grp">',
+        '<div class="pv-grp-hdr is-app"><span>APP提示词</span><span class="pv-grp-cnt">' + appCnt + ' 条</span></div>',
+        '<div class="pv-grp-body is-split">',
+          '<div class="pv-subgrp">',
+            '<div class="pv-subgrp-hdr">系统提示词 (SYSTEM · ' + (sec.appSystem?.length || 0) + ')</div>',
+            renderPvMsgList(sec.appSystem, '(无系统提示词)'),
+          '</div>',
+          '<div class="pv-subgrp">',
+            '<div class="pv-subgrp-hdr">user提示词 (USER · ' + (sec.appUser?.length || 0) + ')</div>',
+            renderPvMsgList(sec.appUser, '(无 user 提示词)'),
+          '</div>',
+        '</div>',
+      '</div>',
+      '<div class="pv-grp">',
+        '<div class="pv-grp-hdr is-post"><span>预设内容-后</span><span class="pv-grp-cnt">' + (sec.presetAfter?.length || 0) + ' 条</span></div>',
+        '<div class="pv-grp-body">' + renderPvMsgList(sec.presetAfter, '(无后置预设内容)') + '</div>',
+      '</div>'
+    ].join('');
+  }
+
+  function renderPromptsContent(container, ctx, mode, isWide, onClose) {
+    const snap = ctx.snapshot.inspector || { apiCalls: [], filteredLogs: [], apiCount: 0, filter: 'all' };
     const isLogs = mode === 'logs';
+    const curFilter = String(snap.filter || 'all').toLowerCase();
     const openKeys = new Set();
-    const prevScrollTop = ctx.preserveScroll ? body.scrollTop : 0;
+    const prevScrollTop = ctx.preserveScroll ? container.scrollTop : 0;
     if (ctx.preserveScroll) {
-      body.querySelectorAll('details[open][data-dkey]').forEach((el) => {
+      container.querySelectorAll('details[open][data-dkey]').forEach((el) => {
         openKeys.add(el.getAttribute('data-dkey'));
       });
     }
 
-    const logs = (snap.filteredLogs || []).slice(0, 30);
-    const traces = (snap.apiCalls || []).slice(0, 15);
-    const topBar = '<div class="ef-bar-row" data-tag="INS-00"><span class="ef-bar-lbl">' +
-      (isLogs ? 'HUD API 日志 (' + (snap.filteredLogs || []).length + ')' : '提示词追踪 (' + (snap.apiCount || 0) + ')') +
-      '</span><div style="display:flex;gap:5px"><button type="button" class="ef-act-btn" id="p-switch">' +
-      (isLogs ? '看提示词' : '看日志') + '</button><button type="button" class="ef-act-btn" id="p-clr">清空</button></div></div>';
+    const allLogs = snap.filteredLogs || [];
+    const logs = allLogs.slice(0, isWide ? 80 : 30);
+    const traces = (snap.apiCalls || []).slice(0, isWide ? 40 : 15);
+    const errCount = (snap.consoleLogs || allLogs).filter((l) => l && l.type === 'error').length;
+
+    const topBar = '<div class="pv-head">' +
+      '<div class="pv-tabs">' +
+        '<button type="button" class="pv-tab' + (!isLogs ? ' is-active' : '') + '" data-pv-tab="prompts">提示词' +
+          (snap.apiCount ? '<span class="pv-badge">' + snap.apiCount + '</span>' : '') + '</button>' +
+        '<button type="button" class="pv-tab' + (isLogs ? ' is-active' : '') + '" data-pv-tab="logs">控制台' +
+          (errCount ? '<span class="pv-badge">' + errCount + '</span>' : '') + '</button>' +
+      '</div>' +
+      '<div class="pv-head-acts">' +
+        (isWide
+          ? '<button type="button" class="pv-mini" data-pv-close="1">关闭</button>'
+          : '<button type="button" class="pv-mini" data-pv-wide="1" title="宽屏展开查看完整提示词">⤢ 宽屏</button>') +
+        '<button type="button" class="pv-mini is-danger" data-pv-clr="1">清空</button>' +
+      '</div></div>';
+
+    const filterBar = isLogs
+      ? '<div class="pv-filters">' +
+          [['all', 'ALL'], ['log', 'LOG'], ['info', 'INFO'], ['warn', 'WARN'], ['error', 'ERR']].map(([k, lbl]) =>
+            '<button type="button" class="pv-flt' + (curFilter === k ? ' is-active' : '') + '" data-pv-flt="' + k + '">' + lbl + '</button>'
+          ).join('') +
+        '</div>'
+      : '';
 
     const rows = isLogs
       ? logs.map((l, i) => {
           const t = String(l.type || 'info').toLowerCase();
-          const badge = t === 'error' ? ['ERR', 'is-error'] : (t === 'warn' ? ['WARN', 'is-warn'] : (t === 'info' ? ['REQ', 'is-info'] : ['OK', 'is-ok']));
+          const cls = t === 'error' ? 'is-error' : (t === 'warn' ? 'is-warn' : (t === 'info' ? 'is-info' : ''));
           const rawMsg = String(l.message || '');
           const firstLine = (rawMsg.split('\n').find((line) => line.trim()) || rawMsg || '(空日志)').trim();
           const dkey = 'log-' + (l.id != null ? l.id : (String(l.time || '') + '-' + i));
-          return '<div class="ef-bar-row" data-tag="LOG-' + String(i + 1).padStart(2, '0') + '" style="flex-direction:column;align-items:stretch">' +
-            '<details class="ef-log-details" data-dkey="' + esc(dkey) + '">' +
-            '<summary class="ef-log-summary"><span class="ef-log-badge ' + badge[1] + '">' + badge[0] + '</span>' +
-            '<span class="ef-log-preview">' + esc(firstLine) + '</span>' +
-            '<span class="ef-log-time">' + esc(l.time || '') + '</span><span class="ef-log-chev">▾</span></summary>' +
-            '<div class="ef-trace-detail">' + esc(rawMsg) + '</div>' +
-            '<div class="ef-log-foot"><button type="button" class="ef-act-btn" data-copy-idx="' + i + '">复制详情</button></div>' +
-            '</details></div>';
+          return '<details class="pv-card pv-log ' + cls + '" data-dkey="' + esc(dkey) + '">' +
+            '<summary><span class="pv-meta-l"><span class="pv-method">' + esc(t.toUpperCase()) + '</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(firstLine) + '</span></span>' +
+            '<span class="pv-meta-r"><span>' + esc(l.time || '') + '</span><span>▾</span></span></summary>' +
+            '<div class="pv-sec"><div class="pv-sec-bar"><span>日志详情</span><span class="pv-sec-btns"><button type="button" class="pv-sc-btn" data-pv-copy-log="' + i + '">复制</button></span></div>' +
+            '<div class="pv-box">' + esc(rawMsg) + '</div></div></details>';
         }).join('')
       : traces.map((t, i) => {
-          const msgs = (t.messages || []).map((m) => '[' + m.role + '] ' + m.content).join('\n');
-          const out = t.error ? ('ERROR: ' + t.error) : (t.response || '(等待响应)');
+          const msgCount = Array.isArray(t.messages) ? t.messages.length : 0;
+          const hasResp = t.response !== null && t.response !== undefined && t.response !== '';
+          const hasErr = Boolean(t.error);
           const dkey = 'api-' + (t.id != null ? t.id : i);
-          return '<div class="ef-bar-row" data-tag="API-' + String(i + 1).padStart(2, '0') + '" style="flex-direction:column;align-items:stretch">' +
-            '<div style="display:flex;justify-content:space-between;width:100%"><span class="ef-bar-lbl">' + esc(t.model) + '</span><span class="ef-act-btn" style="pointer-events:none">' + esc(t.duration) + 'ms</span></div>' +
-            '<details class="ef-log-details" data-dkey="' + esc(dkey) + '" style="margin-top:4px">' +
-            '<summary class="ef-log-summary"><span class="ef-log-preview">' + esc(t.provider) + ' · ' + esc(t.time) + ' · 展开详情</span><span class="ef-log-chev">▾</span></summary>' +
-            '<div class="ef-trace-detail">' + esc(msgs + '\n---\n' + out) + '</div></details></div>';
+          return '<details class="pv-card" data-dkey="' + esc(dkey) + '">' +
+            '<summary><div class="pv-meta-l">' +
+              '<span class="pv-method">POST</span>' +
+              '<span class="pv-model">' + esc(t.model) + '</span>' +
+              '<span class="pv-prov">' + esc(t.provider) + '</span>' +
+              (t.presetName ? '<span class="pv-preset">' + esc(t.presetName) + '</span>' : '') +
+            '</div><div class="pv-meta-r"><span>' + esc(t.time) + ' · ' + esc(t.duration) + 'ms</span><span>▾</span></div></summary>' +
+            '<div class="pv-sec">' +
+              '<div class="pv-sec-bar"><span>📤 发送的消息 (' + msgCount + '条)</span><span class="pv-sec-btns">' +
+                '<button type="button" class="pv-sc-btn" data-pv-sc="top" title="回到顶部">▲</button>' +
+                '<button type="button" class="pv-sc-btn" data-pv-sc="btm" title="滚动到底">▼</button>' +
+                '<button type="button" class="pv-sc-btn" data-pv-copy-req="' + i + '">复制</button>' +
+              '</span></div>' +
+              '<div class="pv-box">' + formatPvMessagesHtml(t) + '</div>' +
+            '</div>' +
+            (hasResp
+              ? '<div class="pv-sec"><div class="pv-sec-bar"><span>📥 AI返回</span><span class="pv-sec-btns">' +
+                  '<button type="button" class="pv-sc-btn" data-pv-sc="top">▲</button>' +
+                  '<button type="button" class="pv-sc-btn" data-pv-sc="btm">▼</button>' +
+                  '<button type="button" class="pv-sc-btn" data-pv-copy-res="' + i + '">复制</button>' +
+                '</span></div><div class="pv-box is-ok">' + esc(t.response) + '</div></div>'
+              : '') +
+            (hasErr
+              ? '<div class="pv-sec"><div class="pv-sec-bar"><span>❌ 错误</span><span class="pv-sec-btns">' +
+                  '<button type="button" class="pv-sc-btn" data-pv-copy-err="' + i + '">复制</button>' +
+                '</span></div><div class="pv-box is-err">' + esc(t.error) + '</div></div>'
+              : '') +
+          '</details>';
         }).join('');
 
-    const emptyText = isLogs ? '暂无 HUD API 日志' : '暂无提示词追踪';
-    body.innerHTML = topBar + (rows || '<div class="ef-bar-row" data-tag="EMPTY"><span class="ef-bar-lbl">' + emptyText + '</span><button type="button" class="ef-act-btn" id="p-sim">模拟一条</button></div>');
+    const emptyHtml = '<div class="ef-bar-row" data-tag="EMPTY"><span class="ef-bar-lbl">' +
+      (isLogs ? '暂无控制台日志' : '暂无提示词追踪') +
+      '</span><button type="button" class="ef-act-btn" data-pv-sim="1">模拟一条</button></div>';
+
+    container.innerHTML = '<div class="pv-wrap">' + topBar + filterBar + (rows || emptyHtml) + '</div>';
 
     if (ctx.preserveScroll) {
       if (openKeys.size > 0) {
-        body.querySelectorAll('details[data-dkey]').forEach((el) => {
+        container.querySelectorAll('details[data-dkey]').forEach((el) => {
           if (openKeys.has(el.getAttribute('data-dkey'))) el.open = true;
         });
       }
-      body.scrollTop = prevScrollTop;
+      container.scrollTop = prevScrollTop;
     }
 
-    document.getElementById('p-switch').onclick = () => ctx.openSection(isLogs ? 'prompts' : 'logs');
-    document.getElementById('p-clr').onclick = async () => {
-      const nextIns = await ctx.bridge.request('inspector:clear', { target: isLogs ? 'logs' : 'traces' });
-      if (nextIns) {
-        ctx.snapshot.inspector = nextIns;
-        if (ctx.syncHudMeta) ctx.syncHudMeta();
-        renderPrompts(body, ctx, mode);
-      }
-      ctx.showToast('CLEARED // 已清空');
-    };
-    const sim = document.getElementById('p-sim');
-    if (sim) {
-      sim.onclick = async () => {
+    container.querySelectorAll('[data-pv-tab]').forEach((b) => {
+      b.onclick = () => {
+        const nextMode = b.getAttribute('data-pv-tab');
+        if (isWide) renderPromptsContent(container, ctx, nextMode, true, onClose);
+        else ctx.openSection(nextMode);
+      };
+    });
+    const closeBtn = container.querySelector('[data-pv-close]');
+    if (closeBtn && typeof onClose === 'function') closeBtn.onclick = onClose;
+    container.querySelectorAll('[data-pv-flt]').forEach((b) => {
+      b.onclick = async () => {
+        const nextIns = await ctx.bridge.request('inspector:setFilter', { filter: b.getAttribute('data-pv-flt') });
+        if (nextIns) {
+          ctx.snapshot.inspector = nextIns;
+          renderPromptsContent(container, ctx, mode, isWide, onClose);
+        }
+      };
+    });
+    const clrBtn = container.querySelector('[data-pv-clr]');
+    if (clrBtn) {
+      clrBtn.onclick = async () => {
+        const nextIns = await ctx.bridge.request('inspector:clear', { target: isLogs ? 'logs' : 'traces' });
+        if (nextIns) {
+          ctx.snapshot.inspector = nextIns;
+          if (ctx.syncHudMeta) ctx.syncHudMeta();
+          renderPromptsContent(container, ctx, mode, isWide, onClose);
+        }
+        ctx.showToast('CLEARED // 已清空');
+      };
+    }
+    const simBtn = container.querySelector('[data-pv-sim]');
+    if (simBtn) {
+      simBtn.onclick = async () => {
         const nextIns = await ctx.bridge.request('demo:simulateTrace', {});
         if (nextIns) {
           ctx.snapshot.inspector = nextIns;
           if (ctx.syncHudMeta) ctx.syncHudMeta();
-          renderPrompts(body, ctx, mode);
+          renderPromptsContent(container, ctx, mode, isWide, onClose);
         }
         ctx.showToast('TRACE +1');
       };
     }
-    body.querySelectorAll('[data-copy-idx]').forEach((btn) => {
-      btn.onclick = () => {
-        const item = logs[Number(btn.getAttribute('data-copy-idx'))];
-        const text = item ? String(item.message || '') : '';
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(
-            () => ctx.showToast('COPIED // 日志已复制'),
-            () => ctx.showToast('复制失败，请手动框选复制')
-          );
-        } else {
-          ctx.showToast('请直接框选上方黑框内文字复制');
-        }
+    const wideBtn = container.querySelector('[data-pv-wide]');
+    if (wideBtn) {
+      wideBtn.onclick = () => openPromptsWideModal(ctx, mode);
+    }
+    container.querySelectorAll('[data-pv-sc]').forEach((b) => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        const box = b.closest('.pv-sec') && b.closest('.pv-sec').querySelector('.pv-box');
+        if (box) box.scrollTo({ top: b.getAttribute('data-pv-sc') === 'top' ? 0 : box.scrollHeight, behavior: 'smooth' });
       };
     });
+    container.querySelectorAll('[data-pv-copy-req]').forEach((b) => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        const t = traces[Number(b.getAttribute('data-pv-copy-req'))];
+        const txt = t ? (t.messages || []).map((m, i) => '[#' + (i + 1) + ' ' + m.role + ']\n' + m.content).join('\n\n') : '';
+        copyTextSafe(txt, ctx, 'COPIED // 已复制完整提示词');
+      };
+    });
+    container.querySelectorAll('[data-pv-copy-res]').forEach((b) => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        const t = traces[Number(b.getAttribute('data-pv-copy-res'))];
+        copyTextSafe(t ? t.response : '', ctx, 'COPIED // 已复制 AI 返回');
+      };
+    });
+    container.querySelectorAll('[data-pv-copy-err]').forEach((b) => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        const t = traces[Number(b.getAttribute('data-pv-copy-err'))];
+        copyTextSafe(t ? t.error : '', ctx, 'COPIED // 已复制错误信息');
+      };
+    });
+    container.querySelectorAll('[data-pv-copy-log]').forEach((b) => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        const item = logs[Number(b.getAttribute('data-pv-copy-log'))];
+        copyTextSafe(item ? item.message : '', ctx, 'COPIED // 日志已复制');
+      };
+    });
+  }
+
+  function openPromptsWideModal(ctx, initialMode) {
+    const old = document.getElementById('pv-wide-mask');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    const mask = document.createElement('div');
+    mask.id = 'pv-wide-mask';
+    mask.className = 'pv-wide-mask';
+    mask.innerHTML = '<div class="pv-wide-dlg" role="dialog" aria-label="提示词查看器"><div class="pv-wide-body" id="pv-wide-body"></div></div>';
+    const closeModal = () => {
+      if (mask.parentNode) mask.parentNode.removeChild(mask);
+      document.removeEventListener('keydown', onEsc);
+    };
+    const onEsc = (e) => { if (e.key === 'Escape') closeModal(); };
+    mask.addEventListener('click', (e) => { if (e.target === mask) closeModal(); });
+    document.addEventListener('keydown', onEsc);
+    document.body.appendChild(mask);
+    const wideBody = mask.querySelector('#pv-wide-body');
+    renderPromptsContent(wideBody, ctx, initialMode || 'prompts', true, closeModal);
+  }
+
+  function renderPrompts(body, ctx, mode) {
+    renderPromptsContent(body, ctx, mode, false);
   }
 
   const MODE_STORAGE_KEY = 'ef_hud_worldbook_mode_v1';
@@ -593,7 +819,7 @@
   };
 
   const VAR_MODES = [
-    { id: 'on', label: '开启变量', enable: ['变量模式联动', '输出格式（变量版）', '变量更新规则', '变量输出格式', '变量列表', '[initvar]', '变量检查', '<---变量输出要求--->', '指导-变量指导'] },
+    { id: 'on', label: '开启变量', enable: ['变量模式联动', '输出格式（变量版）', '变量更新规则', '日志变量更新规则', '经济变量更新规则', '变量输出格式', '[initvar]', '<---变量输出要求--->', '指导-变量指导', '<---剧情日志区--->', '<---当前状态参考--->', '参考-时间与地点（头）', '参考-当前地点参考资料', '参考-时间与地点（尾）', '参考-用户基础档案', '参考-用户引欲体系', '参考-用户温和渴求体感', '参考-用户异常状态参考', '参考-用户资产与随身物品', '参考-人物关系与底色', '参考-在场角色存在感', '参考-进行中普通任务', '动态任务线', '参考-历史日志与既成事实', '<---剧情驱动--->', '驱动-当前首要事件', '驱动-约定或期限', '驱动-突发事件', '<---相关约束--->', '约束-当前地点约束', '约束-用户身份与能力权限', '约束-人物关系与好感约束', '约束-临场通用红线'] },
     { id: 'off', label: '关闭变量', enable: ['输出格式'] }
   ];
 
@@ -869,7 +1095,23 @@
             '<button type="button" id="v-src-local" class="' + (!isRemote ? 'is-on' : '') + '"' + (sourceState.switching ? ' disabled' : '') + '>本地</button>' +
           '</div>' +
         '</div>',
-        '<div class="ef-bar-row" data-tag="SET-04" style="flex-direction:column;align-items:flex-start;gap:4px">' +
+        '<div class="ef-bar-row" data-tag="SET-04">' +
+          '<span class="ef-bar-lbl">APP提示词查看器</span>' +
+          '<button type="button" class="ef-act-btn" id="v-open-bp">🧩 打开 APP提示词查看器</button>' +
+        '</div>',
+        '<div class="ef-bar-row" data-tag="SET-05">' +
+          '<span class="ef-bar-lbl">动态信息查看器（小信箱）</span>' +
+          '<button type="button" class="ef-act-btn" id="v-open-dyn">✉ 打开 动态信息查看器</button>' +
+        '</div>',
+        '<div class="ef-bar-row" data-tag="SET-06">' +
+          '<span class="ef-bar-lbl">写入变量查看器</span>' +
+          '<button type="button" class="ef-act-btn" id="v-open-vw">🧬 打开 写入变量查看器</button>' +
+        '</div>',
+        '<div class="ef-bar-row" data-tag="SET-07">' +
+          '<span class="ef-bar-lbl">存档管理（导出 / 导入 / 切换检测）</span>' +
+          '<button type="button" class="ef-act-btn" id="v-open-save">💾 打开 存档管理</button>' +
+        '</div>',
+        '<div class="ef-bar-row" data-tag="SET-08" style="flex-direction:column;align-items:flex-start;gap:4px">' +
           '<span class="ef-bar-lbl">当前状态说明</span>' +
           '<span style="font-size:11px;line-height:1.5;color:#2b302d;font-weight:600;word-break:break-all">' +
             '加载源：' + (isRemote ? '远程' : '本地') + (sourceState.url ? '（' + esc(sourceState.url) + '）' : '') + '<br>' +
@@ -951,6 +1193,38 @@
       const localBtn = document.getElementById('v-src-local');
       if (remoteBtn) remoteBtn.onclick = () => switchSource('remote');
       if (localBtn) localBtn.onclick = () => switchSource('local');
+      const bpBtn = document.getElementById('v-open-bp');
+      if (bpBtn) {
+        bpBtn.onclick = () => {
+          if (window.LPHudPromptBlueprint && typeof window.LPHudPromptBlueprint.open === 'function') {
+            window.LPHudPromptBlueprint.open(ctx);
+          }
+        };
+      }
+      const dynBtn = document.getElementById('v-open-dyn');
+      if (dynBtn) {
+        dynBtn.onclick = () => {
+          if (window.LPHudDynamicViewer && typeof window.LPHudDynamicViewer.open === 'function') {
+            window.LPHudDynamicViewer.open(ctx);
+          }
+        };
+      }
+      const vwBtn = document.getElementById('v-open-vw');
+      if (vwBtn) {
+        vwBtn.onclick = () => {
+          if (window.LPHudVarWriteViewer && typeof window.LPHudVarWriteViewer.open === 'function') {
+            window.LPHudVarWriteViewer.open(ctx);
+          }
+        };
+      }
+      const saveBtn = document.getElementById('v-open-save');
+      if (saveBtn) {
+        saveBtn.onclick = () => {
+          if (window.LPHudSaveManager && typeof window.LPHudSaveManager.open === 'function') {
+            window.LPHudSaveManager.open(ctx);
+          }
+        };
+      }
     }
 
     paint();

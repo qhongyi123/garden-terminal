@@ -30,11 +30,60 @@
 .mg-hero strong{font-size:clamp(19px,4cqw,32px);letter-spacing:.02em;font-weight:900}
 .mg-hero em{width:fit-content;background:#57290d;color:#fff9dd;border-radius:25px;font-weight:600;font-style:normal;padding:6px 14px;font-size:13px}
 .mg-win .mg-hero svg{height:118%;width:33%;filter:drop-shadow(0 10px 8px #9e46072b);transform:rotate(-7deg)}
-.mg-chips{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0 14px}
+.mg-chips{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0 8px}
 .mg-chips button{padding:7px 16px;background:white;border-radius:30px;font-size:13px;font-weight:650}
 .mg-chips .on{background:var(--gold)}
+.mg-subchips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px;padding:7px 10px;border-radius:14px;background:#fff2d6;border:1px solid #f7dc9e}
+.mg-subchips button{padding:5px 13px;background:#fff;border-radius:20px;font-size:12px;font-weight:650;color:#7c5230}
+.mg-subchips .on{background:var(--orange);color:#fff}
+.mg-addr-card{display:flex;flex-direction:column;gap:14px;padding:14px 16px;border-radius:16px;background:#fff;box-shadow:0 3px 14px #9b59100a;margin-bottom:12px}
+.mg-addr-step{display:flex;flex-direction:column;gap:6px;padding-bottom:10px;border-bottom:1px dashed #f0dec2}
+.mg-addr-step:last-of-type{border-bottom:0;padding-bottom:0}
+.mg-addr-lbl{font-size:12.5px;font-weight:750;color:#6d421f}
+.mg-addr-step .mg-chips{margin:4px 0}
+.mg-addr-step .mg-chips button{background:#fff6e5;border:1px solid #f2d9ac;padding:6px 13px;font-size:12.5px}
+.mg-addr-step .mg-chips button.on{background:var(--gold);border-color:#e5a910;color:#462610}
+.mg-addr-preview{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:10px 12px;border-radius:12px;background:#fff6e2;font-size:13px;color:#7a4e2a}
+.mg-addr-preview strong{color:#c64c01;font-size:13.5px}
+.mg-lsp-tag{display:inline-block;font-style:normal;font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px;background:#ffe0ec;color:#c03268;vertical-align:1px}
+.mg-shop-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.mg-win .mg-shop-card{width:100%;display:flex;align-items:flex-start;justify-content:flex-start;text-align:left;gap:12px;padding:13px 14px;border-radius:16px;background:#fff;box-shadow:0 3px 14px #9b59100a;border:1px solid #f7e6c9}
+.mg-win .mg-shop-card:hover{border-color:#ffb838;filter:none;transform:translateY(-1px)}
+.mg-shop-ico{width:56px;height:56px;border-radius:14px;display:grid;place-items:center;flex:none}
+.mg-shop-ico svg{width:48px;height:48px}
+.mg-shop-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.mg-shop-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.mg-shop-head strong{font-size:15px;font-weight:800;color:#462610}
+.mg-shop-badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:750;background:#fff2d6;color:#9b5910}
+.mg-shop-badge.is-lsp{background:#ffe0ec;color:#b82a60}
+.mg-shop-meta p{margin:0;line-height:1.45}
+.mg-shop-meta small{color:#c64c01;font-weight:700}
+.mg-shop-banner{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:13px 15px;border-radius:16px;background:#fff;border:1px solid #f5dfb8;box-shadow:0 3px 14px #9b59100a;margin-bottom:12px}
+.mg-shop-banner-main{display:flex;align-items:center;gap:12px;width:100%}
+.mg-shop-strip{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.mg-l3-hint{font-size:12px;font-weight:700;color:#9b5910;padding:6px 12px;border-radius:99px;background:#fff2d6}
+.mg-l3-card{display:flex;flex-direction:column;gap:14px}
+.mg-l3-entry{padding:22px 20px;border-radius:18px;background:linear-gradient(135deg,#fff6e3 0%,#ffe8be 100%);border:1px solid #f3cf87;display:flex;flex-direction:column;align-items:flex-start;gap:10px;box-shadow:0 6px 20px #9b591012}
+.mg-l3-entry h2{margin:2px 0 0;font-size:20px;color:#4a2308}
+.mg-l3-entry p{margin:0;font-size:13px;line-height:1.65;color:#6f421d;max-width:560px}
+.mg-l3-entry .mg-go{margin:4px 0 0}
+.mg-l3-list{display:flex;flex-direction:column;gap:8px}
+.mg-l3-list h3{margin:0;font-size:15px;color:#5a3112}
+.mg-res-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:14px;background:#fff;border:1px solid #f2dfb9;box-shadow:0 2px 10px #9b59100a}
+.mg-res-item > div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.mg-res-item strong{font-size:14px;color:#462610}
+.mg-booking-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mg-win .mg-booking-opt{width:100%;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:left;gap:4px;padding:11px 12px;border-radius:13px;background:#fff8eb;border:1.5px solid #f0d7a8}
+.mg-win .mg-booking-opt.on{background:#fff0cc;border-color:#ff8a1f;box-shadow:0 0 0 2px rgba(255,138,31,0.16)}
+.mg-booking-opt p{margin:0;font-size:11.5px;line-height:1.45}
+.mg-bk-guests{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 0;font-weight:700;color:#5a3112}
 .mg-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .mg-win article,.mg-detail,.mg-line,.mg-user,.mg-win .mg-row{border-radius:16px;background:#fff;padding:12px;box-shadow:0 3px 14px #9b59100a}
+.mg-dish-card{position:relative}
+.mg-win .mg-fav-corner{position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;background:#fff6e2;color:#bfa07e;font-size:15px;line-height:1;z-index:2;transition:background-color .15s,color .15s,transform .12s}
+.mg-win .mg-fav-corner:hover{background:#ffebc2;color:#e58b00;filter:none;transform:scale(1.06)}
+.mg-win .mg-fav-corner.is-fav{background:#ffe6b3;color:#f59e0b}
+.mg-dish-card .mg-food span:last-child{padding-right:24px}
 .mg-win .mg-food{width:100%;justify-content:left;text-align:left;gap:10px}
 .mg-food span:last-child,.mg-line span:nth-child(2){min-width:0;display:grid;gap:5px}
 .mg-win small,.mg-win p{font-size:12px;color:#846144}
@@ -73,6 +122,10 @@
  .mg-tools label{flex:auto}
  .mg-chips{gap:4px}
  .mg-chips button{padding:7px 5px;flex:1;white-space:nowrap;font-size:12px}
+ .mg-subchips{gap:4px;padding:6px}
+ .mg-subchips button{padding:5px 8px;flex:1;white-space:nowrap;font-size:11.5px}
+ .mg-addr-step .mg-chips button{flex:0 0 auto;padding:6px 10px}
+ .mg-shop-grid,.mg-booking-opts{grid-template-columns:1fr}
  .mg-grid{gap:9px}
  .mg-win article{padding:9px}
  .mg-win .mg-food{display:grid;grid-template-columns:100%;gap:6px}

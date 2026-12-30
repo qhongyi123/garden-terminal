@@ -156,37 +156,71 @@
 
   function renderTasksTab(mvu) {
     const tasks = (mvu && mvu.linked && Array.isArray(mvu.tasks)) ? mvu.tasks : [];
-    state.taskIds = tasks.map((t) => t.id);
-    if (!tasks.length) return '<div class="lm-empty">当前无任务</div>';
+    const questLines = (mvu && mvu.linked && Array.isArray(mvu.questLines)) ? mvu.questLines : [];
+    const combined = questLines.map((ql) => Object.assign({ _isQuestLine: true }, ql)).concat(tasks);
+    state.taskIds = combined.map((t) => t.id);
+    if (!combined.length) return '<div class="lm-empty">当前无任务</div>';
     let tracked = '';
     try { tracked = localStorage.getItem(TASK_KEY) || localStorage.getItem(LEGACY_TASK_KEY) || ''; } catch (_) {}
-    if (!state.taskIds.includes(tracked)) tracked = tasks[0].id;
-    const cur = tasks.find((t) => t.id === tracked) || tasks[0];
-    return tasks.map((t, i) => {
-      const title = t.grade && t.grade !== '无' ? '[' + t.grade + '] ' + t.title : t.title;
+    if (!state.taskIds.includes(tracked)) tracked = combined[0].id;
+    const cur = combined.find((t) => t.id === tracked) || combined[0];
+    return combined.map((t, i) => {
+      const title = t._isQuestLine
+        ? ('[任务线] ' + t.title)
+        : (t.grade && t.grade !== '无' ? '[' + t.grade + '] ' + t.title : t.title);
+      const dlText = t.deadlineLabel || t.deadline || '无';
+      const subMeta = t._isQuestLine ? (' · 阶段 ' + (t.stage || '1')) : '';
       return '<div class="lm-task-item' + (t.id === cur.id ? ' is-active' : '') + '" data-lm-task="' + i + '">' +
         '<div class="lm-task-top"><span>' + esc(title) + '</span><span class="lm-mvu-pill" style="margin-right:0">' + esc(t.status || '—') + '</span></div>' +
-        '<div class="lm-people-meta">期限: ' + esc(t.deadline || '无') + '</div></div>';
+        '<div class="lm-people-meta">期限: ' + esc(dlText) + esc(subMeta) + '</div></div>';
     }).join('') +
-      '<div class="lm-task-detail"><div>推荐等级: <strong class="' + gradeClass(cur.grade) + '">' + esc(cur.grade || '无') + '</strong></div>' +
-      '<div>奖励: <strong style="color:#fbbf24">' + esc(cur.reward || '无') + '</strong></div>' +
-      '<div>📄 简报: ' + esc(cur.brief || '无详细描述') + '</div></div>';
+      (cur._isQuestLine
+        ? ('<div class="lm-task-detail"><div>类型: <strong>阶段任务线（当前阶段 ' + esc(cur.stage || '1') + '）</strong></div>' +
+          '<div>奖励: <strong style="color:#fbbf24">' + esc(cur.reward || '无') + '</strong></div>' +
+          (cur.progress ? ('<div>📌 进展: ' + esc(cur.progress) + '</div>') : '') +
+          '</div>')
+        : ('<div class="lm-task-detail"><div>推荐等级: <strong class="' + gradeClass(cur.grade) + '">' + esc(cur.grade || '无') + '</strong></div>' +
+          '<div>奖励: <strong style="color:#fbbf24">' + esc(cur.reward || '无') + '</strong></div>' +
+          '<div>📄 目标: ' + esc(cur.goal || cur.brief || '无详细描述') + '</div></div>'));
+  }
+
+  function favTierLabel(c) {
+    if (c && c.favTier && c.favTier.label) return c.favTier.label;
+    const n = parseInt(c && c.favorability, 10);
+    const fav = Number.isNaN(n) ? 0 : n;
+    if (fav <= -50) return '深仇敌视';
+    if (fav <= -15) return '冷淡抵触';
+    if (fav <= 19) return '疏离中立';
+    if (fav <= 49) return '熟络友善';
+    if (fav <= 79) return '亲近信任';
+    return '深度依赖';
   }
 
   function renderPeopleTab(mvu) {
     const people = (mvu && mvu.linked && Array.isArray(mvu.people)) ? mvu.people : [];
     if (!people.length) return '<div class="lm-empty">当前场景无主要人物</div>';
-    return people.map((c) => '<div class="lm-people-item">' +
-      '<div class="lm-people-top"><span>' + esc(c.name) + '</span><span class="lm-id-tag">' + esc(c.relationship || '-') + '</span></div>' +
-      '<div class="lm-people-meta">心情: ' + esc(c.mood || '-') + ' · 好感: ' + esc(c.favorability || '-') + '</div>' +
-      '<div class="lm-people-meta">动向: ' + esc(c.situation || '-') + '</div></div>').join('');
+    const sorted = people.slice().sort((a, b) => {
+      const pa = (a.isPresent || String(a.location || a.situation || '').trim() === '在场') ? 1 : 0;
+      const pb = (b.isPresent || String(b.location || b.situation || '').trim() === '在场') ? 1 : 0;
+      return pb - pa;
+    });
+    return sorted.map((c) => {
+      const loc = c.location || c.situation || '-';
+      const tier = favTierLabel(c);
+      const favText = (c.favorability !== undefined && c.favorability !== '') ? (c.favorability + '（' + tier + '）') : '-';
+      return '<div class="lm-people-item">' +
+        '<div class="lm-people-top"><span>' + esc(c.name) + '</span><span class="lm-id-tag">' + esc(c.relationship || '-') + '</span></div>' +
+        '<div class="lm-people-meta">心理: ' + esc(c.mood || '-') + ' · 好感: ' + esc(favText) + '</div>' +
+        '<div class="lm-people-meta">位置: ' + esc(loc) + '</div></div>';
+    }).join('');
   }
 
   function renderTabs(snapshot) {
     const mvu = snapshot && snapshot.mvuStatus;
     const user = liveUser(snapshot);
     const invN = user && user.inventory ? Object.keys(user.inventory).length : 0;
-    const taskN = mvu && mvu.linked && Array.isArray(mvu.tasks) ? mvu.tasks.length : 0;
+    const taskN = (mvu && mvu.linked && Array.isArray(mvu.tasks) ? mvu.tasks.length : 0)
+      + (mvu && mvu.linked && Array.isArray(mvu.questLines) ? mvu.questLines.length : 0);
     const pplN = mvu && mvu.linked && Array.isArray(mvu.people) ? mvu.people.length : 0;
     const tabs = [
       ['status', '状态'],
@@ -325,7 +359,7 @@
       name: '引欲状态监控',
       exactRoute: 'lust-monitor',
       supportsExpand: true,
-      wheel: { id: 'lust-monitor', name: '引欲监控\nMonitor', icon: 'monitor', order: 55, highlight: false },
+      hideFromHome: true,
       getMeta() {
         return { kicker: 'GHUD / DESIRE MONITOR', title: 'DESIRE MONITOR', code: 'MON-01' };
       },

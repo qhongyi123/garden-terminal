@@ -12,6 +12,94 @@
 
   function buildMockGardenReply(messages) {
     const userMsg = (Array.isArray(messages) ? messages : []).filter((m) => m && m.role === 'user').map((m) => String(m.content || '')).join('\n');
+    if (userMsg.includes('花潮刷新生成')) {
+      const mReg = userMsg.match(/为「([^」]+)区」花潮刷新生成/);
+      const regName = mReg ? mReg[1] : '雏菊';
+      const wantTrends = userMsg.includes('热搜榜顺带刷新任务');
+      const payload = {
+        posts: [
+          {
+            authorInfo: { nickname: '夜巡热可可', email: '@night_cocoa', region: regName, affiliation: regName + '外勤 · B级' },
+            postInfo: {
+              publishedAt: '刚刚',
+              topics: ['#' + regName + '夜巡实况', '#圣母小助手手下留情'],
+              content: {
+                type: 'graphic',
+                text: '刚结束外环晚班回到基地，顺手在更衣室门口拍了张制服领口透气的照片，结果不到十秒就被圣母小助手贴了风纪打码……我连拉链都没拉下来啊喂！',
+                photos: [{ title: '更衣室走廊刚下班的背影', description: '暖黄走廊灯光下，巡防官把外套搭在臂弯里，白衬衫衣领微微敞开，手里拎着一杯冒热气的可可。' }],
+                poll: null,
+                video: null
+              }
+            },
+            likes: 618, reposts: 74, views: 9420, commentCount: 162,
+            comments: [
+              { author: '三号穹顶摸鱼王', text: '圣母小助手今天绩效KPI拉满，我刚才发张白丝鞋带图也被吞了哈哈哈哈。' },
+              { author: '后勤茶水间长老', text: '快下来一楼喝碗热的，刚出炉的司康还有最后三块！' },
+              { author: '夜猫子巡防', text: '求发一下未打码原图描述，姐妹们靠文字脑补也行！' }
+            ]
+          },
+          {
+            authorInfo: { nickname: '蜜露试吃雷达', email: '@miel_radar', region: regName, affiliation: '后勤补给 · 试吃员' },
+            postInfo: {
+              publishedAt: '6分钟前',
+              topics: ['#' + regName + '宵夜投票', '#蜜露速递'],
+              content: {
+                type: 'graphic',
+                text: '今晚值班室拼单蜜露速递，姐妹们快帮我选一下压轴甜品！再不下单二楼那家焦糖布丁又要售罄了！',
+                photos: [],
+                poll: {
+                  options: [
+                    { label: '双倍焦糖布丁配冰美式', votes: 312 },
+                    { label: '热乎黑椒牛排便当', votes: 289 }
+                  ],
+                  picked: -1
+                },
+                video: null
+              }
+            },
+            likes: 425, reposts: 41, views: 6180, commentCount: 95,
+            comments: [
+              { author: '干饭先锋队', text: '成年人全都要！刚发了花园币别省着！' },
+              { author: '值班室摸鱼菌', text: '投了牛排，夜巡不吃肉真的顶不住。' }
+            ]
+          }
+        ]
+      };
+      if (wantTrends) {
+        payload.trends = [
+          { tag: '#' + regName + '夜巡风纪打码名场面', count: '13.2万 讨论', hot: true },
+          { tag: '#蜜露深夜拼单大战', count: '9.4万 讨论', hot: true },
+          { tag: '#' + regName + '巡防官换装测评', count: '6.8万 讨论', hot: false },
+          { tag: '#外环异常潮汐速报', count: '4.5万 讨论', hot: false },
+          { tag: '#圣母小助手今天也在加班', count: '3.2万 讨论', hot: false }
+        ];
+      }
+      return JSON.stringify(payload);
+    }
+    if (userMsg.includes('巡防官成人影片目录')) {
+      const isVip = userMsg.includes('会员制影厅');
+      return JSON.stringify({
+        videos: [
+          { category: isVip ? '无码原档' : '自拍', code: isVip ? 'VIP-5001' : 'BJ-2001', duration: isVip ? '51:20' : '27:40', size: isVip ? '4.62 GB' : '1.52 GB', quality: isVip ? '4K' : '1080P', title: isVip ? '【4K无码刷新】夜巡归来后的更衣室秘密：双人贴身缠绵完整母带' : '【实时刷新】刚结束花冠层夜班，回宿舍忘关终端镜头后的私密自拍', author: isVip ? '暗房原片库' : '樱花味抑制剂', views: isVip ? 236000 : 148000, summary: '离线预览仿真刷新生成的示例片单，点击下载链接即可测试完整正片生成流程。' },
+          { category: isVip ? '伊菈特辑' : '制服', code: isVip ? 'VIP-5002' : 'BJ-2002', duration: isVip ? '46:15' : '33:10', size: isVip ? '3.98 GB' : '1.88 GB', quality: isVip ? '4K' : '1080P', title: isVip ? '【伊菈过载实录】被伊芙搭档诱发后的深层失控特辑' : '新款白色弹力执勤服试穿测评：拉链卡住后的意外发展', author: isVip ? '伊菈观察日记' : '三号穹顶摸鱼王', views: isVip ? 198000 : 112000, summary: '离线预览仿真刷新生成的第二部影片，支持按分类筛选与一键下载正片。' }
+        ]
+      });
+    }
+    if (userMsg.includes('请完整写出以下影片的正片内容')) {
+      return JSON.stringify({
+        script: '[00:00 开场]\n柔和的暖光洒在花苞之巢宿舍的穿衣镜前，镜头稳稳架在床头柜上，清晰收录了门锁落下的轻响与呼吸声。\n\n[08:30 升温]\n巡防官制服的金属搭扣被指尖一颗颗解开，布料滑落肩头，微热的肌肤在柔光下泛起淡淡红晕……\n\n[22:15 高潮]\n镜头缓缓推近，失控的喘息与低语在安静的室内清晰回荡。\n\n[尾声]\n（当前为离线预览仿真生成的完整正片占位；接入真实酒馆 API 后将按本片标题、分类与世界观完整写出 1200~2200 字正片实录。）',
+        highlights: ['第一视角近景收音', '巡防官制服反差细节', '完整时间轴分段'],
+        comments: [{ author: '夜班咖啡续命', text: '下载速度真快，细节太顶了！' }, { author: '薄荷放映室', text: '已收藏，建议戴耳机观看~' }]
+      });
+    }
+    if (userMsg.includes('爆菊论坛讨论帖')) {
+      return JSON.stringify({
+        topics: [
+          { board: '观影交流', pin: '', author: '奶糖味圣杯', replies: 31, views: 4120, lastTime: '刚刚', title: '【刚刷到的新片】VIP-5001 完整正片太绝了，姐妹们快去下！', posts: [{ who: '奶糖味圣杯', time: '刚刚', text: '刚花 1000 花园币解锁了会员厅，第一部就下了 VIP-5001，值回票价！' }, { who: '巴黎夜未眠', time: '刚刚', text: '火速跟上！' }] },
+          { board: '求片寻源', pin: '', author: '铁砧小队副手', replies: 19, views: 2380, lastTime: '2分钟前', title: '求推荐洋甘菊花区风格的硬核制服片，越真实越好', posts: [{ who: '铁砧小队副手', time: '2分钟前', text: '最近迷上了北方硬核风，有同好指路一下编号吗？' }] }
+        ]
+      });
+    }
     if (userMsg.includes('花园论坛') && userMsg.includes('总部公告')) {
       return JSON.stringify({
         announcements: [
@@ -158,13 +246,25 @@
         }
       },
       tasks: [
-        { id: 't1', title: '东区外环常规巡逻', brief: '巡查三号温室至西闸沿线，排查小型凝结型欲魔并上传巡防报告。', deadline: '今日 22:00', reward: '350 花园币', status: '进行中', grade: 'C级' },
-        { id: 't2', title: '核查旧港区可疑频段', brief: '采集枯萎教会外围通讯信号，避免正面冲突。', deadline: '明日 18:00', reward: '900 工作积分', status: '待执行', grade: 'B级' }
+        { id: 't1', title: '东区外环常规巡逻', brief: '巡查三号温室至西闸沿线，排查小型凝结型欲魔并上传巡防报告。', deadline: '今日 22:00', reward: '350 花园币', status: '进行中', grade: 'C级', clue: '留意西闸监控盲区残留的异常以太波动' },
+        { id: 't2', title: '核查旧港区可疑频段', brief: '采集枯萎教会外围通讯信号，避免正面冲突。', deadline: '明日 18:00', reward: '900 工作积分', status: '待执行', grade: 'B级', clue: '' }
       ],
       people: [
         { name: '风铃草', relationship: '友好', mood: '轻松', favorability: '48', situation: '在三号温室养护银叶兰' },
         { name: '铁砧', relationship: '普通', mood: '沉稳', favorability: '22', situation: '在西闸岗亭交接夜班' }
-      ]
+      ],
+      combat: { status: '未交战', attitude: '稳重周全', allies: {}, enemies: {} },
+      special: null,
+      phone: {
+        待触发事件: {},
+        持续状态: { 花粉邀约信号: '无', 花之网热度: '无' },
+        近期动态: []
+      },
+      economy: {
+        花园币: 3000,
+        工作积分: 0,
+        影子金币: 0
+      }
     };
     const mockGardenClock = {
       linked: true,
@@ -285,8 +385,97 @@
         if (method === 'mvu:getStatus') return mockMvuStatus;
         if (method === 'mvu:resetCombat') {
           if (mockMvuStatus && mockMvuStatus.combat) {
-            mockMvuStatus.combat = { status: '未交战', allies: {}, enemies: {} };
+            mockMvuStatus.combat = { status: '未交战', attitude: '稳重周全', allies: {}, enemies: {} };
           }
+          emit('mvu-updated', mockMvuStatus);
+          return { ok: true, mvuStatus: mockMvuStatus };
+        }
+        if (method === 'mvu:setCombatAttitude') {
+          const valid = ['稳重周全', '全力死战', '伺机脱身', '交涉周旋', '魅惑勾引', '示弱屈从'];
+          const nextAtt = String((p && p.attitude) || '').trim();
+          if (!valid.includes(nextAtt)) return { ok: false, error: '无效的交战态度：' + (nextAtt || '空') };
+          if (!mockMvuStatus.combat) mockMvuStatus.combat = { status: '未交战', attitude: '稳重周全', allies: {}, enemies: {} };
+          mockMvuStatus.combat.attitude = nextAtt;
+          emit('mvu-updated', mockMvuStatus);
+          return { ok: true, attitude: nextAtt, mvuStatus: mockMvuStatus };
+        }
+        if (method === 'mvu:upsertPhoneEvent') {
+          if (!mockMvuStatus.phone) {
+            mockMvuStatus.phone = { 待触发事件: {}, 持续状态: { 花粉邀约信号: '无', 花之网热度: '无' }, 近期动态: [] };
+          }
+          const key = String((p && (p.id || p.key || p.title)) || ('evt_' + Date.now()));
+          if (p && p.remove) delete mockMvuStatus.phone.待触发事件[key];
+          else mockMvuStatus.phone.待触发事件[key] = Object.assign({ 类型: '其他日程', 来源: '小手机', 触发时机: '稍后', 地点: '未知', 对象: '无', 摘要: '', 状态: '待触发' }, p || {});
+          emit('mvu-updated', mockMvuStatus);
+          return { ok: true, key, mvuStatus: mockMvuStatus };
+        }
+        if (method === 'mvu:updatePhoneState') {
+          if (!mockMvuStatus.phone) {
+            mockMvuStatus.phone = { 待触发事件: {}, 持续状态: { 花粉邀约信号: '无', 花之网热度: '无' }, 近期动态: [] };
+          }
+          if (p && p.花粉邀约信号 !== undefined) mockMvuStatus.phone.持续状态.花粉邀约信号 = String(p.花粉邀约信号 || '无');
+          if (p && p.花之网热度 !== undefined) mockMvuStatus.phone.持续状态.花之网热度 = String(p.花之网热度 || '无');
+          if (p && p.recentPost) {
+            const line = String(p.recentPost).slice(0, 140);
+            mockMvuStatus.phone.近期动态 = [line].concat((mockMvuStatus.phone.近期动态 || []).filter((x) => x !== line)).slice(0, 12);
+          }
+          if (p && Array.isArray(p.近期动态)) {
+            mockMvuStatus.phone.近期动态 = p.近期动态.map((x) => String(x || '').slice(0, 140)).filter(Boolean).slice(0, 12);
+          }
+          emit('mvu-updated', mockMvuStatus);
+          return { ok: true, mvuStatus: mockMvuStatus };
+        }
+        if (method === 'mvu:adjustEconomy') {
+          if (!mockMvuStatus.economy) mockMvuStatus.economy = { 花园币: 3000, 工作积分: 0, 影子金币: 0 };
+          const pairs = [['花园币', 'deltaGardenCoins'], ['工作积分', 'deltaWorkPoints'], ['影子金币', 'deltaShadowCoins']];
+          for (const [field, dk] of pairs) {
+            if (p && p[dk] !== undefined && p[dk] !== null && p[dk] !== '') {
+              const d = Number(p[dk]);
+              if (Number.isFinite(d)) {
+                const nextVal = Math.round(mockMvuStatus.economy[field] + d);
+                if (p.requireSufficient && nextVal < 0) return { ok: false, error: field + '不足' };
+                mockMvuStatus.economy[field] = Math.max(0, nextVal);
+              }
+            } else if (p && p[field] !== undefined && p[field] !== null && p[field] !== '') {
+              const v = Number(p[field]);
+              if (Number.isFinite(v)) mockMvuStatus.economy[field] = Math.max(0, Math.round(v));
+            }
+          }
+          emit('mvu-updated', mockMvuStatus);
+          return { ok: true, economy: Object.assign({}, mockMvuStatus.economy), mvuStatus: mockMvuStatus };
+        }
+        if (method === 'mvu:upsertTask') {
+          const title = String((p && (p.title || p.name)) || '').trim();
+          if (!title) return { ok: false, error: '任务名称为空' };
+          if (!Array.isArray(mockMvuStatus.tasks)) mockMvuStatus.tasks = [];
+          const idx = mockMvuStatus.tasks.findIndex((t) => t && t.title === title);
+          const prevTask = idx >= 0 ? mockMvuStatus.tasks[idx] : null;
+          const hasClue = Boolean(p && (p.线索 !== undefined || p.clue !== undefined));
+          const clue = hasClue
+            ? String(p.线索 !== undefined ? p.线索 : p.clue).trim()
+            : String((prevTask && prevTask.clue) || '').trim();
+          const goalStr = String((p && (p.目标 !== undefined ? p.目标 : (p.简述 !== undefined ? p.简述 : (p.brief || p.details)))) || '');
+          const nextTask = {
+            id: (prevTask && prevTask.id) || ('t-' + Date.now().toString(36)),
+            title,
+            goal: goalStr,
+            brief: goalStr,
+            deadline: String((p && (p.期限 !== undefined ? p.期限 : p.deadline)) || '无') || '无',
+            reward: String((p && (p.报酬 !== undefined ? p.报酬 : p.reward)) || '无') || '无',
+            status: String((p && (p.状态 !== undefined ? p.状态 : p.status)) || '进行中') || '进行中',
+            grade: String((p && (p.难度 !== undefined ? p.难度 : p.grade)) || '无') || '无',
+            clue
+          };
+          if (idx >= 0) mockMvuStatus.tasks[idx] = nextTask;
+          else mockMvuStatus.tasks.push(nextTask);
+          const activeList = mockMvuStatus.tasks.filter((t) => t && (!t.status || t.status === '进行中'));
+          if (activeList.length > 3) {
+            for (let i = 0; i < activeList.length - 3; i++) activeList[i].status = '搁置';
+          } else if (activeList.length < 3 && (nextTask.status === '已完成' || nextTask.status === '失败')) {
+            const shelved = mockMvuStatus.tasks.filter((t) => t && t.status === '搁置');
+            for (let i = 0; i < Math.min(3 - activeList.length, shelved.length); i++) shelved[i].status = '进行中';
+          }
+          emit('mvu-updated', mockMvuStatus);
           return { ok: true, mvuStatus: mockMvuStatus };
         }
         if (method === 'mvu:deleteInventoryItem') {
@@ -362,6 +551,42 @@
           const k = String(p.key || '');
           try { localStorage.removeItem(k); } catch (_) { memStore.delete(k); }
           return { ok: true };
+        }
+        if (method === 'storage:listKeys') {
+          const pref = String((p && p.prefix) || '');
+          const keys = [];
+          try {
+            for (let i = 0; i < localStorage.length; i++) {
+              const k = localStorage.key(i);
+              if (k && /^(?:garden_terminal|garden_forum|garden_mod)_/.test(k) && (!pref || k.startsWith(pref))) keys.push(k);
+            }
+          } catch (_) {
+            for (const k of memStore.keys()) {
+              if (/^(?:garden_terminal|garden_forum|garden_mod)_/.test(k) && (!pref || k.startsWith(pref))) keys.push(k);
+            }
+          }
+          return { ok: true, keys };
+        }
+        if (method === 'save:getSummary') {
+          return { ok: true, chatId: String((p && p.chatId) || 'preview-chat'), hasData: false, contactsCount: 0, groupsCount: 0, chatLogsCount: 0, hasForum: false, globalsCount: 0, keysCount: 0 };
+        }
+        if (method === 'save:export') {
+          return {
+            ok: true,
+            archive: {
+              format: 'garden-phone-save-v1',
+              version: 1,
+              exportedAt: new Date().toISOString(),
+              meta: { sourceChatId: String((p && p.chatId) || 'preview-chat'), label: String((p && p.label) || ''), summary: { hasData: false, contactsCount: 0, groupsCount: 0, chatLogsCount: 0, hasForum: false, globalsCount: 0, keysCount: 0 } },
+              slots: { terminal: {}, forum: null, globals: {}, profileCard: null }
+            }
+          };
+        }
+        if (method === 'save:import') {
+          return { ok: true, chatId: String((p && p.targetChatId) || 'preview-chat'), importedKeysCount: 0 };
+        }
+        if (method === 'save:clearChat') {
+          return { ok: true, chatId: String((p && p.targetChatId) || 'preview-chat'), removedCount: 0 };
         }
         if (method === 'worldbook:syncGardenChat' || method === 'worldbook:deleteGardenChat' || method === 'worldbook:clearGardenChats') {
           return { ok: true, worldbookName: '预览世界书(离线)' };
@@ -440,9 +665,101 @@
         if (method === 'shell:setSource') {
           return { ok: false, supported: false, standalone: true, error: '独立网页预览不支持切换加载源，请在酒馆远程壳内使用' };
         }
+        if (method === 'worldbook:getLorebooks') {
+          return { ok: true, books: ['花园巡防官', '花园巡防官角色世界书（扶她版 - 扶她改称伊菈）'] };
+        }
         return { ok: true };
       }
     };
+  }
+
+  const TRACKED_WRITE_METHODS = new Set([
+    'mvu:upsertPhoneEvent', 'mvu:updatePhoneState', 'mvu:adjustEconomy', 'mvu:upsertTask',
+    'mvu:resetCombat', 'mvu:setCombatAttitude', 'mvu:deleteInventoryItem',
+    'worldbook:syncGardenChat', 'worldbook:deleteGardenChat', 'worldbook:clearGardenChats',
+    'worldbook:setLorebookEntries', 'worldbook:applyModePreset',
+    'host:forumAction', 'storage:set', 'storage:remove', 'save:import', 'save:clearChat'
+  ]);
+
+  const writeLog = (function () {
+    const entries = [];
+    const subs = new Set();
+    let seq = 0;
+    function push(rec) {
+      const item = Object.assign({
+        id: ++seq,
+        time: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
+        channel: 'rpc',
+        method: '',
+        target: '',
+        summary: '',
+        payload: null,
+        ok: true,
+        error: ''
+      }, rec || {});
+      entries.unshift(item);
+      if (entries.length > 120) entries.length = 120;
+      subs.forEach((fn) => { try { fn(item); } catch (_) {} });
+      return item;
+    }
+    return {
+      push,
+      getAll: () => entries.slice(),
+      clear: () => { entries.length = 0; subs.forEach((fn) => { try { fn(null); } catch (_) {} }); },
+      subscribe: (fn) => {
+        if (typeof fn !== 'function') return () => {};
+        subs.add(fn);
+        return () => subs.delete(fn);
+      }
+    };
+  })();
+  if (typeof window !== 'undefined') window.LPHudWriteLog = writeLog;
+
+  function summarizeWritePayload(method, params) {
+    const p = (params && typeof params === 'object') ? params : {};
+    if (method === 'storage:set' || method === 'storage:remove') {
+      const k = String(p.key || '');
+      const len = typeof p.value === 'string' ? p.value.length : 0;
+      return { target: 'storage:' + k, summary: method === 'storage:remove' ? ('删除键 ' + k) : ('写入键 ' + k + ' (' + len + ' 字符)'), payload: { key: k, valueLength: len } };
+    }
+    if (method === 'mvu:upsertPhoneEvent') {
+      const id = String(p.id || p.key || p.title || '');
+      return { target: 'stat_data.小手机.待触发事件.' + id, summary: p.remove ? ('移除事件 ' + id) : ((p.来源 || '小手机') + ' · ' + (p.类型 || '日程') + ' [' + (p.状态 || '待触发') + ']'), payload: p };
+    }
+    if (method === 'mvu:updatePhoneState') {
+      const keys = Object.keys(p).filter((k) => p[k] !== undefined);
+      return { target: 'stat_data.小手机.(持续状态/近期动态)', summary: '更新字段：' + (keys.join('、') || '无'), payload: p };
+    }
+    if (method === 'mvu:adjustEconomy') {
+      const parts = [];
+      if (p.deltaGardenCoins !== undefined) parts.push('花园币 ' + (Number(p.deltaGardenCoins) >= 0 ? '+' : '') + p.deltaGardenCoins);
+      else if (p.花园币 !== undefined) parts.push('花园币=' + p.花园币);
+      if (p.deltaWorkPoints !== undefined) parts.push('工作积分 ' + (Number(p.deltaWorkPoints) >= 0 ? '+' : '') + p.deltaWorkPoints);
+      else if (p.工作积分 !== undefined) parts.push('工作积分=' + p.工作积分);
+      if (p.deltaShadowCoins !== undefined) parts.push('影子金币 ' + (Number(p.deltaShadowCoins) >= 0 ? '+' : '') + p.deltaShadowCoins);
+      else if (p.影子金币 !== undefined) parts.push('影子金币=' + p.影子金币);
+      return { target: 'stat_data.经济', summary: (p.reason ? (p.reason + ' · ') : '') + (parts.join('，') || '同步经济变量'), payload: p };
+    }
+    if (method === 'mvu:upsertTask') {
+      const t = String(p.title || p.name || '');
+      return { target: 'stat_data.任务.' + t, summary: '写入任务「' + t + '」[' + (p.状态 || p.status || '进行中') + ']', payload: p };
+    }
+    if (method === 'mvu:resetCombat') {
+      return { target: 'stat_data.战斗', summary: '重置战斗状态为「未交战」、态度为「稳重周全」并清空双方队伍', payload: p };
+    }
+    if (method === 'mvu:setCombatAttitude') {
+      return { target: 'stat_data.战斗.交战态度', summary: '切换交战态度为「' + String(p.attitude || '稳重周全') + '」', payload: p };
+    }
+    if (method === 'mvu:deleteInventoryItem') {
+      return { target: 'stat_data.主角.物品栏.' + String(p.itemName || ''), summary: '删除物品：' + String(p.itemName || ''), payload: p };
+    }
+    if (method === 'host:forumAction') {
+      return { target: p.action === 'claim-task' ? 'stat_data.任务 + /send' : 'host:forumAction', summary: '论坛动作：' + String(p.action || '') + (p.taskTitle ? (' · ' + p.taskTitle) : ''), payload: p };
+    }
+    if (method.indexOf('worldbook:') === 0) {
+      return { target: 'worldbook:' + String(p.bookName || p.contactName || '花园巡防官'), summary: method + (p.contactName ? (' · ' + p.contactName) : ''), payload: p };
+    }
+    return { target: method, summary: method, payload: p };
   }
 
   function createBridgeClient() {
@@ -588,7 +905,35 @@
         }
       },
       request(method, params, timeoutMs) {
-        return hostMode ? sendRpc(method, params, timeoutMs) : mock.request(method, params);
+        const prom = hostMode ? sendRpc(method, params, timeoutMs) : mock.request(method, params);
+        if (TRACKED_WRITE_METHODS.has(method)) {
+          const info = summarizeWritePayload(method, params);
+          return Promise.resolve(prom).then((res) => {
+            const ok = !(res && res.ok === false);
+            writeLog.push({
+              channel: method.indexOf('mvu:') === 0 ? 'mvu' : (method.indexOf('worldbook:') === 0 ? 'worldbook' : (method.indexOf('storage:') === 0 ? 'storage' : 'host')),
+              method,
+              target: info.target,
+              summary: info.summary,
+              payload: info.payload,
+              ok,
+              error: ok ? '' : String((res && res.error) || '写入失败')
+            });
+            return res;
+          }, (err) => {
+            writeLog.push({
+              channel: method.indexOf('mvu:') === 0 ? 'mvu' : 'rpc',
+              method,
+              target: info.target,
+              summary: info.summary,
+              payload: info.payload,
+              ok: false,
+              error: String((err && err.message) || err || '请求异常')
+            });
+            throw err;
+          });
+        }
+        return prom;
       }
     };
   }

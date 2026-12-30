@@ -1,4 +1,4 @@
-/* Garden Terminal — Soft Botanical Mint Theme + Floating Morphing Window + Meteor Backdrop */
+/* Garden Terminal — Unified Botanical Conservatory Design System */
 #gt-app-portal {
   position: fixed;
   inset: 0;
@@ -8,22 +8,21 @@
   justify-content: center;
   padding: 20px;
   overflow: hidden;
-  font-family: "Noto Sans SC", "PingFang SC", -apple-system, "Microsoft YaHei", system-ui, sans-serif;
+  font-family: "PingFang SC", "Noto Sans SC", -apple-system, "Microsoft YaHei", system-ui, sans-serif;
   user-select: text;
 }
 
-/* White & Emerald Meteor Streak Backdrop */
 .gt-meteor-bg {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 50% 45%, rgba(28, 68, 46, 0.40) 0%, rgba(10, 22, 16, 0.66) 100%);
+  background: radial-gradient(circle at 50% 45%, rgba(28, 68, 46, 0.36) 0%, rgba(10, 22, 16, 0.62) 100%);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   overflow: hidden;
   pointer-events: none;
-  animation: gtBackdropIn 360ms ease both;
+  animation: gtBackdropIn 320ms ease both;
 }
-#gt-app-portal.is-closing .gt-meteor-bg { animation: gtBackdropOut 280ms ease both; }
+#gt-app-portal.is-closing .gt-meteor-bg { animation: gtBackdropOut 240ms ease both; }
 @keyframes gtBackdropIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes gtBackdropOut { from { opacity: 1; } to { opacity: 0; } }
 
@@ -39,34 +38,40 @@
   animation: gtMeteorShoot var(--mdur, 4.4s) linear var(--mdel, 0s) infinite;
 }
 .gt-meteor.is-white {
-  background: linear-gradient(90deg, rgba(244, 255, 250, 0.95) 0%, rgba(226, 250, 240, 0.45) 38%, rgba(255, 255, 255, 0) 100%);
-  box-shadow: 0 0 10px rgba(240, 255, 248, 0.75);
+  background: linear-gradient(90deg, rgba(244, 255, 250, 0.92) 0%, rgba(226, 250, 240, 0.4) 40%, rgba(255, 255, 255, 0) 100%);
 }
 .gt-meteor.is-emerald {
-  background: linear-gradient(90deg, rgba(84, 247, 182, 0.95) 0%, rgba(76, 175, 109, 0.50) 42%, rgba(76, 175, 109, 0) 100%);
-  box-shadow: 0 0 12px rgba(76, 175, 109, 0.78);
+  background: linear-gradient(90deg, rgba(84, 247, 182, 0.92) 0%, rgba(76, 175, 109, 0.45) 42%, rgba(76, 175, 109, 0) 100%);
 }
 @keyframes gtMeteorShoot {
   0% { opacity: 0; transform: rotate(-32deg) translate3d(140px, 0, 0); }
-  10% { opacity: 0.92; }
-  62% { opacity: 0.78; }
+  10% { opacity: 0.86; }
+  62% { opacity: 0.72; }
   100% { opacity: 0; transform: rotate(-32deg) translate3d(-680px, 0, 0); }
 }
 
-/* Floating Non-Fullscreen Morphing Window (Author Botanical Mint Palette) */
 .gt-momo-window {
-  --bg: #eef7f1;
+  --bg: #edf5ef;
+  --surface-rail: #e4f1e8;
+  --surface-subtle: #f4faf6;
+  --surface-hover: #e5f3ea;
   --card: #ffffff;
-  --green: #4caf6d;
-  --green-deep: #2e7d4f;
-  --green-soft: #d8f0df;
-  --coral: #f4795b;
-  --ink: #2f3a33;
-  --ink-soft: #7d8a82;
-  --radius-card: 22px;
-  --radius-chip: 12px;
-  --shadow: 0 6px 24px rgba(47, 90, 63, 0.08);
-  --border-soft: rgba(47, 90, 63, 0.09);
+  --green: #32945b;
+  --green-deep: #1e663d;
+  --green-soft: #dcf0e3;
+  --coral: #e2684d;
+  --coral-soft: rgba(226, 104, 77, 0.13);
+  --amber: #d69324;
+  --ink: #1e3529;
+  --ink-mid: #486354;
+  --ink-soft: #6c8477;
+  --radius-win: 22px;
+  --radius-card: 18px;
+  --radius-chip: 11px;
+  --gt-stage-pad: 16px;
+  --shadow: 0 3px 14px rgba(24, 64, 42, 0.055);
+  --shadow-lift: 0 8px 24px rgba(24, 64, 42, 0.09);
+  --border-soft: rgba(30, 102, 61, 0.11);
 
   position: relative;
   z-index: 2;
@@ -76,87 +81,85 @@
   flex-direction: column;
   background: var(--bg);
   color: var(--ink);
-  border-radius: var(--radius-card);
-  border: 1px solid rgba(255, 255, 255, 0.58);
-  box-shadow: 0 24px 64px rgba(20, 48, 32, 0.38), 0 0 28px rgba(76, 175, 109, 0.16);
+  border-radius: var(--radius-win);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 24px 64px rgba(16, 42, 28, 0.34), 0 0 0 1px rgba(30, 102, 61, 0.08);
   overflow: hidden;
   will-change: transform, opacity, border-radius;
 }
 .gt-momo-window[data-orientation="landscape"] {
-  width: min(90vw, 960px);
-  height: min(84vh, 660px);
+  width: min(92vw, 980px);
+  height: min(86vh, 680px);
 }
-#gt-app-portal.is-entering .gt-momo-window {
-  animation: gtMorphIn 440ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-#gt-app-portal.is-closing .gt-momo-window {
-  animation: gtMorphOut 280ms cubic-bezier(0.5, 0, 0.2, 1) both;
-}
+#gt-app-portal.is-entering .gt-momo-window { animation: gtMorphIn 400ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+#gt-app-portal.is-closing .gt-momo-window { animation: gtMorphOut 240ms cubic-bezier(0.5, 0, 0.2, 1) both; }
 @keyframes gtMorphIn {
-  0% { opacity: 0.12; transform: scale(0.56); border-radius: 240px; }
-  55% { opacity: 1; }
-  100% { opacity: 1; transform: scale(1); border-radius: var(--radius-card); }
+  0% { opacity: 0.15; transform: scale(0.92); border-radius: 40px; }
+  100% { opacity: 1; transform: scale(1); border-radius: var(--radius-win); }
 }
 @keyframes gtMorphOut {
-  0% { opacity: 1; transform: scale(1); border-radius: var(--radius-card); }
-  100% { opacity: 0; transform: scale(0.56); border-radius: 240px; }
+  0% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.92); }
 }
-.gt-momo-window * { box-sizing: border-box; }
+.gt-momo-window *, .gt-momo-window *::before, .gt-momo-window *::after { box-sizing: border-box; }
+.gt-momo-window :focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 
-/* Botanical Green Top Header */
+/* Botanical Header */
 .gt-momo-header {
   height: 52px;
   padding: 0 16px;
-  background: linear-gradient(100deg, var(--green-deep) 0%, var(--green) 100%);
-  color: #f6fcf8;
+  background: linear-gradient(105deg, var(--green-deep) 0%, var(--green) 100%);
+  color: #f7fcf9;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   flex-shrink: 0;
-  box-shadow: 0 4px 16px rgba(46, 125, 79, 0.16);
+  box-shadow: 0 2px 12px rgba(30, 102, 61, 0.16);
 }
 .gt-momo-brand {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-weight: 800;
-  font-size: 16px;
-  letter-spacing: 0.4px;
+  gap: 9px;
+  font-weight: 750;
+  font-size: 15.5px;
+  letter-spacing: 0.3px;
 }
 .gt-momo-logo {
   width: 28px;
   height: 28px;
-  border-radius: var(--radius-chip);
-  background: rgba(255, 255, 255, 0.22);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.18);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
 }
-.gt-momo-sub {
-  font-size: 10.5px;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: var(--radius-chip);
-  background: rgba(255, 255, 255, 0.18);
-  color: #f6fcf8;
+.gt-momo-logo svg, .gt-momo-back svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .gt-momo-back {
-  border: 1px solid rgba(255, 255, 255, 0.30);
-  background: rgba(255, 255, 255, 0.16);
-  color: #f6fcf8;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.14);
+  color: #f7fcf9;
   border-radius: var(--radius-chip);
-  padding: 5px 12px;
+  padding: 5px 11px;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   font-family: inherit;
-  transition: background 150ms ease;
+  transition: background-color 150ms ease;
 }
-.gt-momo-back:hover { background: rgba(255, 255, 255, 0.28); }
+.gt-momo-back:hover { background: rgba(255, 255, 255, 0.24); }
 
-/* Body Layout: Portrait (bottom rail) vs Landscape (left rail) */
 .gt-momo-body {
   flex: 1;
   min-height: 0;
@@ -166,13 +169,12 @@
 }
 .gt-momo-window[data-orientation="landscape"] .gt-momo-body { flex-direction: row; }
 
-/* Soft Mint Navigation Rail */
 .gt-momo-rail {
   display: flex;
   flex-direction: row;
   align-items: center;
   justify-content: space-around;
-  background: #e4f2e9;
+  background: var(--surface-rail);
   border-top: 1px solid var(--border-soft);
   padding: 6px 8px;
   gap: 4px;
@@ -181,7 +183,7 @@
 .gt-momo-window[data-orientation="landscape"] .gt-momo-rail {
   flex-direction: column;
   justify-content: flex-start;
-  width: 74px;
+  width: 72px;
   border-top: 0;
   border-right: 1px solid var(--border-soft);
   padding: 14px 8px;
@@ -193,27 +195,59 @@
   background: transparent;
   color: var(--ink-soft);
   border-radius: var(--radius-chip);
-  padding: 8px 10px;
+  padding: 8px 6px;
   min-width: 54px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 4px;
   cursor: pointer;
   font-family: inherit;
-  transition: background 150ms ease, color 150ms ease, transform 150ms ease;
+  transition: background-color 150ms ease, color 150ms ease;
 }
-.gt-momo-rail-btn:hover { background: rgba(76, 175, 109, 0.10); color: var(--green-deep); }
+.gt-momo-rail-btn:hover { background: rgba(50, 148, 91, 0.09); color: var(--green-deep); }
 .gt-momo-rail-btn.is-active {
-  background: var(--green-soft);
+  background: var(--card);
   color: var(--green-deep);
-  box-shadow: inset 0 0 0 1px rgba(76, 175, 109, 0.28);
+  box-shadow: var(--shadow), inset 0 0 0 1px rgba(50, 148, 91, 0.2);
 }
-.gt-momo-rail-ico { font-size: 17px; line-height: 1; }
-.gt-momo-rail-lbl { font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }
+.gt-momo-rail-ico {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.gt-momo-rail-ico svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.gt-rail-badge {
+  position: absolute;
+  top: -5px;
+  right: -9px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: var(--coral);
+  color: #ffffff;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  box-shadow: 0 1px 4px rgba(226, 104, 77, 0.35);
+}
+.gt-momo-rail-lbl { font-size: 11px; font-weight: 650; letter-spacing: 0.2px; }
 
-/* Main Workspace Canvas (Zero Scrollbars) */
 .gt-momo-stage {
   flex: 1;
   min-width: 0;
@@ -221,7 +255,7 @@
   display: flex;
   flex-direction: column;
   background: var(--bg);
-  padding: 14px 16px;
+  padding: var(--gt-stage-pad);
   overflow: hidden;
 }
 #gt-app-portal .gt-body {
@@ -230,269 +264,296 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   padding: 0;
 }
 #gt-app-portal *::-webkit-scrollbar { display: none; width: 0; height: 0; }
 #gt-app-portal * { scrollbar-width: none; -ms-overflow-style: none; }
 
-/* Author Botanical Mint Component Styling */
+/* Remove Legacy Endfield Corner Tags & Dark Bleeds */
+#gt-app-portal .gt-card[data-tag]::before { display: none !important; content: none !important; }
 #gt-app-portal .gt-card,
-#gt-app-portal .gt-contact-row,
-#gt-app-portal .gt-moment-card,
-#gt-app-portal .gt-profile-card,
-#gt-app-portal .gt-discover-card {
-  background: var(--card) !important;
-  color: var(--ink) !important;
-  border: 1px solid var(--border-soft) !important;
-  border-radius: var(--radius-card) !important;
-  box-shadow: var(--shadow) !important;
-  backdrop-filter: none !important;
-}
-#gt-app-portal .gt-contact-row:hover,
-#gt-app-portal .gt-card:hover {
-  border-color: rgba(76, 175, 109, 0.42) !important;
+#gt-app-portal .gt-card.is-dark,
+#gt-app-portal .gt-panel-card,
+#gt-app-portal .gt-dossier-card,
+#gt-app-portal .gt-me-card {
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
+  backdrop-filter: none;
+  padding: 16px;
 }
 #gt-app-portal h1,
 #gt-app-portal h2,
 #gt-app-portal h3,
-#gt-app-portal .gt-card-title,
-#gt-app-portal .gt-section-title,
-#gt-app-portal .gt-contact-name {
-  color: var(--green-deep) !important;
-}
+#gt-app-portal .gt-section-title { color: var(--green-deep); }
 #gt-app-portal .gt-card-sub,
 #gt-app-portal .gt-sub,
 #gt-app-portal .gt-muted,
-#gt-app-portal .gt-empty {
-  color: var(--ink-soft) !important;
-}
+#gt-app-portal .gt-empty { color: var(--ink-soft); }
 #gt-app-portal .gt-empty {
   background: var(--card);
+  border: 1px solid var(--border-soft);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow);
-  padding: 30px 16px;
+  padding: 28px 18px;
+  font-size: 13px;
+  line-height: 1.75;
 }
+/* Semantic Botanical Badges (Reserve Coral for Unread/Alerts) */
+#gt-app-portal .gt-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--green-soft);
+  color: var(--green-deep);
+  border: 0;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+#gt-app-portal .gt-badge.is-pin { background: #dff4e7; color: #196b42; }
+#gt-app-portal .gt-badge.is-src { background: var(--surface-subtle); color: var(--ink-mid); border: 1px solid var(--border-soft); }
+#gt-app-portal .gt-badge.is-dead { background: #edf1ef; color: #677770; }
+#gt-app-portal .gt-badge.is-danger,
+#gt-app-portal .gt-unread,
+#gt-app-portal .gt-dot-alert { background: var(--coral); color: #ffffff; }
+
+/* Unified Inputs & Buttons */
+#gt-app-portal input:not([type="checkbox"]):not([type="range"]),
+#gt-app-portal textarea,
+#gt-app-portal select {
+  background: var(--surface-subtle);
+  color: var(--ink);
+  border: 1px solid rgba(30, 102, 61, 0.16);
+  border-radius: var(--radius-chip);
+  padding: 8px 11px;
+  font-family: inherit;
+  font-size: 13px;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+#gt-app-portal input:not([type="checkbox"]):not([type="range"]):focus,
+#gt-app-portal textarea:focus,
+#gt-app-portal select:focus {
+  background: var(--card);
+  border-color: var(--green);
+  outline: none;
+}
+#gt-app-portal input[type="checkbox"] { accent-color: var(--green); width: 16px; height: 16px; cursor: pointer; }
+
+#gt-app-portal .gt-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: var(--surface-subtle);
+  color: var(--green-deep);
+  border: 1px solid rgba(30, 102, 61, 0.14);
+  border-radius: var(--radius-chip);
+  padding: 6px 11px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+#gt-app-portal .gt-mini-btn:hover { background: var(--green-soft); border-color: rgba(50, 148, 91, 0.35); }
+#gt-app-portal .gt-mini-btn.is-accent { background: var(--green); color: #ffffff; border-color: var(--green); }
+#gt-app-portal .gt-mini-btn.is-accent:hover { background: var(--green-deep); border-color: var(--green-deep); }
+#gt-app-portal .gt-mini-btn.is-danger { background: var(--coral-soft); color: #b84228; border-color: rgba(226, 104, 77, 0.28); }
+#gt-app-portal .gt-mini-btn.is-danger:hover { background: var(--coral); color: #ffffff; border-color: var(--coral); }
+#gt-app-portal .ef-act-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--green);
+  color: #ffffff;
+  border: 0;
+  border-radius: var(--radius-chip);
+  padding: 8px 16px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+#gt-app-portal .ef-act-btn:hover { background: var(--green-deep); }
+#gt-app-portal .gt-mini-btn svg, #gt-app-portal .ef-act-btn svg {
+  width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
+}
+
+/* Soft Botanical Spoiler Chip (Replaces Harsh Black Block) */
+#gt-app-portal .gt-spoiler {
+  display: inline;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  background: #cde4d5;
+  color: transparent;
+  border-radius: 5px;
+  padding: 1px 6px;
+  margin: 0 2px;
+}
+#gt-app-portal .gt-spoiler.is-revealed {
+  background: rgba(50, 148, 91, 0.14);
+  color: inherit;
+}
+#gt-app-portal .gt-msg.is-user .gt-spoiler { background: rgba(255, 255, 255, 0.28); }
+#gt-app-portal .gt-msg.is-user .gt-spoiler.is-revealed { background: rgba(255, 255, 255, 0.18); color: #ffffff; }
+
+/* Chat Header, Stage & Asymmetric Bubbles */
+#gt-app-portal .gt-chat-wrap { gap: 10px; }
 #gt-app-portal .gt-toolbar,
 #gt-app-portal .gt-chat-hdr {
   background: var(--card);
   border: 1px solid var(--border-soft);
-  border-radius: 16px;
+  border-radius: 15px;
   padding: 9px 12px;
   box-shadow: var(--shadow);
   color: var(--ink);
 }
-#gt-app-portal input,
-#gt-app-portal textarea,
-#gt-app-portal select {
-  background: var(--card) !important;
-  color: var(--ink) !important;
-  border: 1px solid rgba(47, 90, 63, 0.16) !important;
-  border-radius: var(--radius-chip) !important;
+#gt-app-portal .gt-chat-msgs {
+  background: linear-gradient(165deg, #f6fbf8 0%, #eaf4ee 100%);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-card);
+  padding: 14px;
+  gap: 10px;
 }
-#gt-app-portal input:focus,
-#gt-app-portal textarea:focus {
-  border-color: var(--green) !important;
-  outline: none;
+#gt-app-portal .gt-msg-who { color: var(--ink-soft); font-family: inherit; font-size: 11px; font-weight: 600; margin-bottom: 3px; }
+#gt-app-portal .gt-bubble {
+  padding: 9px 13px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  box-shadow: var(--shadow);
 }
-#gt-app-portal .gt-mini-btn {
-  background: var(--green-soft) !important;
-  color: var(--green-deep) !important;
-  border: 0 !important;
-  border-radius: var(--radius-chip) !important;
-  padding: 5px 11px !important;
-  font-size: 11.5px !important;
-  font-weight: 700 !important;
+#gt-app-portal .gt-msg.is-peer .gt-bubble {
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--border-soft);
+  border-radius: 16px 16px 16px 4px;
 }
-#gt-app-portal .gt-mini-btn:hover {
-  background: var(--green) !important;
-  color: #ffffff !important;
+#gt-app-portal .gt-msg.is-user .gt-bubble {
+  background: var(--green);
+  color: #ffffff;
+  border: 0;
+  border-radius: 16px 16px 4px 16px;
 }
-#gt-app-portal .gt-mini-btn.is-danger {
-  background: rgba(244, 121, 91, 0.16) !important;
-  color: #c95236 !important;
+#gt-app-portal .gt-composer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  background: var(--card);
+  border: 1px solid var(--border-soft);
+  border-radius: 15px;
+  box-shadow: var(--shadow);
 }
-#gt-app-portal .gt-mini-btn.is-danger:hover {
-  background: var(--coral) !important;
-  color: #ffffff !important;
-}
-#gt-app-portal .ef-act-btn {
-  background: var(--green) !important;
-  color: #ffffff !important;
-  border: 0 !important;
-  border-radius: var(--radius-chip) !important;
-  font-weight: 700 !important;
-}
-#gt-app-portal .ef-act-btn:hover { background: var(--green-deep) !important; }
-
-/* Coral Accent strictly for active/unread badges & reminders */
-#gt-app-portal .gt-badge,
-#gt-app-portal .gt-unread,
-#gt-app-portal .gt-dot-alert {
-  background: var(--coral) !important;
-  color: #ffffff !important;
-  border-radius: var(--radius-chip) !important;
+#gt-app-portal .gt-composer input { background: var(--surface-subtle) !important; min-height: 36px; }
+#gt-app-portal .gt-typing { color: var(--green-deep); font-family: inherit; font-size: 12px; font-weight: 600; }
+#gt-app-portal .gt-dead-notice {
+  background: var(--coral-soft); color: #a33e27; border: 1px solid rgba(226, 104, 77, 0.28);
+  border-radius: var(--radius-chip); padding: 8px 12px; font-size: 12px;
 }
 
-/* Chat Bubbles: Clean White Card for Character, Main Green for Player */
-#gt-app-portal .gt-bub,
-#gt-app-portal .gt-msg-bub {
-  border-radius: 16px !important;
-  background: var(--card) !important;
-  color: var(--ink) !important;
-  border: 1px solid var(--border-soft) !important;
-  box-shadow: var(--shadow) !important;
-}
-#gt-app-portal .gt-msg-row.is-me .gt-bub,
-#gt-app-portal .gt-msg-row.is-me .gt-msg-bub,
-#gt-app-portal .gt-bub.is-me {
-  background: var(--green) !important;
-  color: #ffffff !important;
-  border-color: transparent !important;
-}
+/* Profile Dossier & Me View Cards */
+.gt-dossier-head { display: flex; align-items: flex-start; gap: 13px; }
+.gt-dossier-av { width: 56px; height: 56px; border-radius: 16px; object-fit: cover; border: 1px solid var(--border-soft); flex-shrink: 0; }
+.gt-dossier-main { flex: 1; min-width: 0; }
+.gt-dossier-name { font-size: 17px; font-weight: 750; color: var(--ink); display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.gt-dossier-meta { font-size: 12px; color: var(--ink-soft); margin-top: 4px; line-height: 1.5; }
+.gt-dossier-quote { margin-top: 12px; padding: 9px 13px; border-radius: 12px; background: var(--surface-subtle); color: var(--green-deep); font-size: 13px; font-style: italic; border-left: 3px solid var(--green); }
+.gt-dossier-excerpt { margin-top: 10px; padding: 9px 12px; border-radius: 10px; background: #f7faf8; color: var(--ink-mid); font-size: 12px; line-height: 1.55; }
+.gt-dossier-desc { margin-top: 10px; font-size: 13px; line-height: 1.65; color: var(--ink); }
+.gt-avatar-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border-soft); font-size: 12px; color: var(--ink-soft); }
+.gt-av-opt { width: 34px; height: 34px; border-radius: 10px; object-fit: cover; border: 2px solid transparent; cursor: pointer; }
+.gt-av-opt.is-cur { border-color: var(--green); box-shadow: 0 0 0 2px var(--green-soft); }
+.gt-dossier-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-soft); }
+.gt-dossier-actions .is-spacer { margin-left: auto; }
+.gt-related-box { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border-soft); font-size: 12px; color: var(--ink-soft); }
+.gt-related-box .gt-btn-row { margin-top: 6px; }
+.gt-moment-mini { padding: 13px 15px !important; font-size: 13px; line-height: 1.55; }
+.gt-moment-mini time { display: block; font-size: 11px; color: var(--ink-soft); margin-top: 5px; }
 
-@media (prefers-reduced-motion: reduce) {
-  .gt-meteor, #gt-app-portal.is-entering .gt-momo-window, #gt-app-portal.is-closing .gt-momo-window, .gt-meteor-bg {
-    animation: none !important;
-  }
-}
+.gt-me-wrap { display: flex; flex-direction: column; gap: 12px; max-width: 720px; width: 100%; margin: 0 auto; }
+.gt-me-hero { display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 14px; background: var(--surface-subtle); margin-bottom: 12px; border: 1px solid var(--border-soft); }
+.gt-me-hero img { width: 52px; height: 52px; border-radius: 15px; object-fit: cover; flex-shrink: 0; border: 1px solid var(--border-soft); }
+.gt-me-hero strong { display: block; font-size: 15.5px; color: var(--ink); }
+.gt-me-hero span { display: block; font-size: 12.5px; color: var(--ink-soft); margin-top: 3px; }
+.gt-card-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.gt-card-head h3 { margin: 0; font-size: 15px; font-weight: 700; }
+.gt-toggle-lbl { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--ink-mid); cursor: pointer; }
+.gt-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+.gt-field-box { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 600; color: var(--ink-mid); }
+.gt-field-box.is-wide { grid-column: 1 / -1; }
+.gt-field-box input { width: 100%; }
+.gt-me-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.gt-me-backup-note { margin: 0 0 12px; font-size: 12.5px; color: var(--ink-soft); line-height: 1.55; }
+@media (max-width: 540px) { .gt-field-grid { grid-template-columns: 1fr; } }
 
-/* Eliminate ALL Dark/Black Surfaces Inside Studio (.mt-*) & Subviews (.gt-*) */
-#gt-app-portal .gt-card.is-dark,
-#gt-app-portal .gt-listener-bar,
-#gt-app-portal .gt-filter-pop,
-#gt-app-portal .gt-inbox-bar,
-#gt-app-portal .gt-dead-bin,
-#gt-app-portal .gt-avatar-strip,
+/* Studio Clean Surfaces & 3 Distinct Canvas Themes */
 #gt-app-portal .mt-toolbar,
 #gt-app-portal .mt-drawer,
 #gt-app-portal .mt-footer,
 #gt-app-portal .mt-cand-bar,
 #gt-app-portal .mt-custom-form,
 #gt-app-portal .mt-sticker-pop {
-  background: var(--card) !important;
-  color: var(--ink) !important;
-  border: 1px solid var(--border-soft) !important;
-  border-radius: 16px !important;
-  box-shadow: var(--shadow) !important;
-  backdrop-filter: none !important;
+  background: var(--card); color: var(--ink); border: 1px solid var(--border-soft);
+  border-radius: 15px; box-shadow: var(--shadow); backdrop-filter: none; padding: 8px 10px;
 }
+#gt-app-portal .mt-stage {
+  border-radius: var(--radius-card); padding: 14px 12px; gap: 9px;
+  border: 1px solid var(--border-soft); box-shadow: inset 0 2px 8px rgba(24, 64, 42, 0.035);
+}
+#gt-app-portal .mt-stage.theme-garden { background: linear-gradient(160deg, #f3faf5 0%, #e5f3ea 100%); color: var(--ink); border-top: 3px solid var(--green); }
+#gt-app-portal .mt-stage.theme-garden .mt-row.is-char .mt-bubble { background: #ffffff; color: var(--ink); border: 1px solid var(--border-soft); }
+#gt-app-portal .mt-stage.theme-garden .mt-row.is-user .mt-bubble { background: var(--green); color: #ffffff; border: 0; }
+#gt-app-portal .mt-stage.theme-momotalk { background: #ffffff; color: #2f3b49; border-top: 3px solid #5aa4e6; }
+#gt-app-portal .mt-stage.theme-momotalk .mt-row.is-char .mt-bubble { background: #4d5c6e; color: #ffffff; border: 0; }
+#gt-app-portal .mt-stage.theme-momotalk .mt-row.is-user .mt-bubble { background: #4a8ac6; color: #ffffff; border: 0; }
+#gt-app-portal .mt-stage.theme-yuzutalk { background: #fbf4e4; color: #463829; border-top: 3px solid #d9934c; }
+#gt-app-portal .mt-stage.theme-yuzutalk .mt-row.is-char .mt-bubble { background: #ffffff; color: #463829; border: 1px solid #eadcc2; }
+#gt-app-portal .mt-stage.theme-yuzutalk .mt-row.is-user .mt-bubble { background: #d48342; color: #ffffff; border: 0; }
 
-#gt-app-portal .mt-stage,
-#gt-app-portal .mt-stage.theme-garden,
-#gt-app-portal .gt-chat-msgs {
-  background: linear-gradient(160deg, #f5fbf7 0%, #e7f4ec 100%) !important;
-  color: var(--ink) !important;
-  border: 1px solid rgba(76, 175, 109, 0.22) !important;
-  border-radius: var(--radius-card) !important;
-  box-shadow: inset 0 2px 10px rgba(47, 90, 63, 0.04) !important;
-}
-#gt-app-portal .mt-stage.theme-momotalk {
-  background: #f8fbf9 !important;
-  color: var(--ink) !important;
-}
-#gt-app-portal .mt-stage.theme-yuzutalk {
-  background: #f8f4ea !important;
-  color: var(--ink) !important;
-}
-#gt-app-portal .mt-empty,
-#gt-app-portal .mt-name,
-#gt-app-portal .gt-msg-who {
-  color: var(--ink-soft) !important;
-}
-
-/* Studio Candidate Chips, Role Buttons & Controls */
-#gt-app-portal .mt-cand-chip,
-#gt-app-portal .mt-cand-add,
-#gt-app-portal .mt-cand-av,
-#gt-app-portal .mt-stk-btn,
-#gt-app-portal .mt-stk-add,
-#gt-app-portal .mt-act,
-#gt-app-portal .gt-listen-pill,
-#gt-app-portal .gt-inbox-row,
-#gt-app-portal .gt-av-plus {
-  background: var(--bg) !important;
-  color: var(--ink) !important;
-  border: 1px solid rgba(47, 90, 63, 0.14) !important;
-  border-radius: var(--radius-chip) !important;
-}
-#gt-app-portal .mt-cand-chip:hover,
-#gt-app-portal .mt-cand-add:hover,
-#gt-app-portal .mt-cand-av:hover,
-#gt-app-portal .mt-act:hover {
-  background: var(--green-soft) !important;
-  color: var(--green-deep) !important;
-  border-color: var(--green) !important;
-}
-#gt-app-portal .mt-cand-chip.is-active,
-#gt-app-portal .mt-cand-av.is-active,
-#gt-app-portal .gt-listen-pill.is-on,
-#gt-app-portal .mt-act.is-on {
-  background: var(--green) !important;
-  color: #ffffff !important;
-  border-color: var(--green) !important;
-}
-#gt-app-portal .mt-cand-lbl { color: inherit !important; }
-#gt-app-portal .mt-cand-x {
-  background: rgba(47, 90, 63, 0.10) !important;
-  color: var(--ink-soft) !important;
-}
-#gt-app-portal .mt-cand-x:hover,
-#gt-app-portal .mt-act.is-del:hover {
-  background: var(--coral) !important;
-  color: #ffffff !important;
-}
-#gt-app-portal .mt-sel-btn,
-#gt-app-portal .gt-av {
-  background: var(--green-soft) !important;
-  color: var(--green-deep) !important;
-  border: 1.5px solid rgba(76, 175, 109, 0.36) !important;
-}
-
-/* Studio & Chat Bubbles + Story/Choice/System Cards */
-#gt-app-portal .gt-msg.is-peer .gt-bubble,
-#gt-app-portal .mt-stage.theme-garden .mt-row.is-char .mt-bubble,
-#gt-app-portal .mt-stage.theme-momotalk .mt-row.is-char .mt-bubble,
-#gt-app-portal .mt-stage.theme-yuzutalk .mt-row.is-char .mt-bubble {
-  background: var(--card) !important;
-  color: var(--ink) !important;
-  border: 1px solid var(--border-soft) !important;
-  box-shadow: var(--shadow) !important;
-}
-#gt-app-portal .gt-msg.is-user .gt-bubble,
-#gt-app-portal .mt-stage.theme-garden .mt-row.is-user .mt-bubble,
-#gt-app-portal .mt-stage.theme-momotalk .mt-row.is-user .mt-bubble,
-#gt-app-portal .mt-stage.theme-yuzutalk .mt-row.is-user .mt-bubble {
-  background: var(--green) !important;
-  color: #ffffff !important;
-  border-color: transparent !important;
-}
-#gt-app-portal .mt-stage.theme-garden .mt-story-card,
-#gt-app-portal .mt-stage.theme-garden .mt-choice-card,
+#gt-app-portal .mt-av { border-radius: 11px; border: 1px solid rgba(30, 102, 61, 0.14); background: var(--surface-subtle); }
+#gt-app-portal .mt-bubble { padding: 8px 12px; border-radius: 14px; font-size: 13px; box-shadow: var(--shadow); }
+#gt-app-portal .mt-name { font-size: 11.5px; color: var(--ink-soft); font-weight: 650; margin-bottom: 3px; }
 #gt-app-portal .mt-story-card,
 #gt-app-portal .mt-choice-card {
-  background: var(--card) !important;
-  color: var(--ink) !important;
-  border: 1px solid rgba(76, 175, 109, 0.28) !important;
-  border-radius: 16px !important;
-  box-shadow: var(--shadow) !important;
+  background: var(--card); color: var(--ink); border: 1px solid rgba(50, 148, 91, 0.25);
+  border-radius: 15px; padding: 11px 13px; box-shadow: var(--shadow);
 }
-#gt-app-portal .mt-stage.theme-garden .mt-story-btn,
-#gt-app-portal .mt-stage.theme-garden .mt-choice-btn,
 #gt-app-portal .mt-story-btn,
 #gt-app-portal .mt-choice-btn {
-  background: var(--green-soft) !important;
-  color: var(--green-deep) !important;
-  border: 1px solid rgba(76, 175, 109, 0.28) !important;
-  border-radius: var(--radius-chip) !important;
+  background: var(--green-soft); color: var(--green-deep); border: 1px solid rgba(50, 148, 91, 0.22);
+  border-radius: 10px; padding: 7px 12px; font-weight: 650;
 }
-#gt-app-portal .mt-sys-pill {
-  background: var(--green-soft) !important;
-  color: var(--green-deep) !important;
-  border: 0 !important;
+#gt-app-portal .mt-sys-pill { background: var(--green-soft); color: var(--green-deep); font-size: 12px; padding: 5px 14px; }
+#gt-app-portal .mt-cand-chip,
+#gt-app-portal .mt-cand-add,
+#gt-app-portal .mt-cand-av {
+  background: var(--surface-subtle); color: var(--ink-mid); border: 1px solid var(--border-soft);
+  border-radius: 99px; font-size: 12px; padding: 4px 10px;
 }
-#gt-app-portal .gt-dead-notice {
-  background: rgba(244, 121, 91, 0.14) !important;
-  color: #b8482d !important;
-  border-color: rgba(244, 121, 91, 0.32) !important;
+#gt-app-portal .mt-cand-av { padding: 3px 8px 3px 4px; }
+#gt-app-portal .mt-cand-chip.is-active,
+#gt-app-portal .mt-cand-av.is-active { background: var(--green); color: #ffffff; border-color: var(--green); }
+#gt-app-portal .mt-cand-x { background: rgba(0, 0, 0, 0.14); color: inherit; }
+#gt-app-portal .mt-cand-bar { padding: 6px 10px; gap: 6px; }
+#gt-app-portal .mt-textarea { background: var(--surface-subtle); color: var(--ink); min-height: 36px; height: 36px; line-height: 20px; font-size: 13px; padding: 7px 10px; }
+#gt-app-portal .mt-sel-btn { border-radius: 11px; width: 36px; height: 36px; border: 1px solid var(--border-soft); background: var(--green-soft); color: var(--green-deep); }
+#gt-app-portal .mt-sel-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+#gt-app-portal .mt-act {
+  background: var(--card); color: var(--ink-mid); border: 1px solid var(--border-soft);
+  border-radius: 7px; width: 22px; height: 22px; font-size: 11px; line-height: 20px;
+}
+#gt-app-portal .mt-act:hover { background: var(--green-soft); color: var(--green-deep); }
+#gt-app-portal .mt-act.is-del:hover { background: var(--coral); color: #ffffff; border-color: var(--coral); }
+@media (hover: none) { .gt-msg-acts, .mt-actions { opacity: 0.85 !important; } }
+@media (prefers-reduced-motion: reduce) {
+  .gt-meteor, #gt-app-portal.is-entering .gt-momo-window, #gt-app-portal.is-closing .gt-momo-window, .gt-meteor-bg { animation: none !important; }
 }

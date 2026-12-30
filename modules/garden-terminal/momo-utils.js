@@ -101,22 +101,22 @@
   }
 
   const BUILTIN_STICKERS = [
-    { id: 'stk-happy', label: '开心', src: makeStickerSvg('开心', '(≧▽≦)', '#1b2421', '#10e08f') },
-    { id: 'stk-ok', label: '收到', src: makeStickerSvg('收到！', '(•̀ᴗ•́)و', '#1a2229', '#4cc9f0') },
-    { id: 'stk-slack', label: '摸鱼', src: makeStickerSvg('摸鱼中', '(˘ω˘)', '#22211a', '#ffea00') },
-    { id: 'stk-salute', label: '敬礼', src: makeStickerSvg('执勤敬礼', '(｀･ω･´)ゞ', '#182420', '#2ee6a6') },
-    { id: 'stk-huh', label: '疑惑', src: makeStickerSvg('嗯？？', '(・_・?)', '#231e28', '#c77dff') },
-    { id: 'stk-shock', label: '惊吓', src: makeStickerSvg('震撼！', 'Σ(°△°|||)', '#2a1a1d', '#ff6b81') },
-    { id: 'stk-heart', label: '比心', src: makeStickerSvg('贴贴', '(づ￣3￣)づ', '#2b1b24', '#fb91a3') },
-    { id: 'stk-sleepy', label: '困倦', src: makeStickerSvg('好困…', '(－_－)zzZ', '#1b2029', '#8ecae6') },
-    { id: 'stk-angry', label: '生气', src: makeStickerSvg('哼！', '(╬ಠ益ಠ)', '#2b1818', '#ff4d6d') },
-    { id: 'stk-good', label: '点赞', src: makeStickerSvg('太强了', '(bﾟ▽ﾟ)b', '#1b271e', '#80ed99') },
-    { id: 'stk-cry', label: '哭哭', src: makeStickerSvg('呜呜', '(T_T)', '#1a222b', '#72efdd') },
-    { id: 'stk-melon', label: '吃瓜', src: makeStickerSvg('吃瓜', '(・∀・)ノ', '#262418', '#ffd166') },
-    { id: 'stk-alert', label: '警告', src: makeStickerSvg('注意！', '▲(!)▲', '#2c1719', '#ff595e') },
-    { id: 'stk-checkin', label: '打卡', src: makeStickerSvg('打卡', '✓ DONE', '#162520', '#06d6a0') },
-    { id: 'stk-cheers', label: '干杯', src: makeStickerSvg('干杯~', '(*^▽^*)', '#29201a', '#ffb703') },
-    { id: 'stk-pat', label: '摸头', src: makeStickerSvg('乖乖', '(｡•̀ᴗ-)✧', '#281d25', '#ff99ac') }
+    { id: 'stk-happy', label: '开心', caption: '写着“开心”与(≧▽≦)笑脸的贴图', meaning: '表达非常开心、愉快或赞同', src: makeStickerSvg('开心', '(≧▽≦)', '#1b2421', '#10e08f') },
+    { id: 'stk-ok', label: '收到', caption: '写着“收到！”与握拳颜文字的贴图', meaning: '表示明白、收到指令或立刻去办', src: makeStickerSvg('收到！', '(•̀ᴗ•́)و', '#1a2229', '#4cc9f0') },
+    { id: 'stk-slack', label: '摸鱼', caption: '写着“摸鱼中”与闭眼放松表情的贴图', meaning: '表示正在偷懒休息、放空摸鱼', src: makeStickerSvg('摸鱼中', '(˘ω˘)', '#22211a', '#ffea00') },
+    { id: 'stk-salute', label: '敬礼', caption: '写着“执勤敬礼”与敬礼颜文字的贴图', meaning: '表示认真履职、向对方致意或服从安排', src: makeStickerSvg('执勤敬礼', '(｀･ω･´)ゞ', '#182420', '#2ee6a6') },
+    { id: 'stk-huh', label: '疑惑', caption: '写着“嗯？？”与歪头问号表情的贴图', meaning: '表示疑惑、不解或对对方的话感到意外', src: makeStickerSvg('嗯？？', '(・_・?)', '#231e28', '#c77dff') },
+    { id: 'stk-shock', label: '惊吓', caption: '写着“震撼！”与目瞪口呆表情的贴图', meaning: '表示大吃一惊、震惊或难以置信', src: makeStickerSvg('震撼！', 'Σ(°△°|||)', '#2a1a1d', '#ff6b81') },
+    { id: 'stk-heart', label: '比心', caption: '写着“贴贴”与张开双臂求抱表情的贴图', meaning: '表达亲近、撒娇、喜欢或想贴贴', src: makeStickerSvg('贴贴', '(づ￣3￣)づ', '#2b1b24', '#fb91a3') },
+    { id: 'stk-sleepy', label: '困倦', caption: '写着“好困…”与打盹zzZ表情的贴图', meaning: '表示很困、疲惫或准备睡觉了', src: makeStickerSvg('好困…', '(－_－)zzZ', '#1b2029', '#8ecae6') },
+    { id: 'stk-angry', label: '生气', caption: '写着“哼！”与鼓气皱眉表情的贴图', meaning: '表示生气、不满或赌气抗议', src: makeStickerSvg('哼！', '(╬ಠ益ಠ)', '#2b1818', '#ff4d6d') },
+    { id: 'stk-good', label: '点赞', caption: '写着“太强了”与竖起大拇指的贴图', meaning: '表示夸奖、佩服或给对方点赞', src: makeStickerSvg('太强了', '(bﾟ▽ﾟ)b', '#1b271e', '#80ed99') },
+    { id: 'stk-cry', label: '哭哭', caption: '写着“呜呜”与流泪表情(T_T)的贴图', meaning: '表示委屈、难过或装可怜求安慰', src: makeStickerSvg('呜呜', '(T_T)', '#1a222b', '#72efdd') },
+    { id: 'stk-melon', label: '吃瓜', caption: '写着“吃瓜”与看热闹表情的贴图', meaning: '表示围观吃瓜、八卦好奇', src: makeStickerSvg('吃瓜', '(・∀・)ノ', '#262418', '#ffd166') },
+    { id: 'stk-alert', label: '警告', caption: '写着“注意！”与警示三角标志的贴图', meaning: '提醒对方注意安全、提高警惕或事态紧急', src: makeStickerSvg('注意！', '▲(!)▲', '#2c1719', '#ff595e') },
+    { id: 'stk-checkin', label: '打卡', caption: '写着“打卡 ✓ DONE”的完成贴图', meaning: '表示任务已完成、顺利打卡报备', src: makeStickerSvg('打卡', '✓ DONE', '#162520', '#06d6a0') },
+    { id: 'stk-cheers', label: '干杯', caption: '写着“干杯~”与欢呼表情的贴图', meaning: '表示庆祝、邀约小酌或愉快道贺', src: makeStickerSvg('干杯~', '(*^▽^*)', '#29201a', '#ffb703') },
+    { id: 'stk-pat', label: '摸头', caption: '写着“乖乖”与温柔微笑表情的贴图', meaning: '表示安抚、夸奖对方乖巧或宠溺摸头', src: makeStickerSvg('乖乖', '(｡•̀ᴗ-)✧', '#281d25', '#ff99ac') }
   ];
 
   function compressImageDataUrl(rawUrl, maxSize, quality) {

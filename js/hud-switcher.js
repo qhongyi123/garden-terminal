@@ -50,7 +50,7 @@
       const angle = (-Math.PI / 2) + (count > 0 ? (idx * 2 * Math.PI) / count : 0);
       const x = Math.round(Math.cos(angle) * radius);
       const y = Math.round(Math.sin(angle) * radius);
-      const icoSrc = (assets.ICONS && assets.ICONS[item.icon]) || (assets.ICONS && assets.ICONS.ext) || '';
+      const icoSrc = (assets.ICONS && assets.ICONS[item.icon]) || (!(svgLib.ICONS && svgLib.ICONS[item.icon]) && assets.ICONS && assets.ICONS.ext) || '';
       const isCur = item.route === activeRoute;
       return '<button type="button" class="ef-sw-node' + (isCur ? ' is-current' : '') + '" data-sw-route="' + esc(item.route) + '" style="transform:translate3d(' + x + 'px,' + y + 'px,0)" title="' + esc(item.name) + '">' +
         (icoSrc ? '<img src="' + icoSrc + '" alt="" draggable="false" aria-hidden="true">' : '<span>◈</span>') +

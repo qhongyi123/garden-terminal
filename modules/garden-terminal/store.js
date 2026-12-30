@@ -51,12 +51,19 @@
 
   function generateAvatar(name) {
     const label = String(name || 'G').trim().slice(0, 1).toUpperCase() || 'G';
-    const hues = [48, 156, 198, 34, 172, 214, 12];
-    const hue = hues[hashCode(name) % hues.length];
+    const palettes = [
+      ['#dcf2e3', '#236e43', '#9ad4b0'],
+      ['#e2eef8', '#2a5f8f', '#a6cbe8'],
+      ['#f9ebd8', '#8f5920', '#e4c298'],
+      ['#ece6f8', '#5c4294', '#c2b2e8'],
+      ['#fce6e1', '#9c4330', '#eab1a5'],
+      ['#dff2ef', '#1f6c66', '#9fd5cd']
+    ];
+    const [bg, fg, ring] = palettes[hashCode(name) % palettes.length];
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">' +
-      '<rect width="64" height="64" rx="8" fill="#181c20"/>' +
-      '<rect x="3" y="3" width="58" height="58" rx="6" fill="none" stroke="hsl(' + hue + ',78%,58%)" stroke-width="2" stroke-opacity="0.72"/>' +
-      '<text x="32" y="40" text-anchor="middle" font-family="sans-serif" font-size="26" font-weight="800" fill="hsl(' + hue + ',88%,72%)">' + esc(label) + '</text></svg>';
+      '<rect width="64" height="64" rx="14" fill="' + bg + '"/>' +
+      '<rect x="3" y="3" width="58" height="58" rx="11" fill="none" stroke="' + ring + '" stroke-width="1.5" stroke-opacity="0.7"/>' +
+      '<text x="32" y="41" text-anchor="middle" font-family="\'PingFang SC\', \'Noto Sans SC\', sans-serif" font-size="25" font-weight="700" fill="' + fg + '">' + esc(label) + '</text></svg>';
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
 
@@ -91,6 +98,15 @@
       chatSettings: { shortMaxLen: 10, longMinLen: 50, shortDelay: 2, mediumDelayMin: 5, mediumDelayMax: 10, longDelay: 20 },
       groupChatSettings: { shortMaxLen: 10, longMinLen: 50, shortDelay: 2, mediumDelayMin: 5, mediumDelayMax: 10, longDelay: 15 },
       syncConfig: { instantSyncEnabled: true, worldViewBook: '花园巡防官', charBook: '花园巡防官角色世界书（扶她版 - 扶她改称伊菈）' },
+      discoveryConfig: {
+        searchScope: { story: true, chats: true, worldbook: true },
+        selectedWorldbooks: [],
+        autoTriggers: {
+          nearby: { enabled: false, timings: ['location_change'] },
+          mayknow: { enabled: false, timings: ['every_3_floors'] },
+          encounter: { enabled: false, timings: ['new_day'] }
+        }
+      },
       momoTalks: [],
       momoTalkId: 1,
       momoSelectList: [],
@@ -132,8 +148,101 @@
     return 'garden_terminal_' + sanitizeChatId(chatId) + '_' + suffix;
   }
 
+  const FLOWER_MATCHERS = [
+    { name: '雏菊', re: /日本|东京|大阪|京都|熊本|北海道|冲绳|横滨|名古屋|雏菊|Japan|Tokyo|Osaka|Kyoto|JPN/i },
+    { name: '玫瑰', re: /美国|华盛顿|纽约|洛杉矶|旧金山|芝加哥|玫瑰|USA|United States|America|Washington|New York/i },
+    { name: '洋甘菊', re: /俄国|俄罗斯|莫斯科|圣彼得堡|洋甘菊|Russia|Moscow|RUS/i },
+    { name: '鸢尾花', re: /法国|巴黎|里昂|马赛|鸢尾花|鸢尾|France|Paris|Lyon|FRA/i },
+    { name: '枫叶', re: /加拿大|渥太华|多伦多|温哥华|蒙特利尔|枫叶|Canada|Ottawa|Toronto|Vancouver|CAN/i }
+  ];
+
+  function inferFlowerName(text) {
+    const s = String(text || '').trim();
+    if (!s) return '';
+    for (const item of FLOWER_MATCHERS) {
+      if (item.re.test(s)) return item.name;
+    }
+    const m = s.match(/([^\s·•,，、]{1,4})区/);
+    return m ? m[1] : '';
+  }
+
+  function formatIpAndFlower(person, pref) {
+    const rawIp = String((pref && pref.location) || (person && (person.ip || person.location || person.region)) || '').trim();
+    const rawFlower = String((pref && pref.area) || (person && person.flower) || '').trim();
+    const cleanIp = rawIp.replace(/[·•\s]+/g, '').replace(/(?:雏菊|玫瑰|洋甘菊|鸢尾花|鸢尾|枫叶)区?/g, '').trim() || rawIp.replace(/[·•]+/g, '').trim();
+    const flower = rawFlower.replace(/区$/, '') || inferFlowerName(rawIp + ' ' + String((person && person.region) || '')) || '未公开';
+    const ipText = cleanIp || '未知';
+    return 'IP：' + ipText + '，花区：' + flower;
+  }
+
+  function parseMinutesFromClock(clockObj) {
+    const raw = typeof clockObj === 'string'
+      ? clockObj
+      : String((clockObj && (clockObj.time || clockObj.时间 || clockObj.text)) || '');
+    const m = raw.match(/(\d{1,2})\s*[:：]\s*(\d{1,2})/);
+    if (m) {
+      const h = Number(m[1]), min = Number(m[2]);
+      if (h >= 0 && h <= 24 && min >= 0 && min < 60) return (h % 24) * 60 + min;
+    }
+    const now = new Date();
+    return now.getHours() * 60 + now.getMinutes();
+  }
+
+  function isWithinActiveHours(activeHoursStr, nowMinutes) {
+    const raw = String(activeHoursStr || '').trim();
+    if (!raw) return true;
+    const mins = typeof nowMinutes === 'number' ? nowMinutes : parseMinutesFromClock();
+    const ranges = raw.split(/[,，;；/]+/).map((s) => s.trim()).filter(Boolean);
+    let parsedAny = false;
+    for (const seg of ranges) {
+      const m = seg.match(/(\d{1,2})(?:\s*[:：]\s*(\d{1,2}))?\s*[-~～至到—]+\s*(\d{1,2})(?:\s*[:：]\s*(\d{1,2}))?/);
+      if (!m) continue;
+      parsedAny = true;
+      const start = (Number(m[1]) % 24) * 60 + Number(m[2] || 0);
+      const end = (Number(m[3]) === 24 ? 1440 : (Number(m[3]) % 24) * 60 + Number(m[4] || 0));
+      if (start <= end) {
+        if (mins >= start && mins <= end) return true;
+      } else {
+        if (mins >= start || mins <= end) return true;
+      }
+    }
+    return !parsedAny;
+  }
+
+  function normalizePackItem(item) {
+    if (!item) return null;
+    if (typeof item === 'string') return { src: item, caption: '', meaning: '' };
+    if (typeof item === 'object' && typeof item.src === 'string' && item.src) {
+      return {
+        src: item.src,
+        caption: String(item.caption || '').trim(),
+        meaning: String(item.meaning || '').trim()
+      };
+    }
+    return null;
+  }
+
+  function hasCompleteMediaMeta(meta) {
+    return Boolean(meta && String(meta.caption || '').trim() && String(meta.meaning || '').trim());
+  }
+
+  function formatMediaText(msg) {
+    const raw = String((msg && msg.content) || '');
+    const media = msg && msg.media && typeof msg.media === 'object' ? msg.media : null;
+    const isImg = /^data:image\//i.test(raw) || /^https?:\/\/.+\.(?:png|jpe?g|webp|gif|svg)(?:\?.*)?$/i.test(raw);
+    if (media && (media.caption || media.meaning)) {
+      const parts = [];
+      if (String(media.caption || '').trim()) parts.push('内容：' + String(media.caption).trim());
+      if (String(media.meaning || '').trim()) parts.push('含义：' + String(media.meaning).trim());
+      return '[' + (media.kind === 'sticker' ? '表情' : '图片') + '｜' + parts.join('｜') + ']';
+    }
+    if (isImg) return '[图片]';
+    return raw;
+  }
+
   function createStore(bridge) {
     let chatId = 'default';
+    let rawChatId = 'default';
     let oldPrefix = '', newPrefix = '';
     let state = createDefaultState();
     const chatCache = Object.create(null);
@@ -154,9 +263,15 @@
     }
 
     async function writeJson(key, val) {
-      try {
-        await bridge.request('storage:set', { key, value: JSON.stringify(val) });
-      } catch (_) {}
+      const value = JSON.stringify(val);
+      if (value.length > 1450000) {
+        throw new Error('聊天记录存储空间已接近上限（1.5MB），请清理部分图片或旧消息');
+      }
+      const res = await bridge.request('storage:set', { key, value });
+      if (res && res.ok === false) {
+        throw new Error(res.error || '数据保存失败');
+      }
+      return res;
     }
 
     let deskWrites = Promise.resolve();
@@ -173,7 +288,8 @@
     }
 
     async function loadForChat(newChatId) {
-      chatId = sanitizeChatId(newChatId);
+      rawChatId = String(newChatId || 'default');
+      chatId = sanitizeChatId(rawChatId);
       newPrefix = makeKey(chatId, '');
       oldPrefix = legacyId(newChatId) === chatId ? '' : makeKey(legacyId(newChatId), '');
       state = createDefaultState();
@@ -201,6 +317,22 @@
       if (gs) Object.assign(state.groupChatSettings, gs);
       const sc = await readJson(makeKey(chatId, 'sync_cfg'), null);
       if (sc) Object.assign(state.syncConfig, sc);
+      const dc = await readJson(makeKey(chatId, 'discovery_cfg'), null);
+      if (dc && typeof dc === 'object') {
+        if (dc.searchScope && typeof dc.searchScope === 'object') Object.assign(state.discoveryConfig.searchScope, dc.searchScope);
+        if (Array.isArray(dc.selectedWorldbooks)) state.discoveryConfig.selectedWorldbooks = dc.selectedWorldbooks.map(String);
+        if (dc.autoTriggers && typeof dc.autoTriggers === 'object') {
+          ['nearby', 'mayknow', 'encounter'].forEach((m) => {
+            const src = dc.autoTriggers[m];
+            if (src && typeof src === 'object') {
+              const timings = Array.isArray(src.timings)
+                ? src.timings.map(String).filter(Boolean)
+                : (src.timing ? [String(src.timing)] : state.discoveryConfig.autoTriggers[m].timings);
+              state.discoveryConfig.autoTriggers[m] = { enabled: Boolean(src.enabled), timings };
+            }
+          });
+        }
+      }
       const momoMeta = await readJson(makeKey(chatId, 'momo_meta'), null);
       if (momoMeta && typeof momoMeta === 'object') {
         if (typeof momoMeta.momoTalkId === 'number') state.momoTalkId = momoMeta.momoTalkId;
@@ -253,6 +385,7 @@
       await writeJson(makeKey(chatId, 'chat_settings'), state.chatSettings);
       await writeJson(makeKey(chatId, 'group_settings'), state.groupChatSettings);
       await writeJson(makeKey(chatId, 'sync_cfg'), state.syncConfig);
+      await writeJson(makeKey(chatId, 'discovery_cfg'), state.discoveryConfig);
       await writeJson(makeKey(chatId, 'momo_meta'), {
         momoTalkId: state.momoTalkId,
         momoSelectList: state.momoSelectList,
@@ -272,11 +405,20 @@
       return chatCache[ck];
     }
 
-    async function appendChat(tid, sender, content, gameTime, cidOverride) {
+    async function appendChat(tid, sender, content, gameTime, cidOverride, media) {
       const cid = sanitizeChatId(cidOverride || chatId);
       const list = await loadChat(tid, cid);
-      list.push({ at: Date.now(), sender, content: String(content || ''), time: new Date().toLocaleTimeString('zh-CN', { hour12: false }), gameTime: gameTime || null });
-      await writeJson(makeKey(cid, 'chat_' + tid), list);
+      const item = { at: Date.now(), sender, content: String(content || ''), time: new Date().toLocaleTimeString('zh-CN', { hour12: false }), gameTime: gameTime || null };
+      if (media && typeof media === 'object') {
+        item.media = { kind: media.kind || 'image', caption: String(media.caption || '').trim(), meaning: String(media.meaning || '').trim() };
+      }
+      list.push(item);
+      try {
+        await writeJson(makeKey(cid, 'chat_' + tid), list);
+      } catch (err) {
+        list.pop();
+        throw err;
+      }
       return list;
     }
 
@@ -284,6 +426,12 @@
       const cid = sanitizeChatId(cidOverride || chatId);
       chatCache[cid + '::' + tid] = [];
       await writeJson(makeKey(cid, 'chat_' + tid), []);
+    }
+
+    async function removeChatStorage(tid, cidOverride) {
+      const cid = sanitizeChatId(cidOverride || chatId);
+      delete chatCache[cid + '::' + tid];
+      try { await bridge.request('storage:remove', { key: makeKey(cid, 'chat_' + tid) }); } catch (_) {}
     }
 
     async function updateChatMessage(tid, idx, newContent, cidOverride) {
@@ -315,12 +463,33 @@
       return groupChatCache[ck];
     }
 
-    async function appendGroupChat(gid, sender, content, senderLabel, gameTime, cidOverride) {
+    async function appendGroupChat(gid, sender, content, senderLabel, gameTime, cidOverride, media) {
       const cid = sanitizeChatId(cidOverride || chatId);
       const list = await loadGroupChat(gid, cid);
-      list.push({ at: Date.now(), sender, senderLabel: senderLabel || sender, content: String(content || ''), time: new Date().toLocaleTimeString('zh-CN', { hour12: false }), gameTime: gameTime || null });
-      await writeJson(makeKey(cid, 'group_' + gid), list);
+      const item = { at: Date.now(), sender, senderLabel: senderLabel || sender, content: String(content || ''), time: new Date().toLocaleTimeString('zh-CN', { hour12: false }), gameTime: gameTime || null };
+      if (media && typeof media === 'object') {
+        item.media = { kind: media.kind || 'image', caption: String(media.caption || '').trim(), meaning: String(media.meaning || '').trim() };
+      }
+      list.push(item);
+      try {
+        await writeJson(makeKey(cid, 'group_' + gid), list);
+      } catch (err) {
+        list.pop();
+        throw err;
+      }
       return list;
+    }
+
+    async function clearGroupChat(gid, cidOverride) {
+      const cid = sanitizeChatId(cidOverride || chatId);
+      groupChatCache[cid + '::' + gid] = [];
+      await writeJson(makeKey(cid, 'group_' + gid), []);
+    }
+
+    async function removeGroupStorage(gid, cidOverride) {
+      const cid = sanitizeChatId(cidOverride || chatId);
+      delete groupChatCache[cid + '::' + gid];
+      try { await bridge.request('storage:remove', { key: makeKey(cid, 'group_' + gid) }); } catch (_) {}
     }
 
     async function updateGroupMessage(gid, idx, newContent, cidOverride) {
@@ -343,16 +512,51 @@
       return list;
     }
 
+    async function syncChatToWorldbook(tid, contactName, cidOverride, isGroup) {
+      const cid = sanitizeChatId(cidOverride || chatId);
+      const hostCid = (!cidOverride || cid === chatId) ? rawChatId : cidOverride;
+      const msgs = isGroup ? await loadGroupChat(tid, cid) : await loadChat(tid, cid);
+      if (!msgs.length) return { ok: false, empty: true };
+      const res = await bridge.request('worldbook:syncGardenChat', {
+        contactName,
+        terminalId: tid,
+        messages: msgs,
+        chatId: hostCid,
+        isGroup: Boolean(isGroup)
+      });
+      if (cid === chatId) {
+        const prefKey = (isGroup ? 'group:' : 'chat:') + tid;
+        const p = (state.desk.prefs[prefKey] ||= {});
+        p.lastSyncOk = Boolean(res && res.ok);
+        if (res && res.ok) {
+          p.lastSyncedAt = Date.now();
+          p.lastSyncCount = msgs.length;
+          if (res.worldbookName) p.lastSyncBook = res.worldbookName;
+        }
+        saveDesk().catch(() => {});
+      }
+      return res;
+    }
+
     function scheduleSync(tid, contactName, cidOverride) {
       if (!state.syncConfig.instantSyncEnabled) return;
       const cid = sanitizeChatId(cidOverride || chatId);
-      const tk = cid + '::' + tid;
+      const tk = cid + '::chat::' + tid;
       clearTimeout(syncTimers[tk]);
       syncTimers[tk] = setTimeout(async () => {
         delete syncTimers[tk];
-        const msgs = await loadChat(tid, cid);
-        if (!msgs.length) return;
-        try { await bridge.request('worldbook:syncGardenChat', { contactName, terminalId: tid, messages: msgs, chatId: cid }); } catch (_) {}
+        try { await syncChatToWorldbook(tid, contactName, cidOverride, false); } catch (_) {}
+      }, 500);
+    }
+
+    function scheduleGroupSync(gid, groupName, cidOverride) {
+      if (!state.syncConfig.instantSyncEnabled) return;
+      const cid = sanitizeChatId(cidOverride || chatId);
+      const tk = cid + '::group::' + gid;
+      clearTimeout(syncTimers[tk]);
+      syncTimers[tk] = setTimeout(async () => {
+        delete syncTimers[tk];
+        try { await syncChatToWorldbook(gid, groupName, cidOverride, true); } catch (_) {}
       }, 500);
     }
 
@@ -371,18 +575,24 @@
       saveUser,
       getState: () => state,
       getChatId: () => chatId,
+      getRawChatId: () => rawChatId,
       loadForChat,
       saveAll,
       loadChat,
       appendChat,
       clearChat,
+      removeChatStorage,
       updateChatMessage,
       deleteChatMessage,
       loadGroupChat,
       appendGroupChat,
+      clearGroupChat,
+      removeGroupStorage,
       updateGroupMessage,
       deleteGroupMessage,
+      syncChatToWorldbook,
       scheduleSync,
+      scheduleGroupSync,
       getDelayMs,
       async exportBundle() {
         const chats = {};
@@ -426,7 +636,7 @@
         try { await bridge.request('storage:remove', { key: makeKey(chatId, 'story_listener') }); } catch (_) {}
         state = createDefaultState();
         await saveAll();
-        try { await bridge.request('worldbook:clearGardenChats', { chatId }); } catch (_) {}
+        try { await bridge.request('worldbook:clearGardenChats', { chatId: rawChatId }); } catch (_) {}
       }
     };
   }
@@ -439,6 +649,13 @@
     getActiveAvatar,
     setContactAvatarIndex,
     generateUniqueTerminalId,
+    inferFlowerName,
+    formatIpAndFlower,
+    parseMinutesFromClock,
+    isWithinActiveHours,
+    normalizePackItem,
+    hasCompleteMediaMeta,
+    formatMediaText,
     createStore,
     sleep: (ms) => new Promise((r) => setTimeout(r, ms))
   };

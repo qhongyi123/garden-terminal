@@ -91,7 +91,7 @@
     if (!prev) return false;
     app.store.getState().momoTalks = prev;
     app.store.saveAll();
-    app.showToast('STUDIO // 已撤销');
+    app.showToast('已撤销');
     app.rerender();
     return true;
   }
@@ -103,7 +103,7 @@
     if (!next) return false;
     app.store.getState().momoTalks = next;
     app.store.saveAll();
-    app.showToast('STUDIO // 已重做');
+    app.showToast('已重做');
     app.rerender();
     return true;
   }
@@ -126,7 +126,7 @@
     const st = app.store.getState();
     const source = Array.isArray(customItems) ? customItems : (st.momoTalks || []);
     if (!source.length) {
-      app.showToast('STUDIO // 当前剧场没有可播放的消息');
+      app.showToast('当前剧场没有可播放的消息');
       return;
     }
     ui.playing = true;
@@ -177,7 +177,7 @@
     if (!ui.playAbort) {
       ui.playing = false;
       ui.playTyping = false;
-      app.showToast('STUDIO // 剧情播放完毕');
+      app.showToast('剧情播放完毕');
       app.rerender();
     }
   }
@@ -326,10 +326,20 @@
       ? ui.selected.name
       : ({ 1: '玩家', 2: '羁绊剧情', 3: '回复选项', 4: '系统通知' }[ui.selected] || '玩家');
 
+    const SVG = {
+      user: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5a7 7 0 0 1 14 0"/></svg>',
+      heart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/></svg>',
+      choice: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>',
+      bell: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg>',
+      img: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16l5-5 4 4 3.5-3.5L21 17"/><circle cx="9" cy="9" r="1.3"/></svg>',
+      cam: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+      gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>'
+    };
+
     const toolbarHtml =
       '<div class="mt-toolbar">' +
       '<div class="gt-btn-row">' +
-      '<button type="button" class="gt-mini-btn' + (cfg.theme === 'garden' ? ' is-accent' : '') + '" data-mt-theme="garden">Garden</button>' +
+      '<button type="button" class="gt-mini-btn' + (cfg.theme === 'garden' ? ' is-accent' : '') + '" data-mt-theme="garden">薄荷</button>' +
       '<button type="button" class="gt-mini-btn' + (cfg.theme === 'momotalk' ? ' is-accent' : '') + '" data-mt-theme="momotalk">浅白</button>' +
       '<button type="button" class="gt-mini-btn' + (cfg.theme === 'yuzutalk' ? ' is-accent' : '') + '" data-mt-theme="yuzutalk">暖纸</button>' +
       '</div>' +
@@ -337,8 +347,8 @@
       '<button type="button" class="gt-mini-btn" id="mt-undo" title="撤销 Ctrl+Z"' + (!historyStack.canUndo() || ui.playing ? ' disabled' : '') + '>↶</button>' +
       '<button type="button" class="gt-mini-btn" id="mt-redo" title="重做 Ctrl+Shift+Z"' + (!historyStack.canRedo() || ui.playing ? ' disabled' : '') + '>↷</button>' +
       '<button type="button" class="gt-mini-btn' + (ui.playing ? ' is-danger' : ' is-accent') + '" id="mt-play">' + (ui.playing ? '■ 停止' : '▶ 播放') + '</button>' +
-      '<button type="button" class="gt-mini-btn" id="mt-png" title="导出对话长图 PNG">📷 长图</button>' +
-      '<button type="button" class="gt-mini-btn' + (ui.showDrawer ? ' is-accent' : '') + '" id="mt-drawer-btn">⚙ 设置</button>' +
+      '<button type="button" class="gt-mini-btn" id="mt-png" title="导出对话长图 PNG">' + SVG.cam + '<span>长图</span></button>' +
+      '<button type="button" class="gt-mini-btn' + (ui.showDrawer ? ' is-accent' : '') + '" id="mt-drawer-btn">' + SVG.gear + '<span>设置</span></button>' +
       '</div></div>';
 
     const drawerHtml = ui.showDrawer ? (
@@ -356,7 +366,7 @@
     ) : '';
 
     const stageHtml =
-      '<div class="mt-stage theme-' + esc(cfg.theme || 'momotalk') + (ui.playing ? ' is-playing' : '') + '" id="mt-stage" style="--mt-zoom:' + esc(cfg.zoom || 1) + '">' +
+      '<div class="mt-stage theme-' + esc(cfg.theme || 'garden') + (ui.playing ? ' is-playing' : '') + '" id="mt-stage" style="--mt-zoom:' + esc(cfg.zoom || 1) + '">' +
       (list.length
         ? list.map((t, i) => renderTalkItemHtml(t, i, list.length, i === list.length - 1, st)).join('')
         : '<div class="mt-empty">Garden 剧场已就绪<br>支持富文本（# 标题 / **粗体** / *斜体* / ~~删除线~~ / [color:red](变色) / ||剧透||）、贴图图片、点击编辑、拖拽排序、中断消息流、动画回放与 PNG 分享卡。<br>可从好友档案中将人物加入剧场。</div>') +
@@ -364,11 +374,11 @@
 
     const selIconHtml = isChar
       ? '<img src="' + esc(ui.selected.avatar || S().generateAvatar(ui.selected.name)) + '" alt="">'
-      : ({ 1: '👤', 2: '♥', 3: '☰', 4: '🔔' }[ui.selected] || '👤');
+      : ({ 1: SVG.user, 2: SVG.heart, 3: SVG.choice, 4: SVG.bell }[ui.selected] || SVG.user);
 
     const customFormHtml = ui.showCustomForm ? (
       '<div class="mt-custom-form">' +
-      '<input class="ef-dark-in" id="mt-custom-name" placeholder="输入自定义角色名称...">' +
+      '<input id="mt-custom-name" placeholder="输入自定义角色名称...">' +
       '<button type="button" class="gt-mini-btn" id="mt-custom-av">' + (ui.customAvatarTmp ? '已选头像 ✓' : '上传头像(可选)') + '</button>' +
       '<button type="button" class="ef-act-btn" id="mt-custom-ok">添加</button>' +
       '<button type="button" class="gt-mini-btn" id="mt-custom-cancel">取消</button>' +
@@ -381,16 +391,16 @@
       customFormHtml +
       '<div class="mt-input-row">' +
       '<button type="button" class="mt-sel-btn" id="mt-stk-toggle" title="当前身份：' + esc(selLabel) + '（点击打开贴图/差分）">' + selIconHtml + '</button>' +
-      '<textarea class="mt-textarea" id="mt-textarea" rows="1" placeholder="以【' + esc(selLabel) + '】发言… Enter 发送 / Shift+Enter 换行">' + esc(ui.draftText) + '</textarea>' +
-      '<button type="button" class="gt-mini-btn" id="mt-img-btn" title="发送本地图片"' + ((isChar || ui.selected === 1) ? '' : ' disabled') + '>🖼</button>' +
-      (isChar ? '<button type="button" class="gt-mini-btn" id="mt-ai-btn" title="调用 AI 以该角色身份接续回复"' + (app.busy ? ' disabled' : '') + '>' + (app.busy ? '…' : '✦AI') + '</button>' : '') +
+      '<textarea class="mt-textarea" id="mt-textarea" rows="1" placeholder="以【' + esc(selLabel) + '】发言…">' + esc(ui.draftText) + '</textarea>' +
+      '<button type="button" class="gt-mini-btn" id="mt-img-btn" title="发送本地图片"' + ((isChar || ui.selected === 1) ? '' : ' disabled') + '>' + SVG.img + '</button>' +
+      (isChar ? '<button type="button" class="gt-mini-btn" id="mt-ai-btn" title="调用 AI 以该角色身份接续回复"' + (app.busy ? ' disabled' : '') + '>' + (app.busy ? '…' : '✦ AI') + '</button>' : '') +
       '<button type="button" class="ef-act-btn" id="mt-send-btn">发送</button>' +
       '</div>' +
       '<div class="mt-cand-bar" id="mt-cand-bar">' +
-      '<button type="button" class="mt-cand-chip' + (ui.selected === 1 ? ' is-active' : '') + '" data-mt-role="1" title="玩家 / 老师">👤 玩家</button>' +
-      '<button type="button" class="mt-cand-chip' + (ui.selected === 2 ? ' is-active' : '') + '" data-mt-role="2" title="羁绊剧情卡">♥ 羁绊</button>' +
-      '<button type="button" class="mt-cand-chip' + (ui.selected === 3 ? ' is-active' : '') + '" data-mt-role="3" title="回复选项卡（换行多选项）">☰ 回复</button>' +
-      '<button type="button" class="mt-cand-chip' + (ui.selected === 4 ? ' is-active' : '') + '" data-mt-role="4" title="系统通知条">🔔 系统</button>' +
+      '<button type="button" class="mt-cand-chip' + (ui.selected === 1 ? ' is-active' : '') + '" data-mt-role="1" title="玩家 / 老师">玩家</button>' +
+      '<button type="button" class="mt-cand-chip' + (ui.selected === 2 ? ' is-active' : '') + '" data-mt-role="2" title="羁绊剧情卡">羁绊</button>' +
+      '<button type="button" class="mt-cand-chip' + (ui.selected === 3 ? ' is-active' : '') + '" data-mt-role="3" title="回复选项卡（换行多选项）">回复</button>' +
+      '<button type="button" class="mt-cand-chip' + (ui.selected === 4 ? ' is-active' : '') + '" data-mt-role="4" title="系统通知条">系统</button>' +
       (st.momoSelectList || []).map((c) => {
         const active = isChar && ui.selected.id === c.id;
         return '<div class="mt-cand-av' + (active ? ' is-active' : '') + '" data-mt-cand="' + esc(c.id) + '" title="' + esc(c.name) + '">' +
@@ -427,12 +437,12 @@
     if (playBtn) playBtn.onclick = () => (ui.playing ? stopPlayback(app) : startPlayback(app));
     const pngBtn = el.querySelector('#mt-png');
     if (pngBtn) pngBtn.onclick = async () => {
-      if (!(st.momoTalks || []).length) { app.showToast('STUDIO // 没有消息可导出'); return; }
+      if (!(st.momoTalks || []).length) { app.showToast('没有消息可导出'); return; }
       try {
         await M().exportTalksToPng(st.momoTalks, { theme: cfg.theme, title: 'GARDEN STUDIO' });
-        app.showToast('STUDIO // 已导出长图 PNG');
+        app.showToast('已导出长图 PNG');
       } catch (err) {
-        app.showToast('STUDIO // 导出失败：' + ((err && err.message) || '未知错误'));
+        app.showToast('导出失败：' + ((err && err.message) || '未知错误'));
       }
     };
     const drBtn = el.querySelector('#mt-drawer-btn');
@@ -455,7 +465,7 @@
       a.download = 'Garden-Studio-' + Date.now() + '.json';
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-      app.showToast('STUDIO // 已导出 JSON');
+      app.showToast('已导出 JSON');
     };
     const impJsonIn = el.querySelector('#mt-imp-json');
     if (impJsonIn) impJsonIn.onchange = (e) => {
@@ -470,22 +480,22 @@
           ensureHistoryInit(app);
           commitTalks(app, M().recalcAllFlags(arr));
           ui.showDrawer = false;
-          app.showToast('STUDIO // 已导入 ' + arr.length + ' 条消息');
+          app.showToast('已导入 ' + arr.length + ' 条消息');
           app.rerender();
         } catch (err) {
-          app.showToast('STUDIO // 导入失败：' + ((err && err.message) || 'JSON 无效'));
+          app.showToast('导入失败：' + ((err && err.message) || 'JSON 无效'));
         }
       };
       fr.readAsText(f);
     };
     const expCardBtn = el.querySelector('#mt-exp-card');
     if (expCardBtn) expCardBtn.onclick = async () => {
-      if (!(st.momoTalks || []).length) { app.showToast('STUDIO // 没有消息可导出'); return; }
+      if (!(st.momoTalks || []).length) { app.showToast('没有消息可导出'); return; }
       try {
         await M().exportShareCardPng(st.momoTalks, { title: 'GARDEN STUDIO' });
-        app.showToast('STUDIO // 已导出可回放分享卡 PNG');
+        app.showToast('已导出可回放分享卡 PNG');
       } catch (err) {
-        app.showToast('STUDIO // 分享卡导出失败');
+        app.showToast('分享卡导出失败');
       }
     };
     const impCardIn = el.querySelector('#mt-imp-card');
@@ -497,10 +507,10 @@
         ensureHistoryInit(app);
         commitTalks(app, M().recalcAllFlags(arr));
         ui.showDrawer = false;
-        app.showToast('STUDIO // 已读取分享卡，开始动画回放');
+        app.showToast('已读取分享卡，开始动画回放');
         startPlayback(app, arr);
       } catch (err) {
-        app.showToast('STUDIO // ' + ((err && err.message) || '无法识别分享卡'));
+        app.showToast((err && err.message) || '无法识别分享卡');
       }
     };
     const resetBtn = el.querySelector('#mt-reset');
@@ -510,7 +520,7 @@
       ui.insertId = -1;
       ui.editingId = null;
       ui.showDrawer = false;
-      app.showToast('STUDIO // 剧场已清空');
+      app.showToast('剧场已清空');
       app.rerender();
     };
 
@@ -693,7 +703,7 @@
         if (!Array.isArray(st.momoStickers)) st.momoStickers = [];
         st.momoStickers.push(src);
         await app.store.saveAll();
-        app.showToast('STUDIO // 已添加自定义贴图');
+        app.showToast('已添加自定义贴图');
         app.rerender();
       } catch (err) { app.showToast(err.message || '上传失败'); }
     };
@@ -726,9 +736,9 @@
           for (const ln of (lines.length ? lines : ['…'])) {
             addTalkContent(app, ln);
           }
-          app.showToast('STUDIO // ' + cand.name + ' 已接续回复');
+          app.showToast(cand.name + ' 已接续回复');
         } catch (err) {
-          app.showToast('STUDIO // AI回复失败：' + ((err && err.message) || '接口错误'));
+          app.showToast('AI 回复失败：' + ((err && err.message) || '接口错误'));
         } finally {
           app.busy = false;
           app.rerender();
@@ -783,7 +793,7 @@
       ui.showCustomForm = false;
       ui.customAvatarTmp = '';
       await app.store.saveAll();
-      app.showToast('STUDIO // 已添加自定义角色：' + name);
+      app.showToast('已添加自定义角色：' + name);
       app.rerender();
     };
   }

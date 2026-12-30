@@ -49,8 +49,7 @@
   }
   if (window.LPHudModules) {
     window.LPHudModules.register({
-      id: 'reap-guild', name: '割麦委托', routePrefix: 'rg:',
-      wheel: { id: 'rg:open', name: '割麦委托\nReapGuild', icon: 'notes', order: 80 },
+      id: 'reap-guild', name: '割麦委托', routePrefix: 'rg:', hideFromHome: true,
       getMeta() { return { kicker: 'GHUD / REAP', title: '割麦委托', code: 'RPG-01' }; },
       render, onLeave: teardown, destroy: teardown
     });

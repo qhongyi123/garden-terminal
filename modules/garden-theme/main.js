@@ -169,7 +169,7 @@
       id: 'garden-theme',
       name: '花园主题',
       routePrefix: 'gtheme:',
-      wheel: { id: 'gtheme:open', name: '花园主题\nTheme', icon: 'display', order: 52 },
+      hideFromHome: true,
       getMeta() { return { kicker: 'GHUD / THEME', title: '花园主题', code: 'THM-01' }; },
       render,
       onLeave: teardown,

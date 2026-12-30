@@ -130,5 +130,108 @@
     }, true);
   }
 
-  window.LPHudAssets = { EF, ICONS, imgTag, resolveAsset };
+  // ---------------------------------------------------------------------------
+  // 玩家同步头像（宿主状态栏 > 酒馆头像，由 hud-app.js 接收远端快照与实时事件写入）
+  // ---------------------------------------------------------------------------
+  const SYNCED_USER_AVATAR = { url: '', source: '' };
+
+  function setSyncedUserAvatar(url, source) {
+    SYNCED_USER_AVATAR.url = typeof url === 'string' ? url.trim() : '';
+    SYNCED_USER_AVATAR.source = typeof source === 'string' ? source.trim() : '';
+    return { url: SYNCED_USER_AVATAR.url, source: SYNCED_USER_AVATAR.source };
+  }
+
+  function getSyncedUserAvatar() {
+    return { url: SYNCED_USER_AVATAR.url, source: SYNCED_USER_AVATAR.source };
+  }
+
+  function getSyncedUserAvatarUrl() {
+    return SYNCED_USER_AVATAR.url;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 人物头像预留接口（后续放入 assets/avatars/*.png 或外部 URL / dataURL 即可全局生效）
+  // 用法示例：
+  //   LPHudAssets.registerCharacterAvatar('风铃草', 'assets/avatars/bellflower.png');
+  //   LPHudAssets.registerCharacterAvatar({ '风铃草': '...', '赤芍': '...' });
+  // ---------------------------------------------------------------------------
+  const CHARACTER_AVATARS = Object.create(null);
+
+  function registerCharacterAvatar(nameOrMap, url) {
+    if (!nameOrMap) return CHARACTER_AVATARS;
+    if (typeof nameOrMap === 'object') {
+      Object.keys(nameOrMap).forEach((k) => {
+        const key = String(k || '').trim();
+        const val = String(nameOrMap[k] || '').trim();
+        if (key && val) CHARACTER_AVATARS[key] = resolveAsset(val);
+      });
+      return CHARACTER_AVATARS;
+    }
+    const key = String(nameOrMap).trim();
+    const val = String(url || '').trim();
+    if (key) {
+      if (val) CHARACTER_AVATARS[key] = resolveAsset(val);
+      else delete CHARACTER_AVATARS[key];
+    }
+    return CHARACTER_AVATARS;
+  }
+
+  function getCharacterAvatar(name, fallback) {
+    const key = String(name || '').trim();
+    if (key && CHARACTER_AVATARS[key]) return CHARACTER_AVATARS[key];
+    if (key) {
+      const stripped = key.replace(/\s*#\d+$/, '').trim();
+      if (stripped && CHARACTER_AVATARS[stripped]) return CHARACTER_AVATARS[stripped];
+    }
+    return fallback || '';
+  }
+
+  // ---------------------------------------------------------------------------
+  // 预设壁纸预留接口（后续放入 assets/wallpapers/*.jpg 或 URL 即可在花园主题中一键选用）
+  // 用法示例：
+  //   LPHudAssets.registerWallpaper({ id: 'wp-rose', name: '玫瑰花房夜景', url: 'assets/wallpapers/rose-night.jpg' });
+  //   LPHudAssets.registerWallpaper([ { id: '...', name: '...', url: '...' } ]);
+  // ---------------------------------------------------------------------------
+  const CUSTOM_WALLPAPERS = [];
+
+  function registerWallpaper(itemOrList) {
+    const list = Array.isArray(itemOrList) ? itemOrList : (itemOrList ? [itemOrList] : []);
+    list.forEach((raw, idx) => {
+      if (!raw || typeof raw !== 'object') return;
+      const url = String(raw.url || raw.value || '').trim();
+      if (!url) return;
+      const resolved = resolveAsset(url);
+      const id = String(raw.id || ('custom-wp-' + (CUSTOM_WALLPAPERS.length + idx + 1))).trim();
+      const entry = {
+        id,
+        name: String(raw.name || id).trim(),
+        url: resolved,
+        tag: String(raw.tag || '自定义壁纸').trim()
+      };
+      const existIdx = CUSTOM_WALLPAPERS.findIndex((w) => w.id === id);
+      if (existIdx >= 0) CUSTOM_WALLPAPERS[existIdx] = entry;
+      else CUSTOM_WALLPAPERS.push(entry);
+    });
+    return CUSTOM_WALLPAPERS.slice();
+  }
+
+  function getCustomWallpapers() {
+    return CUSTOM_WALLPAPERS.slice();
+  }
+
+  window.LPHudAssets = {
+    EF,
+    ICONS,
+    imgTag,
+    resolveAsset,
+    setSyncedUserAvatar,
+    getSyncedUserAvatar,
+    getSyncedUserAvatarUrl,
+    CHARACTER_AVATARS,
+    registerCharacterAvatar,
+    getCharacterAvatar,
+    CUSTOM_WALLPAPERS,
+    registerWallpaper,
+    getCustomWallpapers
+  };
 })();

@@ -1,5 +1,9 @@
 (function () {
   'use strict';
+
+  const D = () => window.LPPollenDateData;
+  const V = () => window.LPPollenDateViews;
+
   const METEORS = [
     { cls: 'is-emerald', mx: '88%', my: '10%', len: '170px', dur: '3.9s', del: '0s' },
     { cls: 'is-white', mx: '64%', my: '18%', len: '140px', dur: '4.6s', del: '0.9s' },
@@ -7,52 +11,485 @@
     { cls: 'is-white', mx: '48%', my: '12%', len: '135px', dur: '5.0s', del: '2.2s' },
     { cls: 'is-emerald', mx: '76%', my: '62%', len: '175px', dur: '4.1s', del: '0.6s' }
   ];
+
   let portalEl = null, hudCtxRef = null, enterTimer = null, closeTimer = null;
+  let swipeTimer = null, replyTimer = null, inviteTimer = null;
+  let state = null;
+  let swipeDrag = null;
+
+  const ui = {
+    tab: 'pollination',
+    sub: 'recommend',
+    flt: 'all',
+    paceFlt: 'all',
+    venueFlt: 'all',
+    deckFlipped: false,
+    tickerIdx: 0,
+    signalOpen: false,
+    signalDraft: { intent: '', venue: '', text: '' },
+    meTab: 'shortlist',
+    editProfile: false,
+    chatId: 'u2',
+    detailId: null,
+    shortlistOpen: false,
+    inviteForId: null,
+    tavernPreview: '',
+    invite: { venue: '', time: '', boundary: '', note: '' }
+  };
+
   const orient = () => (typeof window !== 'undefined' && window.innerWidth > window.innerHeight) ? 'landscape' : 'portrait';
-  const syncOrient = () => { const w = portalEl && portalEl.querySelector('.ef-stub-win'); if (w) w.setAttribute('data-orientation', orient()); };
+  const syncOrient = () => { const w = portalEl && portalEl.querySelector('.pd-win'); if (w) w.setAttribute('data-orientation', orient()); };
   const setFocus = (on) => { const s = typeof document !== 'undefined' && document.getElementById('ef-stage'); if (s && s.classList) s.classList.toggle('is-app-focus', Boolean(on)); };
+  const toast = (msg) => { if (hudCtxRef && hudCtxRef.showToast) hudCtxRef.showToast(msg); };
+  const currentRegion = () => (hudCtxRef?.globals?.get('worldRegion')?.flowerId) || (state && state.profile.region) || '雏菊区';
+  const save = () => D().saveState(hudCtxRef, state);
+
+  function clearAsyncTimers() {
+    if (swipeTimer) { clearTimeout(swipeTimer); swipeTimer = null; }
+    if (replyTimer) { clearTimeout(replyTimer); replyTimer = null; }
+    if (inviteTimer) { clearTimeout(inviteTimer); inviteTimer = null; }
+  }
+
   function teardown() {
     if (enterTimer) { clearTimeout(enterTimer); enterTimer = null; }
     if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
+    clearAsyncTimers();
+    swipeDrag = null;
     setFocus(false);
-    if (typeof window !== 'undefined' && window.removeEventListener) { window.removeEventListener('resize', syncOrient); window.removeEventListener('orientationchange', syncOrient); }
+    if (typeof window !== 'undefined' && window.removeEventListener) {
+      window.removeEventListener('resize', syncOrient);
+      window.removeEventListener('orientationchange', syncOrient);
+    }
     if (portalEl && portalEl.parentNode) portalEl.parentNode.removeChild(portalEl);
     portalEl = null;
   }
+
   function closeBack() {
     if (closeTimer) return;
     setFocus(false);
     if (portalEl) {
-      portalEl.classList.remove('is-entering'); portalEl.classList.add('is-closing');
-      closeTimer = setTimeout(() => { closeTimer = null; if (hudCtxRef && hudCtxRef.openSection) hudCtxRef.openSection('home'); else teardown(); }, 280);
-    } else if (hudCtxRef && hudCtxRef.openSection) hudCtxRef.openSection('home');
+      portalEl.classList.remove('is-entering');
+      portalEl.classList.add('is-closing');
+      closeTimer = setTimeout(() => {
+        closeTimer = null;
+        if (hudCtxRef && hudCtxRef.openSection) hudCtxRef.openSection('home');
+        else teardown();
+      }, 280);
+    } else if (hudCtxRef && hudCtxRef.openSection) {
+      hudCtxRef.openSection('home');
+    }
   }
+
+  function paint() {
+    if (!portalEl || !state) return;
+    const win = portalEl.querySelector('.pd-win');
+    if (!win) return;
+    const stageEl = win.querySelector('.pd-stage');
+    const prevScroll = stageEl ? stageEl.scrollTop : 0;
+    const region = currentRegion();
+    const esc = D().esc, ico = D().ico;
+    const unreadSum = state.chats.reduce((s, c) => s + (c.unread || 0), 0);
+    const navs = [
+      ['pollination', 'pollen', '传粉', 0],
+      ['chat', 'chat', '私聊', unreadSum],
+      ['profile', 'me', '主页', 0]
+    ];
+    let bodyHtml = '';
+    if (ui.tab === 'pollination') bodyHtml = V().renderPollination(state, ui, region);
+    else if (ui.tab === 'chat') bodyHtml = V().renderChat(state, ui);
+    else bodyHtml = V().renderProfile(state, ui, region);
+
+    const isDeck = ui.tab === 'pollination' && ui.sub === 'encounter';
+    win.innerHTML =
+      '<header class="pd-hdr">' +
+        '<div class="pd-brand"><span class="pd-logo-box">' + ico('pollen') + '</span><span>花粉</span><span class="pd-region-pill">' + esc(region) + '</span></div>' +
+        '<div class="pd-hdr-acts">' +
+          '<button type="button" class="pd-btn-light" data-pd="shortlist:open">' + ico('heart') + '<span>备选栏 ' + state.shortlistIds.length + '</span></button>' +
+          '<button type="button" class="pd-back" id="pd-back">' + ico('back') + '<span>返回</span></button>' +
+        '</div>' +
+      '</header>' +
+      '<div class="pd-shell-body">' +
+        '<nav class="pd-rail" aria-label="花粉主导航">' +
+          navs.map(([id, ic, lbl, cnt]) => '<button type="button" class="pd-rail-btn' + (ui.tab === id ? ' is-on' : '') + '" data-pd="tab:' + id + '">' + ico(ic) + '<span>' + lbl + '</span>' + (cnt ? '<span class="pd-rail-badge">' + cnt + '</span>' : '') + '</button>').join('') +
+        '</nav>' +
+        '<main class="pd-stage' + (isDeck ? ' is-deck-stage' : '') + '">' + bodyHtml + '</main>' +
+      '</div>' +
+      V().renderOverlay(state, ui);
+
+    const nextStage = win.querySelector('.pd-stage');
+    if (nextStage && prevScroll && !isDeck) nextStage.scrollTop = prevScroll;
+    if (ui.tab === 'chat') { const box = win.querySelector('#pd-chat-msgs'); if (box) box.scrollTop = box.scrollHeight; }
+    const backBtn = win.querySelector('#pd-back');
+    if (backBtn) backBtn.onclick = closeBack;
+  }
+
+  function ensureFriendChat(personId, greetingText) {
+    let ch = state.chats.find((c) => c.id === personId);
+    const person = state.profiles.find((p) => p.id === personId);
+    if (!ch && person) {
+      ch = {
+        id: person.id,
+        revealed: !state.settings.anonDefault || Boolean(person.revealed),
+        unread: 0,
+        messages: [{ id: 'm-' + Date.now().toString(36), from: 'them', text: greetingText || '刚在花粉配对成功啦，很高兴认识同在花园值班的你~' }]
+      };
+      state.chats.unshift(ch);
+    }
+    return ch;
+  }
+
+  function commitSwipe(dir) {
+    if (!state || !state.deckIds.length || swipeTimer) return;
+    const topCard = portalEl && portalEl.querySelector('.pd-swipe-card.is-top');
+    const apply = async () => {
+      const id = state.deckIds.shift();
+      if (!id) return;
+      const person = state.profiles.find((p) => p.id === id);
+      if (dir === 'left') {
+        if (!state.shortlistIds.includes(id)) state.shortlistIds.unshift(id);
+        state.passedIds = state.passedIds.filter((x) => x !== id);
+        if (state.settings.leftSwipeAutoFriend) ensureFriendChat(id);
+        toast('左滑心动！已将 ' + (person ? (person.revealed ? person.realName : person.alias) : '对象') + ' 放入备选栏' + (state.settings.leftSwipeAutoFriend ? '并加好友' : ''));
+      } else {
+        if (!state.passedIds.includes(id)) state.passedIds.push(id);
+        toast('已右滑划走');
+      }
+      await save();
+      ui.deckFlipped = false;
+      paint();
+    };
+    if (topCard) {
+      topCard.classList.remove('is-dragging');
+      topCard.classList.add(dir === 'left' ? 'is-fly-left' : 'is-fly-right');
+      swipeTimer = setTimeout(() => { swipeTimer = null; apply(); }, 200);
+    } else {
+      apply();
+    }
+  }
+
+  function refreshRecommend() {
+    const reg = currentRegion();
+    const list = state.profiles.slice();
+    list.sort((a, b) => {
+      if (state.settings.sameRegionFirst) {
+        const ra = a.region === reg ? 1 : 0, rb = b.region === reg ? 1 : 0;
+        if (ra !== rb) return rb - ra;
+      }
+      return Math.random() - 0.5;
+    });
+    state.recommendIds = list.slice(0, 5).map((p) => p.id);
+    save();
+    toast('已为你换一批新的花园推荐');
+    paint();
+  }
+
+  async function sendChatText(text) {
+    const clean = String(text || '').trim();
+    if (!clean) return;
+    const ch = state.chats.find((c) => c.id === ui.chatId) || state.chats[0];
+    if (!ch) return;
+    ch.messages.push({ id: 'm-' + Date.now().toString(36), from: 'me', text: clean });
+    await save();
+    paint();
+    const partner = state.profiles.find((p) => p.id === ch.id);
+    if (replyTimer) clearTimeout(replyTimer);
+    replyTimer = setTimeout(async () => {
+      replyTimer = null;
+      if (!state) return;
+      ch.messages.push({ id: 'mr-' + Date.now().toString(36), from: 'them', text: D().generateReply(partner, clean, ch) });
+      await save();
+      ui.deckFlipped = false;
+      paint();
+    }, 450);
+  }
+
+  async function onWinClick(ev) {
+    const node = ev.target.closest('[data-pd]');
+    if (!node || !state) return;
+    const act = node.getAttribute('data-pd');
+    if (act === 'noop') return;
+    const [cmd, a, b] = act.split(':');
+
+    if (cmd === 'tab') { ui.tab = a; ui.detailId = null; ui.shortlistOpen = false; ui.inviteForId = null; ui.signalOpen = false; ui.tavernPreview = ''; paint(); return; }
+    if (cmd === 'sub') { ui.sub = a; ui.deckFlipped = false; paint(); return; }
+    if (cmd === 'flt') { ui.flt = a; paint(); return; }
+    if (cmd === 'pace') { ui.paceFlt = a; paint(); return; }
+    if (cmd === 'venue') { ui.venueFlt = a; paint(); return; }
+    if (cmd === 'deck' && a === 'flip') { ui.deckFlipped = !ui.deckFlipped; paint(); return; }
+    if (cmd === 'ticker' && a === 'next') {
+      const len = (D().LIVE_SIGNALS || []).length || 1;
+      ui.tickerIdx = ((ui.tickerIdx || 0) + 1) % len;
+      paint(); return;
+    }
+    if (cmd === 'signal') {
+      if (a === 'open') {
+        ui.signalOpen = true;
+        ui.signalDraft = {
+          intent: state.mySignal?.intent || D().INTENT_PRESETS[0],
+          venue: state.mySignal?.venue || D().VENUE_FILTERS[0],
+          text: state.mySignal?.text || ''
+        };
+        paint(); return;
+      }
+      if (a === 'intent') { ui.signalDraft.intent = D().INTENT_PRESETS[Number(b)] || D().INTENT_PRESETS[0]; paint(); return; }
+      if (a === 'venue') { ui.signalDraft.venue = D().VENUE_FILTERS[Number(b)] || D().VENUE_FILTERS[0]; paint(); return; }
+      if (a === 'clear') {
+        state.mySignal = null;
+        hudCtxRef?.bridge?.request?.('mvu:updatePhoneState', { 花粉邀约信号: '无' }).catch(() => {});
+        await save(); toast('已撤回你的今晚邀约信号'); paint(); return;
+      }
+      if (a === 'send') {
+        const txt = String(ui.signalDraft.text || '').trim() || '今晚有空，欢迎同频姐妹直接私聊暗号~';
+        state.mySignal = { intent: ui.signalDraft.intent || D().INTENT_PRESETS[0], venue: ui.signalDraft.venue || D().VENUE_FILTERS[0], text: txt };
+        hudCtxRef?.bridge?.request?.('mvu:updatePhoneState', {
+          花粉邀约信号: state.mySignal.intent + ' · ' + state.mySignal.venue + '（' + txt.slice(0, 60) + '）'
+        }).catch(() => {});
+        ui.signalOpen = false;
+        const matcher = state.profiles.find((p) => p.venueKey === state.mySignal.venue) || state.profiles.find((p) => p.freeTonight) || state.profiles[0];
+        if (matcher) {
+          const ch = ensureFriendChat(matcher.id, '刚在「此刻大厅」刷到你的匿名信号啦！我也正好想去「' + state.mySignal.venue + '」，要不要现在定个房？');
+          ch.unread = (ch.unread || 0) + 1;
+        }
+        await save();
+        toast('今晚邀约信号已置顶！收到 1 位同频巡防官主动打招呼');
+        paint(); return;
+      }
+    }
+    if (cmd === 'refresh') { refreshRecommend(); return; }
+    if (cmd === 'modal' && a === 'close') { ui.detailId = null; ui.shortlistOpen = false; ui.inviteForId = null; ui.signalOpen = false; ui.tavernPreview = ''; paint(); return; }
+    if (cmd === 'detail' && a === 'open') { ui.detailId = b; ui.shortlistOpen = false; paint(); return; }
+    if (cmd === 'swipe') {
+      if (a === 'left') return commitSwipe('left');
+      if (a === 'right') return commitSwipe('right');
+      if (a === 'undo') {
+        const last = state.passedIds.pop() || state.shortlistIds.shift();
+        if (!last) return toast('没有可撤回的上一张卡片');
+        state.deckIds.unshift(last); await save(); toast('已撤回上一张卡片'); paint(); return;
+      }
+      if (a === 'reset') {
+        state.deckIds = state.profiles.map((p) => p.id).sort(() => Math.random() - 0.5);
+        await save(); toast('偶遇卡片堆已重新洗牌'); paint(); return;
+      }
+    }
+    if (cmd === 'shortlist') {
+      if (a === 'open') { ui.shortlistOpen = true; ui.detailId = null; paint(); return; }
+      if (a === 'add' && b) { if (!state.shortlistIds.includes(b)) state.shortlistIds.unshift(b); await save(); toast('已收入备选栏'); paint(); return; }
+      if (a === 'rm' && b) { state.shortlistIds = state.shortlistIds.filter((x) => x !== b); await save(); toast('已从备选栏移出'); paint(); return; }
+    }
+    if (cmd === 'friend' && a === 'add' && b) {
+      ensureFriendChat(b);
+      ui.chatId = b; ui.tab = 'chat'; ui.detailId = null; ui.shortlistOpen = false;
+      await save(); toast('已加为好友并开启私聊'); paint(); return;
+    }
+    if (cmd === 'chat') {
+      if (a === 'open') { ui.chatId = b; const c = state.chats.find((x) => x.id === b); if (c) c.unread = 0; await save(); paint(); return; }
+      if (a === 'reveal') {
+        const c = state.chats.find((x) => x.id === b);
+        const p = state.profiles.find((x) => x.id === b);
+        if (c && p && !c.revealed) {
+          c.revealed = true; p.revealed = true;
+          c.messages.push({ id: 'm-' + Date.now().toString(36), from: 'them', text: '互相揭面成功！真名是「' + p.realName + '」，请多关照呀~' });
+          await save(); toast('互相揭面成功：' + p.realName); paint();
+        }
+        return;
+      }
+      if (a === 'ice') { return sendChatText(D().ICEBREAKERS[Number(b)] || D().ICEBREAKERS[0]); }
+      if (a === 'send') { const inp = portalEl.querySelector('#pd-chat-input'); return sendChatText(inp ? inp.value : ''); }
+    }
+    if (cmd === 'invite') {
+      if (a === 'open') {
+        ui.inviteForId = b || ui.chatId;
+        ui.invite = { venue: D().VENUES[0].name, time: D().TIME_SLOTS[0], boundary: D().BOUNDARIES[0], note: '' };
+        paint(); return;
+      }
+      if (a === 'venue') { const v = D().VENUES.find((x) => x.id === b); if (v) ui.invite.venue = v.name; paint(); return; }
+      if (a === 'time') { ui.invite.time = D().TIME_SLOTS[Number(b)] || D().TIME_SLOTS[0]; paint(); return; }
+      if (a === 'tag') { ui.invite.boundary = D().BOUNDARIES[Number(b)] || D().BOUNDARIES[0]; paint(); return; }
+      if (a === 'send' && ui.inviteForId) {
+        const ch = ensureFriendChat(ui.inviteForId);
+        const dateId = 'd-' + Date.now().toString(36);
+        const iv = { venue: ui.invite.venue, time: ui.invite.time, boundary: ui.invite.boundary, note: ui.invite.note.trim(), status: '待对方回应', dateId };
+        const msg = { id: 'miv-' + Date.now().toString(36), from: 'me', invite: iv };
+        ch.messages.push(msg);
+        ui.chatId = ch.id; ui.tab = 'chat'; ui.inviteForId = null;
+        await save(); toast('私密约见卡已发出'); paint();
+        if (inviteTimer) clearTimeout(inviteTimer);
+        inviteTimer = setTimeout(async () => {
+          inviteTimer = null;
+          if (!state) return;
+          iv.status = '已确认赴约';
+          state.dates.unshift({ id: dateId, personId: ch.id, venue: iv.venue, time: iv.time, boundary: iv.boundary, note: iv.note, status: '已确认赴约' });
+          const partnerName = D().displayName(byId(ch.id), ch);
+          hudCtxRef?.bridge?.request?.('mvu:upsertPhoneEvent', {
+            id: dateId,
+            类型: '花粉约见',
+            来源: '花粉',
+            触发时机: iv.time || '今晚',
+            地点: iv.venue || '永不凋谢的乐园',
+            对象: partnerName,
+            摘要: '边界默契：' + (iv.boundary || '尊重安全词') + (iv.note ? '；备注：' + iv.note : ''),
+            状态: '待触发'
+          }).catch(() => {});
+          ch.messages.push({ id: 'mivok-' + Date.now().toString(36), from: 'them', text: '好呀！我已确认赴约「' + iv.venue + '」，已同步进你的乐园行程单啦~' });
+          await save(); toast('对方已确认约见并同步至终端变量！'); paint();
+        }, 550);
+        return;
+      }
+    }
+    if (cmd === 'date') {
+      if (a === 'cancel') {
+        state.dates = state.dates.filter((d) => d.id !== b);
+        hudCtxRef?.bridge?.request?.('mvu:upsertPhoneEvent', { id: b, 状态: '已取消' }).catch(() => {});
+        await save(); toast('已取消该次乐园约见'); paint(); return;
+      }
+      if (a === 'push') {
+        const d = state.dates.find((x) => x.id === b);
+        const person = d ? state.profiles.find((p) => p.id === d.personId) : null;
+        if (d) { ui.tavernPreview = D().buildTavernPrompt(d, person, state); paint(); }
+        return;
+      }
+    }
+    if (cmd === 'tavern') {
+      if (a === 'copy') {
+        try { await navigator.clipboard.writeText(ui.tavernPreview); toast('已复制约见剧情指令'); }
+        catch (_) { toast('指令已展示在弹窗中，可手动全选复制'); }
+        return;
+      }
+      if (a === 'exec') {
+        const fn = hudCtxRef?.sendSlash || hudCtxRef?.host?.runSlashCommand;
+        if (typeof fn === 'function') {
+          try { await fn(ui.tavernPreview); ui.tavernPreview = ''; toast('已推送约见剧情到酒馆！'); paint(); }
+          catch (err) { toast('酒馆推送失败：' + (err?.message || '未知错误')); }
+        } else {
+          toast('当前为前端沙盒模式，已就绪酒馆斜杠指令接口（可点复制或接入宿主实发）');
+        }
+        return;
+      }
+    }
+    if (cmd === 'prof') {
+      if (a === 'tab') { ui.meTab = b; paint(); return; }
+      if (a === 'edit') { ui.editProfile = !ui.editProfile; paint(); return; }
+      if (a === 'free') { state.profile.freeTonight = !state.profile.freeTonight; await save(); toast(state.profile.freeTonight ? '已开启今晚有空状态' : '已切换为仅线下留号'); paint(); return; }
+      if (a === 'tog' && b) { state.settings[b] = !state.settings[b]; await save(); toast('已更新匹配偏好'); paint(); return; }
+      if (a === 'av') { try { const img = await D().pickImage(); if (img) { state.profile.avatar = img; await save(); paint(); } } catch (err) { toast(err.message); } return; }
+      if (a === 'save') {
+        const nm = portalEl.querySelector('#pd-me-name')?.value.trim();
+        const al = portalEl.querySelector('#pd-me-alias')?.value.trim();
+        const co = portalEl.querySelector('#pd-me-const')?.value;
+        const sk = portalEl.querySelector('#pd-me-seek')?.value;
+        const bio = portalEl.querySelector('#pd-me-bio')?.value.trim();
+        if (nm) state.profile.name = nm;
+        if (al) state.profile.alias = al;
+        if (co) state.profile.constitution = co;
+        if (sk) state.profile.seeking = sk;
+        if (bio != null) state.profile.bio = bio;
+        ui.editProfile = false; await save(); toast('花粉名片已更新'); paint(); return;
+      }
+    }
+  }
+
+  function onWinInput(ev) {
+    const t = ev.target;
+    if (t && t.id === 'pd-iv-note') ui.invite.note = t.value;
+    if (t && t.id === 'pd-sig-text') ui.signalDraft.text = t.value;
+  }
+
+  function bindWinEvents(win) {
+    win.addEventListener('click', onWinClick);
+    win.addEventListener('input', onWinInput);
+    win.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' && ev.target?.id === 'pd-chat-input') { ev.preventDefault(); sendChatText(ev.target.value); }
+    });
+    win.addEventListener('pointerdown', (ev) => {
+      const card = ev.target.closest('.pd-swipe-card.is-top');
+      if (!card || swipeTimer) return;
+      swipeDrag = { card, startX: ev.clientX, startY: ev.clientY, dx: 0 };
+      card.classList.add('is-dragging');
+      if (card.setPointerCapture) { try { card.setPointerCapture(ev.pointerId); } catch (_) {} }
+    });
+    win.addEventListener('pointermove', (ev) => {
+      if (!swipeDrag) return;
+      const dx = ev.clientX - swipeDrag.startX;
+      const dy = (ev.clientY - swipeDrag.startY) * 0.28;
+      swipeDrag.dx = dx;
+      swipeDrag.card.style.transform = 'translate(' + dx + 'px, ' + dy + 'px) rotate(' + (dx * 0.045) + 'deg)';
+      const likeSt = swipeDrag.card.querySelector('.pd-stamp-like');
+      const passSt = swipeDrag.card.querySelector('.pd-stamp-pass');
+      if (likeSt) likeSt.style.opacity = String(Math.max(0, Math.min(1, -dx / 85)));
+      if (passSt) passSt.style.opacity = String(Math.max(0, Math.min(1, dx / 85)));
+    });
+    const endDrag = (ev) => {
+      if (!swipeDrag) return;
+      const { card, dx, startY } = swipeDrag;
+      const dy = ev && typeof ev.clientY === 'number' ? Math.abs(ev.clientY - startY) : 0;
+      swipeDrag = null;
+      card.classList.remove('is-dragging');
+      if (dx < -65) return commitSwipe('left');
+      if (dx > 65) return commitSwipe('right');
+      card.style.transform = '';
+      const likeSt = card.querySelector('.pd-stamp-like');
+      const passSt = card.querySelector('.pd-stamp-pass');
+      if (likeSt) likeSt.style.opacity = '0';
+      if (passSt) passSt.style.opacity = '0';
+      if (ev && ev.type === 'pointerup' && Math.abs(dx) < 8 && dy < 8) {
+        ui.deckFlipped = !ui.deckFlipped;
+        paint();
+      }
+    };
+    win.addEventListener('pointerup', endDrag);
+    win.addEventListener('pointercancel', endDrag);
+  }
+
   function render(_bodyEl, ctx) {
     hudCtxRef = ctx;
     if (typeof document === 'undefined' || !document.body) return;
     teardown();
+    state = D().loadState(ctx);
     portalEl = document.createElement('div');
     portalEl.id = 'pd-app-portal';
     portalEl.className = 'ef-stub-portal is-entering';
     portalEl.innerHTML =
       '<div class="ef-stub-bg" aria-hidden="true">' + METEORS.map((m) => '<span class="gt-meteor ' + m.cls + '" style="--mx:' + m.mx + ';--my:' + m.my + ';--mlen:' + m.len + ';--mdur:' + m.dur + ';--mdel:' + m.del + '"></span>').join('') + '</div>' +
-      '<div class="ef-stub-win" data-orientation="' + orient() + '" style="--stub-hdr-a:#c44f68;--stub-hdr-b:#e87a90;--stub-accent:#b8455e;--stub-chip-bg:#fae3e8">' +
-        '<header class="ef-stub-hdr"><div class="ef-stub-title"><span>💘</span><span>花粉</span><span class="ef-stub-tag">POLLEN</span></div><button type="button" class="ef-stub-back" id="pd-back">← 返回主界面</button></header>' +
-        '<main class="ef-stub-body"><div class="ef-stub-card"><div class="ef-stub-ico">💘</div><div class="ef-stub-name">花粉 APP</div><div class="ef-stub-desc">同花区私密匹配与约会平台，支持伊菈/伊芙倾向筛选、匿名私信与「永不凋谢的乐园」约见（空壳已就绪，待开发）。</div><span class="ef-stub-pill">开发中 · 待填充内容</span></div></main>' +
-      '</div>';
-    portalEl.addEventListener('click', (e) => { if (e.target === portalEl && (!window.LPHudBehavior || window.LPHudBehavior.isBackdropExitEnabled())) closeBack(); });
-    const b = portalEl.querySelector('#pd-back'); if (b) b.onclick = closeBack;
+      '<div class="ef-stub-win pd-win" data-orientation="' + orient() + '"></div>';
+    portalEl.addEventListener('click', (e) => {
+      if (e.target === portalEl && (!window.LPHudBehavior || window.LPHudBehavior.isBackdropExitEnabled())) closeBack();
+    });
+    bindWinEvents(portalEl.querySelector('.pd-win'));
+    paint();
     document.body.appendChild(portalEl);
     setFocus(true);
     enterTimer = setTimeout(() => { enterTimer = null; if (portalEl) portalEl.classList.remove('is-entering'); }, 460);
-    if (typeof window !== 'undefined' && window.addEventListener) { window.addEventListener('resize', syncOrient, { passive: true }); window.addEventListener('orientationchange', syncOrient, { passive: true }); }
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      window.addEventListener('resize', syncOrient, { passive: true });
+      window.addEventListener('orientationchange', syncOrient, { passive: true });
+    }
   }
+
+  function jumpTo(target) {
+    if (!state) return;
+    ui.detailId = null; ui.shortlistOpen = false; ui.inviteForId = null; ui.tavernPreview = '';
+    if (target === 'recommend') { ui.tab = 'pollination'; ui.sub = 'recommend'; }
+    else if (target === 'encounter') { ui.tab = 'pollination'; ui.sub = 'encounter'; }
+    else if (target === 'shortlist') { ui.tab = 'pollination'; ui.shortlistOpen = true; }
+    else if (target === 'chat') { ui.tab = 'chat'; }
+    else if (target === 'invite') { ui.tab = 'chat'; ui.inviteForId = state.chats[0]?.id || 'u2'; ui.invite = { venue: D().VENUES[0].name, time: D().TIME_SLOTS[0], boundary: D().BOUNDARIES[0], note: '' }; }
+    else if (target === 'dates') { ui.tab = 'profile'; ui.meTab = 'dates'; }
+    else if (target === 'profile') { ui.tab = 'profile'; ui.meTab = 'shortlist'; }
+    else { ui.tab = 'pollination'; ui.sub = 'recommend'; }
+    paint();
+  }
+
+  window.LPPollenDate = { render, teardown, jumpTo, rerender: () => paint() };
+
   if (window.LPHudModules) {
     window.LPHudModules.register({
       id: 'pollen-date', name: '花粉', routePrefix: 'pd:',
-      wheel: { id: 'pd:open', name: '花粉\nPollen', icon: 'contacts', order: 70 },
+      wheel: { id: 'pd:open', name: '花粉\nPollen', icon: 'pollenHeart', order: 60 },
       getMeta() { return { kicker: 'GHUD / POLLEN', title: '花粉', code: 'PLN-01' }; },
-      render, onLeave: teardown, destroy: teardown
+      render,
+      onEvent(ev) { if (ev === 'shared-state:worldRegion' && portalEl) paint(); },
+      onLeave: teardown,
+      destroy: teardown
     });
   }
 })();

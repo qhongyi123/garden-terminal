@@ -130,18 +130,25 @@
     showToast(msg) {
       if (currentHudCtx && currentHudCtx.showToast) currentHudCtx.showToast(msg);
     },
-    async ensureGardenContext(force) {
-      if (app.gardenCtx && !force) return app.gardenCtx;
+    async ensureGardenContext(force, opts) {
+      const customBooks = opts && Array.isArray(opts.selectedBooks) ? opts.selectedBooks : null;
+      const searchQuery = opts && opts.searchQuery ? String(opts.searchQuery) : '';
+      if (!customBooks && !searchQuery && app.gardenCtx && !force) return app.gardenCtx;
       const sc = store ? store.getState().syncConfig : {};
       try {
-        app.gardenCtx = await app.bridge.request('host:getGardenContext', {
+        const ctxData = await app.bridge.request('host:getGardenContext', {
           worldViewBook: sc.worldViewBook,
-          charBook: sc.charBook
+          charBook: sc.charBook,
+          selectedBooks: customBooks || undefined,
+          searchQuery: searchQuery || undefined
         });
+        if (!customBooks && !searchQuery) app.gardenCtx = ctxData;
+        return ctxData;
       } catch (_) {
-        app.gardenCtx = { chatId: 'default', userName: '玩家', persona: null, worldTime: null, recentChatText: '', worldView: '', charBook: '', combinedWorldBook: '' };
+        const fallback = { chatId: 'default', userName: '玩家', persona: null, worldTime: null, recentChatText: '', worldView: '', charBook: '', combinedWorldBook: '', worldbookMatches: '' };
+        if (!customBooks && !searchQuery) app.gardenCtx = fallback;
+        return fallback;
       }
-      return app.gardenCtx;
     },
     isViewing(viewKey, originChatId) {
       return isOpen && activeSubView === viewKey && store && store.getChatId() === originChatId && Boolean(currentBody);
@@ -211,32 +218,56 @@
     });
   }
 
+  const NAV_ICONS = {
+    contacts: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>',
+    studio: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 4v16M17 4v16M3 9h4m10 0h4M3 15h4m10 0h4M10 9.5l5 2.5-5 2.5z"/></svg>',
+    discover: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5"/></svg>',
+    moments: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c2 2.5 2 5.5 0 8-2-2.5-2-5.5 0-8Zm0 10c2 2.5 2 5.5 0 8-2-2.5-2-5.5 0-8ZM3 12c2.5-2 5.5-2 8 0-2.5 2-5.5 2-8 0Zm10 0c2.5-2 5.5-2 8 0-2.5 2-5.5 2-8 0Z"/><circle cx="12" cy="12" r="1.8"/></svg>',
+    me: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5a7 7 0 0 1 14 0"/></svg>'
+  };
+
+  function getContactsAlertCount() {
+    if (!store) return 0;
+    const st = store.getState();
+    const desk = st && st.desk;
+    if (!desk) return 0;
+    let total = Array.isArray(desk.requests) ? desk.requests.length : 0;
+    const prefs = desk.prefs || {};
+    for (const k of Object.keys(prefs)) {
+      const p = prefs[k];
+      if (p && !p.muted && !p.archived && p.unread > 0) total += p.unread;
+    }
+    return total;
+  }
+
   async function paintBody() {
     if (!isOpen || !store) return;
     const host = ensurePortal();
     if (!host) return;
     const orient = detectOrientation();
+    const alertCount = getContactsAlertCount();
     const tabs = [
-      { id: 'contacts', icon: '👤', label: '联络' },
-      { id: 'studio', icon: '🎬', label: '剧场' },
-      { id: 'discover', icon: '🔍', label: '发现' },
-      { id: 'moments', icon: '•••', label: '更多' },
-      { id: 'me', icon: '⚙️', label: '我的' }
+      { id: 'contacts', icon: NAV_ICONS.contacts, label: '联络', badge: alertCount },
+      { id: 'studio', icon: NAV_ICONS.studio, label: '剧场', badge: 0 },
+      { id: 'discover', icon: NAV_ICONS.discover, label: '发现', badge: 0 },
+      { id: 'moments', icon: NAV_ICONS.moments, label: '更多', badge: 0 },
+      { id: 'me', icon: NAV_ICONS.me, label: '我的', badge: 0 }
     ];
     host.innerHTML =
       '<div class="gt-momo-window" data-orientation="' + orient + '">' +
         '<header class="gt-momo-header">' +
           '<div class="gt-momo-brand">' +
-            '<span class="gt-momo-logo">💬</span>' +
-            '<span>GardenTalk</span>' +
-            '<span class="gt-momo-sub">MomoTalk</span>' +
+            '<span class="gt-momo-logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19 4c-6 0-11 3.5-13 9a6.5 6.5 0 0 0 6 8.5c5.5-2 9-7 9-13V4h-2Z"/><path d="M6 19c2-4 5-7 9-9"/></svg></span>' +
+            '<span class="gt-momo-title">花园终端</span>' +
           '</div>' +
-          '<button type="button" class="gt-momo-back" id="gt-momo-back">← 返回主界面</button>' +
+          '<button type="button" class="gt-momo-back" id="gt-momo-back" aria-label="返回主界面">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>返回</span>' +
+          '</button>' +
         '</header>' +
         '<div class="gt-momo-body">' +
           '<nav class="gt-momo-rail" aria-label="花园终端导航">' +
             tabs.map((t) => '<button type="button" class="gt-momo-rail-btn' + (activeSubTab === t.id ? ' is-active' : '') + '" data-gt-tab="' + t.id + '">' +
-              '<span class="gt-momo-rail-ico">' + t.icon + '</span>' +
+              '<span class="gt-momo-rail-ico">' + t.icon + (t.badge ? '<em class="gt-rail-badge">' + (t.badge > 99 ? '99+' : t.badge) + '</em>' : '') + '</span>' +
               '<span class="gt-momo-rail-lbl">' + t.label + '</span>' +
             '</button>').join('') +
           '</nav>' +
@@ -347,6 +378,12 @@
         await ensureStoreLoaded(ctx);
         if (isOpen) paintBody();
       }
+      if (app.ready && window.GardenDiscovery && typeof window.GardenDiscovery.onHostSignal === 'function') {
+        window.GardenDiscovery.onHostSignal(app, ev, data);
+      }
+    }
+    if (ev === 'mvu-updated' && app.ready && window.GardenDiscovery && typeof window.GardenDiscovery.onHostSignal === 'function') {
+      window.GardenDiscovery.onHostSignal(app, ev, data);
     }
     if (ev === 'chat-context-changed') {
       onChatChanged();
@@ -372,7 +409,7 @@
       name: '花园终端',
       routePrefix: 'gt:',
       supportsExpand: true,
-      wheel: { id: 'gt:open', name: '花园终端\nTerminal', icon: 'contacts', order: 10, highlight: true },
+      wheel: { id: 'gt:open', name: '花园终端\nTerminal', icon: 'contacts', order: 40, highlight: true },
       getMeta(sub) {
         const codes = { contacts: 'GTR-01', discover: 'GTR-02', moments: 'GTR-03', me: 'GTR-04', studio: 'GTR-05' };
         return { kicker: 'GHUD / TERMINAL', title: 'GARDEN TERMINAL', code: codes[sub] || 'GTR-01' };

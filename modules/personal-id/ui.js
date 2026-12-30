@@ -201,7 +201,7 @@
       exactRoute: 'profile',
       supportsExpand: true,
       cardClick: true,
-      wheel: { id: 'profile', name: '个人名片\nProfile', icon: 'profile', order: 70, highlight: false },
+      hideFromHome: true,
       getMeta() { return { kicker: 'GHUD / PERSONAL ID', title: 'PERSONAL ID', code: 'PID-01' }; },
       async init(ctx) {
         if (window.LPProfileStore) await window.LPProfileStore.init(ctx.bridge, ctx.snapshot);

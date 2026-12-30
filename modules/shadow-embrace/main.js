@@ -155,8 +155,8 @@
     window.addEventListener('orientationchange',syncOrient,{passive:true});
   }
   window.LPHudModules?.register({
-    id:'shadow-embrace',name:'暗影之拥',routePrefix:'se:',
-    wheel:{id:'se:open',name:'暗影之拥\nShadow',icon:'region',order:60},
+    id:'shadow-embrace',name:'暗影之拥',routePrefix:'se:',hideFromHome:true,
+    wheel:{id:'se:open',name:'暗影之拥\nShadow',icon:'region',order:80,glitchFlip:true},
     getMeta(){return {kicker:'GHUD / SHADOW',title:'暗影之拥',code:'SHD-01'};},
     onEvent(event,_payload,ctx){
       if(!portalEl)return;

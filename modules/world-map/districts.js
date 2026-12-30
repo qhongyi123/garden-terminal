@@ -20,14 +20,15 @@
       home: '雏菊总部(日本)',
       emoji: '🌼',
       ipRegion: '日本·雏菊区',
-      ipCities: ['东京', '大阪', '京都', '熊本'],
+      ipCities: ['东京', '神奈川', '大阪', '京都', '熊本'],
       camera: { lon: 138.2, lat: 36.2, zoom: 5.2 },
       pins: [
         { label: '雏菊总部 · 东京', lon: 139.69, lat: 35.69, primary: true },
+        { label: '乡镇地区 · 神奈川', lon: 139.15, lat: 35.28, primary: false },
         { label: '雏菊分部 · 大阪', lon: 135.50, lat: 34.69, primary: false },
         { label: '雏菊分部 · 熊本', lon: 130.71, lat: 32.80, primary: false }
       ],
-      matchRe: /日本|东京|大阪|京都|熊本|雏菊|Japan|Tokyo|Osaka|Kyoto|JPN/i
+      matchRe: /日本|东京|神奈川|箱根|横滨|镰仓|相模|大阪|京都|熊本|雏菊|Japan|Tokyo|Kanagawa|Hakone|Osaka|Kyoto|JPN/i
     },
     {
       flowerId: 'rose',
@@ -39,13 +40,13 @@
       home: '玫瑰总部(美国)',
       emoji: '🌹',
       ipRegion: '美国·玫瑰区',
-      ipCities: ['华盛顿', '纽约'],
+      ipCities: ['纽约', '哈德逊河谷镇区', '华盛顿'],
       camera: { lon: -97.5, lat: 38.8, zoom: 2.9 },
       pins: [
         { label: '玫瑰总部 · 华盛顿', lon: -77.04, lat: 38.90, primary: true },
         { label: '玫瑰分部 · 纽约', lon: -74.01, lat: 40.71, primary: false }
       ],
-      matchRe: /美国|华盛顿|纽约|玫瑰|USA|United States|America|Washington|New York/i
+      matchRe: /美国|华盛顿|纽约|哈德逊河谷|冷泉镇|玫瑰|USA|United States|America|Washington|New York|Hudson/i
     },
     {
       flowerId: 'sunflower',
@@ -172,12 +173,16 @@
 
   // Known Garden HQ/branch cities + major world cities for exact blue-arrow placement
   const CITY_COORDS = [
-    ['东京', 139.69, 35.69, 'JPN'], ['大阪', 135.50, 34.69, 'JPN'], ['京都', 135.77, 35.01, 'JPN'],
+    ['东京', 139.69, 35.69, 'JPN'], ['神奈川', 139.15, 35.28, 'JPN'], ['箱根', 139.06, 35.23, 'JPN'],
+    ['镰仓', 139.55, 35.32, 'JPN'], ['小田原', 139.15, 35.26, 'JPN'], ['相模', 139.37, 35.57, 'JPN'],
+    ['大阪', 135.50, 34.69, 'JPN'], ['京都', 135.77, 35.01, 'JPN'],
     ['熊本', 130.71, 32.80, 'JPN'], ['横滨', 139.64, 35.44, 'JPN'], ['名古屋', 136.91, 35.18, 'JPN'],
     ['札幌', 141.35, 43.06, 'JPN'], ['福冈', 130.40, 33.59, 'JPN'], ['冲绳', 127.68, 26.21, 'JPN'],
-    ['仙台', 140.87, 38.27, 'JPN'], ['Tokyo', 139.69, 35.69, 'JPN'], ['Osaka', 135.50, 34.69, 'JPN'],
+    ['仙台', 140.87, 38.27, 'JPN'], ['Tokyo', 139.69, 35.69, 'JPN'], ['Kanagawa', 139.15, 35.28, 'JPN'],
+    ['Hakone', 139.06, 35.23, 'JPN'], ['Osaka', 135.50, 34.69, 'JPN'],
     ['Kyoto', 135.77, 35.01, 'JPN'],
-    ['华盛顿', -77.04, 38.90, 'USA'], ['纽约', -74.01, 40.71, 'USA'], ['洛杉矶', -118.24, 34.05, 'USA'],
+    ['华盛顿', -77.04, 38.90, 'USA'], ['纽约', -74.01, 40.71, 'USA'], ['哈德逊河谷', -73.95, 41.42, 'USA'],
+    ['冷泉镇', -73.95, 41.42, 'USA'], ['洛杉矶', -118.24, 34.05, 'USA'],
     ['旧金山', -122.42, 37.77, 'USA'], ['芝加哥', -87.63, 41.88, 'USA'], ['西雅图', -122.33, 47.61, 'USA'],
     ['波士顿', -71.06, 42.36, 'USA'], ['迈阿密', -80.19, 25.76, 'USA'], ['Washington', -77.04, 38.90, 'USA'],
     ['New York', -74.01, 40.71, 'USA'],

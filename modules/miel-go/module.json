@@ -4,5 +4,5 @@
   "version": "1.0.0",
   "info": "蜜露速递（蜜露之馆点餐与模拟配送）",
   "css": ["style.css"],
-  "js": ["crew.js", "pixel.js", "main.js"]
+  "js": ["crew.js", "pixel.js", "menu.js", "main.js"]
 }

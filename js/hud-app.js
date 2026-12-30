@@ -16,17 +16,65 @@
   let activeModuleId = null;
   let snapshot = { clock: '16:08', characterName: 'Garden Operator', settings: {}, apps: [], inspector: { apiCalls: [], filteredLogs: [], apiCount: 0, errorCount: 0 } };
 
-  let toastTimer = null;
+  const madonnaInbox = (() => {
+    const items = [];
+    const listeners = new Set();
+    let seq = 0;
+    const emit = (latest) => { listeners.forEach((fn) => { try { fn(latest || null); } catch (_) {} }); };
+    return {
+      push(entry) {
+        const text = String((entry && entry.text) || '').trim();
+        if (!text) return null;
+        const item = {
+          id: ++seq,
+          kind: (entry && entry.kind) || 'info',
+          title: String((entry && entry.title) || '').trim(),
+          text,
+          time: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
+          read: false
+        };
+        items.unshift(item);
+        if (items.length > 60) items.length = 60;
+        emit(item);
+        return item;
+      },
+      getAll: () => items.slice(),
+      getUnreadCount: () => items.filter((x) => !x.read).length,
+      markRead(id) {
+        const t = items.find((x) => x.id === id);
+        if (t && !t.read) { t.read = true; emit(null); }
+      },
+      markAllRead() {
+        let changed = false;
+        items.forEach((x) => { if (!x.read) { x.read = true; changed = true; } });
+        if (changed) emit(null);
+      },
+      clearAll() {
+        if (!items.length) return;
+        items.length = 0;
+        emit(null);
+      },
+      subscribe(fn) {
+        if (typeof fn !== 'function') return () => {};
+        listeners.add(fn);
+        return () => listeners.delete(fn);
+      }
+    };
+  })();
+  window.LPMadonnaInbox = madonnaInbox;
+
   let rightWheelPage = 0;
   let rightWheelLayout = '';
   let rightWheelRenderId = 0;
   function showToast(msg) {
-    const el = byId('lp-toast');
-    if (!el) return;
-    el.textContent = String(msg || '');
-    el.classList.add('lp-show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('lp-show'), 1900);
+    const text = String(msg || '').trim();
+    if (!text) return;
+    const isErr = /失败|错误|异常|ERR|error|无法|超时|拒绝/i.test(text);
+    madonnaInbox.push({
+      kind: isErr ? 'error' : 'app',
+      title: isErr ? '系统报错' : 'APP 提示',
+      text
+    });
   }
 
   const ROTATION_KEY = 'garden_hud_rotation_v1';
@@ -415,13 +463,29 @@
     const rowHtml = [];
     for (let i = 0; i < visibleItems.length; i += 2) {
       const pair = visibleItems.slice(i, i + 2).map((item) => {
-        const icoSrc = (A.ICONS && A.ICONS[item.icon]) || (A.ICONS && A.ICONS.ext) || '';
+        const icoSrc = (A.ICONS && A.ICONS[item.icon]) || (!(svgLib.ICONS && svgLib.ICONS[item.icon]) && A.ICONS && A.ICONS.ext) || '';
         const icoHtml = icoSrc
           ? '<img class="ef-tile-ico" src="' + icoSrc + '" alt="" draggable="false" aria-hidden="true">'
           : (svgLib.ICONS[item.icon] || svgLib.ICONS.ext);
         const aimHtml = A.EF && A.EF.aimTile
           ? '<img class="ef-tile-aim" src="' + A.EF.aimTile + '" alt="" draggable="false" aria-hidden="true">'
           : '';
+        if (item.glitchFlip) {
+          return '<button type="button" class="ef-app-sq is-glitch-flip" data-app="' + views.esc(item.id) + '" data-bi="' + (item.builtin ? '1' : '0') + '" data-glitch-flip="1">' +
+            '<span class="ef-app-sq-shadow" aria-hidden="true"></span>' +
+            '<span class="ef-app-sq-inner is-glitch-flip">' +
+              '<span class="ef-glitch-flipper">' +
+                '<span class="ef-glitch-face is-front">' + icoHtml + '<span class="ef-tile-lbl">' + views.esc(item.name).replace('\n', '<br>') + '</span>' + aimHtml + '</span>' +
+                '<span class="ef-glitch-face is-back" aria-hidden="true">' +
+                  '<span class="ef-glitch-code">' +
+                    '<i>0xDEAD//NULL</i>' +
+                    '<b>ERR_404::???</b>' +
+                    '<em>SEGFAULT#9E</em>' +
+                  '</span>' +
+                '</span>' +
+              '</span>' +
+            '</span></button>';
+        }
         return '<button type="button" class="ef-app-sq' + ((!item.builtin || item.highlight) ? ' is-ext' : '') + '" data-app="' + views.esc(item.id) + '" data-bi="' + (item.builtin ? '1' : '0') + '">' +
           '<span class="ef-app-sq-shadow" aria-hidden="true"></span>' +
           '<span class="ef-app-sq-inner">' + icoHtml + '<span class="ef-tile-lbl">' + views.esc(item.name).replace('\n', '<br>') + '</span>' + aimHtml + '</span></button>';
@@ -462,6 +526,14 @@
     wheel.querySelectorAll('[data-app]').forEach((btn) => {
       btn.onclick = async () => {
         const id = btn.getAttribute('data-app');
+        if (btn.getAttribute('data-glitch-flip') === '1') {
+          const devOn = Boolean(window.LPHudBehavior && typeof window.LPHudBehavior.isDeveloperModeEnabled === 'function' && window.LPHudBehavior.isDeveloperModeEnabled());
+          const nextFlip = !btn.classList.contains('is-flipped');
+          wheel.querySelectorAll('[data-app="' + id + '"]').forEach((el) => el.classList.toggle('is-flipped', nextFlip));
+          if (!devOn) return;
+          openSection(id);
+          return;
+        }
         if (btn.getAttribute('data-bi') === '1') openSection(id);
         else {
           try { await bridge.request('app:open', { id }); }
@@ -739,12 +811,18 @@
       const snap = await bridge.request('state:snapshot', {});
       if (snap && seq === snapshotSeq) {
         snapshot = Object.assign(snapshot.chatId === snap.chatId ? snapshot : {}, snap);
+        if (window.LPHudAssets && window.LPHudAssets.setSyncedUserAvatar && snap.userAvatarUrl !== undefined) {
+          window.LPHudAssets.setSyncedUserAvatar(snap.userAvatarUrl || '', snap.userAvatarSource || '');
+        }
         await modules?.openChat?.(buildCtx());
         if (seq !== snapshotSeq) return;
         if (snap.wallpaperCss !== undefined) applyWallpaper(snap.wallpaperCss);
         syncHudMeta();
         renderRightWheel();
         openSection(activeSection);
+        if (window.LPHudSaveManager && typeof window.LPHudSaveManager.checkOpeningChange === 'function') {
+          window.LPHudSaveManager.checkOpeningChange(buildCtx());
+        }
       }
     } catch (_) {}
   }
@@ -920,9 +998,43 @@
 
     bridge.onEvent('shell-opening', () => { applyEntryRoute(); playOpenTransition(); });
     bridge.onEvent('shell-closing', () => closeHud(true));
+    const seenTraceDone = new Set();
+    const seenErrLogs = new Set();
     bridge.onEvent('inspector-updated', (ins) => {
       snapshot.inspector = ins;
       syncHudMeta();
+      const calls = Array.isArray(ins && ins.apiCalls) ? ins.apiCalls : [];
+      for (let i = Math.min(calls.length, 6) - 1; i >= 0; i--) {
+        const t = calls[i];
+        if (!t || t.status === 'pending' || seenTraceDone.has(t.id)) continue;
+        seenTraceDone.add(t.id);
+        if (t.status === 'error' || t.error) {
+          madonnaInbox.push({
+            kind: 'error',
+            title: 'API 报错 · ' + (t.model || t.provider || 'API'),
+            text: String(t.error || '请求失败').slice(0, 260)
+          });
+        } else if (t.response) {
+          const preview = String(t.response).replace(/\s+/g, ' ').trim().slice(0, 180);
+          madonnaInbox.push({
+            kind: 'app',
+            title: 'APP 返回 · ' + (t.model || 'AI'),
+            text: preview
+          });
+        }
+      }
+      const errs = Array.isArray(ins && ins.consoleLogs) ? ins.consoleLogs.filter((l) => l && l.type === 'error') : [];
+      for (let i = Math.max(0, errs.length - 3); i < errs.length; i++) {
+        const l = errs[i];
+        const key = l.id != null ? l.id : (String(l.time || '') + ':' + String(l.message || '').slice(0, 40));
+        if (seenErrLogs.has(key)) continue;
+        seenErrLogs.add(key);
+        madonnaInbox.push({
+          kind: 'error',
+          title: '运行报错',
+          text: String(l.message || '未知错误').slice(0, 240)
+        });
+      }
       if (activeSection === 'prompts' || activeSection === 'logs') {
         views.renderPrompts(byId('ef-center-body'), Object.assign(buildCtx(), { preserveScroll: true }), activeSection);
       }
@@ -935,6 +1047,16 @@
       syncHudMeta();
       if (modules) modules.dispatchEvent('mvu-updated', st, buildCtx());
     });
+    bridge.onEvent('user-avatar-updated', (info) => {
+      if (!info || typeof info !== 'object') return;
+      snapshot.userAvatarUrl = info.url || '';
+      snapshot.userAvatarSource = info.source || '';
+      if (window.LPHudAssets && window.LPHudAssets.setSyncedUserAvatar) {
+        window.LPHudAssets.setSyncedUserAvatar(snapshot.userAvatarUrl, snapshot.userAvatarSource);
+      }
+      syncHudMeta();
+      if (modules) modules.dispatchEvent('user-avatar-updated', info, buildCtx());
+    });
     bridge.onEvent('clock-updated', (clk) => {
       snapshot.gardenClock = clk;
       renderGardenClock();
@@ -942,6 +1064,9 @@
     });
     bridge.onEvent('story-updated', (info) => {
       if (modules) modules.dispatchEvent('story-updated', info, buildCtx());
+    });
+    window.addEventListener('lp-opening-loaded', () => {
+      setTimeout(() => { refreshSnapshot(); }, 450);
     });
     bridge.onEvent('chat-context-changed', (info) => {
       modules?.closeChat?.();

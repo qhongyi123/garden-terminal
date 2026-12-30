@@ -8,7 +8,7 @@
     search:['精确搜索','M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6'],
     encounter:['随机邂逅','M10 3Q10 12 2 13q8 1 8 9 1-8 9-9-8-1-9-10ZM19 2v6m-3-3h6']
   };
-  const fields = {organization:'所属组织',location:'当前地点',personality:'性格',interests:'兴趣',deed:'个人事迹',reason:'相遇线索'};
+  const fields = {organization:'所属组织',location:'IP',activeHours:'活跃时间',personality:'性格',interests:'兴趣',deed:'个人事迹',reason:'相遇线索'};
   function details(p) {
     const rows = Object.entries(fields).filter(([key])=>p[key]).map(([key,label])=>'<dt>'+label+'</dt><dd>'+esc(p[key])+'</dd>').join('');
     return rows ? '<dl class="gd-facts">'+rows+'</dl>' : '';
@@ -34,9 +34,47 @@
         past:r.past,groups:st.groups.filter(g=>g.members?.includes(id)).map(g=>g.groupName)};
     });
   }
-  function prompt(st,ctx,mode,q) {
+  const AUTO_MODES = [
+    ['nearby', '附近的人'],
+    ['mayknow', '可能认识'],
+    ['encounter', '随机邂逅']
+  ];
+  const TRIGGER_TIMINGS = [
+    { id: 'open_discover', label: '进入发现页时' },
+    { id: 'after_ai_reply', label: '主线 AI 回复后' },
+    { id: 'every_3_floors', label: '每推进 3 层剧情' },
+    { id: 'location_change', label: '剧情地点变化时' },
+    { id: 'new_day', label: '游戏日期推进时' }
+  ];
+  const GEAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>';
+
+  function ensureConfig(st) {
+    const def = {
+      searchScope: { story: true, chats: true, worldbook: true },
+      selectedWorldbooks: [],
+      autoTriggers: {
+        nearby: { enabled: false, timings: ['location_change'] },
+        mayknow: { enabled: false, timings: ['every_3_floors'] },
+        encounter: { enabled: false, timings: ['new_day'] }
+      }
+    };
+    const cur = (st.discoveryConfig && typeof st.discoveryConfig === 'object') ? st.discoveryConfig : (st.discoveryConfig = def);
+    cur.searchScope = Object.assign({}, def.searchScope, cur.searchScope || {});
+    if (!Array.isArray(cur.selectedWorldbooks)) cur.selectedWorldbooks = [];
+    cur.autoTriggers = cur.autoTriggers && typeof cur.autoTriggers === 'object' ? cur.autoTriggers : {};
+    for (const [m] of AUTO_MODES) {
+      const src = cur.autoTriggers[m] && typeof cur.autoTriggers[m] === 'object' ? cur.autoTriggers[m] : {};
+      const timings = Array.isArray(src.timings)
+        ? src.timings.map(String).filter(Boolean)
+        : (src.timing ? [String(src.timing)] : def.autoTriggers[m].timings.slice());
+      cur.autoTriggers[m] = { enabled: Boolean(src.enabled), timings };
+    }
+    return cur;
+  }
+
+  function prompt(st,ctx,mode,q,opts) {
     const P=window.LPGardenPrompts;
-    if(mode==='search')return P.buildSearchPrompt(ctx,q);
+    if(mode==='search')return P.buildSearchPrompt(ctx,q,opts);
     if(mode==='mayknow')return P.buildMayKnowPrompt(ctx,network(st));
     if(mode==='encounter')return P.buildEncounterPrompt(ctx);
     return P.buildNearbyPrompt(ctx);
@@ -85,19 +123,30 @@
   }
 
   // Preserve the three existing host searches. Encounter stays local in this UI pass.
-  function fromResponse(st,mode,parsed){
+  function fromResponse(st,mode,parsed,query){
     const rows=mode==='search'?parsed?.results:parsed?.people;
     if(!Array.isArray(rows))throw Error('没有收到可读取的人物档案');
     const hits=[], known=[...Object.values(st.profiles),...st.friends].filter(Boolean);
     const used=[...Object.keys(st.profiles),...st.friends.map(f=>f.terminalId),...samples.map(p=>p.terminalId)];
+    const qRaw = mode === 'search' ? String(query || '').trim().toLowerCase() : '';
     for(const row of rows.slice(0,6)){
       const p={source:modes[mode][0]};
       for(const k of ['realName','nickname','identity','region','bio','description',...Object.keys(fields)]){
         p[k]=typeof row?.[k]==='string'?row[k].trim().slice(0,500):'';
       }
-      if(!p.realName||!p.identity||!p.description||!p.deed||!p.reason)continue;
-      if(mode==='search' && p.realName==='未公开' && !p.nickname)continue;
-      p.nickname ||= p.realName;
+      if (mode === 'search') {
+        if (!p.realName && !p.nickname) continue;
+        if (p.realName === '未公开' && !p.nickname) continue;
+        p.realName ||= p.nickname;
+        p.nickname ||= p.realName;
+        p.identity ||= '未公开';
+        p.description ||= p.bio || p.deed || '来自世界书或剧情记录';
+        p.deed ||= p.reason || '见角色档案记录';
+        p.reason ||= '匹配搜索关键词';
+      } else {
+        if (!p.realName || !p.identity || !p.description || !p.deed || !p.reason) continue;
+        p.nickname ||= p.realName;
+      }
       p.moments=Array.isArray(row.moments)?row.moments.slice(0,1).filter(m=>typeof m?.content==='string').map(m=>({content:m.content.slice(0,500),time:String(m.time||'').slice(0,40)})):[];
       const same=known.find(a=>a.realName===p.realName && (a.terminalId===row.terminalId || (a.identity===p.identity&&a.organization===p.organization)));
       p.terminalId=same?.terminalId||S.generateUniqueTerminalId({...p,terminalId:row.terminalId},used);
@@ -108,65 +157,288 @@
       const merged={...p,...same,reason:p.reason};
       hits.push({p:merged,why:p.reason});
     }
+    if (mode === 'search' && qRaw && hits.length) {
+      const exactNameHits = hits.filter(({ p }) => [p.realName, p.nickname, p.terminalId].some((v) => String(v || '').trim().toLowerCase() === qRaw));
+      if (exactNameHits.length) return exactNameHits;
+      const strictContentHits = hits.filter(({ p, why }) => [p.realName, p.nickname, p.terminalId, p.deed, why].some((v) => String(v || '').toLowerCase().includes(qRaw)));
+      return strictContentHits;
+    }
     if(rows.length&&!hits.length)throw Error('本次没有完整的新档案，请重新查找');
     return hits;
   }
 
+  async function collectChatSnippets(store, st, query) {
+    const terms = query ? query.split(/\s+/).map(norm).filter(Boolean) : [];
+    const lines = [];
+    for (const f of st.friends.slice(0, 12)) {
+      const list = await store.loadChat(f.terminalId);
+      const cname = f.nickname || f.realName || f.terminalId;
+      for (const m of list.slice(-20)) {
+        const txt = S.formatMediaText ? S.formatMediaText(m) : String(m.content || '');
+        if (!terms.length || terms.some((t) => norm(txt).includes(t) || norm(cname).includes(t))) {
+          lines.push('[私聊·' + cname + '] ' + (m.sender === 'user' ? '我' : cname) + '：' + txt.slice(0, 120));
+        }
+      }
+    }
+    for (const g of st.groups.slice(0, 8)) {
+      const list = await store.loadGroupChat(g.groupId);
+      for (const m of list.slice(-20)) {
+        const txt = S.formatMediaText ? S.formatMediaText(m) : String(m.content || '');
+        if (!terms.length || terms.some((t) => norm(txt).includes(t) || norm(g.groupName).includes(t))) {
+          lines.push('[群聊·' + g.groupName + '] ' + (m.sender === 'user' ? '我' : (m.senderLabel || m.sender)) + '：' + txt.slice(0, 120));
+        }
+      }
+    }
+    return lines.slice(-24).join('\n');
+  }
+
+  function getSession(st) {
+    if (!sessions.has(st)) {
+      sessions.set(st, {
+        mode: 'nearby', q: '', results: {}, settingsOpen: false,
+        lorebooks: null, loadingBooks: false,
+        signalState: { lastLocation: '', lastDate: '', floorCount: 0, autoRan: {} }
+      });
+    }
+    return sessions.get(st);
+  }
+
+  async function executeDiscovery(app, store, st, ui, targetMode, isAuto) {
+    if (ui.busy) return;
+    const cfg = ensureConfig(st);
+    const searching = targetMode === 'search';
+    const q = ui.q.trim();
+    if (searching && !norm(q)) return;
+    if (searching && !cfg.searchScope.story && !cfg.searchScope.chats && !cfg.searchScope.worldbook) {
+      ui.error = '请先在「设置」中至少开启一项搜索范围（正文 / 聊天记录 / 世界书）';
+      app.rerender();
+      return;
+    }
+    const host = Boolean(app.bridge && app.bridge.isHostMode && app.bridge.isHostMode());
+    ui.error = '';
+    ui.busy = true;
+    const current = () => app.ready && app.store === store && store.getState() === st;
+    try {
+      let hits = (searching && cfg.searchScope.chats) ? search(st, q, !host) : [];
+      if (host && (!searching || !hits.length)) {
+        if (!isAuto) { delete ui.results[targetMode]; app.rerender(); }
+        const ctxOpts = searching
+          ? {
+              selectedBooks: cfg.searchScope.worldbook
+                ? (cfg.selectedWorldbooks.length ? cfg.selectedWorldbooks : undefined)
+                : [],
+              searchQuery: cfg.searchScope.worldbook ? q : ''
+            }
+          : null;
+        const ctx = await app.ensureGardenContext(true, ctxOpts);
+        if (!current()) return;
+        if (!ctx || (app.snapshot?.chatId && ctx.chatId !== app.snapshot.chatId)) throw Error('当前存档上下文不可用');
+        const terminalChats = (searching && cfg.searchScope.chats) ? await collectChatSnippets(store, st, q) : '';
+        const messages = prompt(st, ctx, targetMode, q, searching ? { scope: cfg.searchScope, terminalChats } : undefined);
+        const res = await app.bridge.request('api:call', { messages, options: { maxTokens: 3000, tier: 'light' } });
+        if (!current()) return;
+        hits = fromResponse(st, targetMode, window.LPGardenPrompts.parseAIResponse(res?.text), q);
+        for (const { p } of hits) st.profiles[p.terminalId] = p;
+        await store.saveAll();
+      } else if (!searching) {
+        hits = local(st, targetMode, ui.results[targetMode] || []);
+      }
+      ui.results[targetMode] = hits;
+      if (isAuto && hits.length && app.showToast) {
+        app.showToast('发现 // 已自动刷新「' + modes[targetMode][0] + '」');
+      }
+    } catch (err) {
+      if (!isAuto) ui.error = err.message || '查找失败';
+    } finally {
+      ui.busy = false;
+      if (current()) app.rerender();
+    }
+  }
+
+  async function loadLorebooksList(app, st, ui) {
+    if (ui.loadingBooks) return;
+    ui.loadingBooks = true;
+    app.rerender();
+    try {
+      const res = await app.bridge.request('worldbook:getLorebooks', {});
+      const books = Array.isArray(res && res.books) ? res.books.map(String).filter(Boolean) : [];
+      ui.lorebooks = books;
+      const cfg = ensureConfig(st);
+      if (!cfg.selectedWorldbooks.length && books.length) {
+        const defaults = [st.syncConfig?.worldViewBook, st.syncConfig?.charBook].filter((b) => b && books.includes(b));
+        cfg.selectedWorldbooks = defaults.length ? defaults : books.slice();
+        app.store.saveAll().catch(() => {});
+      }
+    } catch (_) {
+      ui.lorebooks = [];
+    } finally {
+      ui.loadingBooks = false;
+      app.rerender();
+    }
+  }
+
+  function renderSettingsPanel(st, ui) {
+    if (!ui.settingsOpen) return '';
+    const cfg = ensureConfig(st);
+    const sc = cfg.searchScope;
+    const books = Array.isArray(ui.lorebooks) ? ui.lorebooks : null;
+    const wbHtml = sc.worldbook
+      ? ('<div class="gd-wb-box"><div class="gd-cfg-head"><small>勾选参与搜索的酒馆世界书（已选 ' + cfg.selectedWorldbooks.length + ' 本）</small>' +
+          '<div style="display:flex;gap:6px"><button type="button" class="gc-btn" id="gd-wb-all">全选</button>' +
+          '<button type="button" class="gc-btn" id="gd-wb-none">清空</button>' +
+          '<button type="button" class="gc-btn" id="gd-wb-reload">' + (ui.loadingBooks ? '拉取中…' : '↻ 拉取') + '</button></div></div>' +
+          '<div class="gd-wb-list">' +
+          (books === null
+            ? '<small>正在拉取酒馆世界书列表…</small>'
+            : (books.length
+              ? books.map((b) => '<label class="gd-wb-chip"><input type="checkbox" data-wb-book="' + esc(b) + '" ' + (cfg.selectedWorldbooks.includes(b) ? 'checked' : '') + '><span>' + esc(b) + '</span></label>').join('')
+              : '<small>未读取到酒馆世界书（请确认已在酒馆中运行或点「↻ 拉取」）</small>')) +
+          '</div></div>')
+      : '';
+    const autoHtml = AUTO_MODES.map(([mKey, mLabel]) => {
+      const a = cfg.autoTriggers[mKey];
+      const chips = TRIGGER_TIMINGS.map((t) => {
+        const active = a.timings.includes(t.id);
+        return '<button type="button" class="gd-timing-chip ' + (active ? 'is-on' : '') + '" data-auto-timing-chip="' + mKey + ':' + t.id + '"' + (a.enabled ? '' : ' disabled') + '>' + (active ? '✓ ' : '') + esc(t.label) + '</button>';
+      }).join('');
+      return '<div class="gd-auto-row"><div class="gd-auto-top"><b>' + esc(mLabel) + '</b>' +
+        '<button type="button" class="gd-scope-btn ' + (a.enabled ? 'is-on' : '') + '" data-auto-toggle="' + mKey + '">' + (a.enabled ? '自动触发：开' : '自动触发：关') + '</button></div>' +
+        '<div class="gd-timing-grid">' + chips + '</div></div>';
+    }).join('');
+    return '<section class="gd-settings" aria-label="发现设置">' +
+      '<div class="gd-cfg-sec"><div class="gd-cfg-head"><strong>1. 搜索范围</strong><small>可多选组合</small></div>' +
+      '<div class="gd-scope-row">' +
+      '<button type="button" class="gd-scope-btn ' + (sc.story ? 'is-on' : '') + '" data-scope="story">正文</button>' +
+      '<button type="button" class="gd-scope-btn ' + (sc.chats ? 'is-on' : '') + '" data-scope="chats">聊天记录</button>' +
+      '<button type="button" class="gd-scope-btn ' + (sc.worldbook ? 'is-on' : '') + '" data-scope="worldbook">世界书</button>' +
+      '</div>' + wbHtml + '</div>' +
+      '<div class="gd-cfg-sec"><div class="gd-cfg-head"><strong>2. 自动触发设置</strong><small>每个栏目均可多选触发时机</small></div>' +
+      '<div class="gd-auto-list">' + autoHtml + '</div></div></section>';
+  }
+
+  function onHostSignal(app, ev) {
+    if (!app || !app.store || !app.ready) return;
+    const st = app.store.getState();
+    const cfg = ensureConfig(st);
+    const ui = getSession(st);
+    const sig = ui.signalState;
+    const snap = app.snapshot || {};
+    const curLoc = String(snap.gardenClock?.location || snap.mvuStatus?.world?.location || '').trim();
+    const curDate = String(snap.gardenClock?.date || snap.worldTime?.date || snap.mvuStatus?.world?.date || '').trim();
+    const locChanged = Boolean(curLoc && sig.lastLocation && curLoc !== sig.lastLocation);
+    const dayChanged = Boolean(curDate && sig.lastDate && curDate !== sig.lastDate);
+    if (curLoc) sig.lastLocation = curLoc;
+    if (curDate) sig.lastDate = curDate;
+    if (ev === 'mvu-updated') sig.floorCount += 1;
+
+    for (const [mKey] of AUTO_MODES) {
+      const a = cfg.autoTriggers[mKey];
+      if (!a || !a.enabled || !Array.isArray(a.timings) || !a.timings.length) continue;
+      let shouldFire = false;
+      if (a.timings.includes('location_change') && locChanged) shouldFire = true;
+      else if (a.timings.includes('new_day') && dayChanged) shouldFire = true;
+      else if (a.timings.includes('after_ai_reply') && ev === 'mvu-updated') shouldFire = true;
+      else if (a.timings.includes('every_3_floors') && ev === 'mvu-updated' && sig.floorCount > 0 && sig.floorCount % 3 === 0) shouldFire = true;
+      if (shouldFire && !ui.busy) {
+        executeDiscovery(app, app.store, st, ui, mKey, true);
+        break;
+      }
+    }
+  }
+
   function render(el,app,addFriend){
     const store=app.store,st=store.getState();
-    if(!sessions.has(st))sessions.set(st,{mode:'nearby',q:'',results:{}});
-    const ui=sessions.get(st),mode=ui.mode,searching=mode==='search';
-    const host=app.bridge.isHostMode?.() && mode!=='encounter';
+    const cfg=ensureConfig(st);
+    const ui=getSession(st),mode=ui.mode,searching=mode==='search';
     const rows=ui.results[mode] || [];
     const disabled=ui.busy?' disabled':'';
     const buttons=Object.entries(modes).map(([key,[name,path]])=>
       '<button data-find="'+key+'" aria-pressed="'+(key===mode)+'"'+disabled+'><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>'+name+'</button>').join('');
-    const cards=rows.map(({p:raw,why},i)=>{
+    const cards=rows.map(({p:raw},i)=>{
       const p=st.profiles[raw.terminalId]||raw,added=st.friends.some(f=>f.terminalId===p.terminalId);
-      return '<article><button class="gd-open" data-person="'+i+'"><img alt="" src="'+esc(S.getActiveAvatar(p))+'"><span><strong>'+esc(p.realName||p.nickname)+'</strong> '+esc(p.nickname!==p.realName?p.nickname:'')+
-        '<small>'+esc([p.identity,p.organization].filter(Boolean).join(' · ')||p.terminalId)+'</small></span></button>'+
-        '<p>'+esc(why)+'</p><footer><button class="gc-btn" data-person="'+i+'">人物档案</button><button class="gc-btn primary" data-'+(added?'chat':'add')+'="'+i+'"'+disabled+'>'+(added?'发消息':'＋ 加好友')+'</button></footer></article>';
+      const displayName = p.nickname || p.realName || '未知用户';
+      const pubIntro = p.bio ? ('“' + p.bio + '”') : (p.description || '该用户暂未填写自我介绍');
+      return '<article><button class="gd-open" data-person="'+i+'"><img alt="" src="'+esc(S.getActiveAvatar(p))+'"><span><strong>'+esc(displayName)+'</strong>'+
+        '<small>'+esc(S.formatIpAndFlower(p))+'</small></span></button>'+
+        '<p>'+esc(pubIntro)+'</p><footer><button class="gc-btn" data-person="'+i+'">人物档案</button><button class="gc-btn primary" data-'+(added?'chat':'add')+'="'+i+'"'+disabled+'>'+(added?'发消息':'＋ 加好友')+'</button></footer></article>';
     }).join('');
     const empty=ui.busy?'查找中…':'无可添加角色，请点击「刷新/搜索」按钮查找。';
     el.innerHTML='<section class="gd-page"><nav aria-label="找人方式">'+buttons+'</nav>'+
       '<div class="gd-results" aria-live="polite">'+
+      renderSettingsPanel(st, ui)+
       (ui.error?'<p role="alert">'+esc(ui.error)+'</p>':'')+
       (cards?'<div class="gd-grid">'+cards+'</div>':'<div class="gd-empty">'+empty+'</div>')+'</div>'+
       '<div class="gd-actions">'+
       (searching?'<input id="gd-q" maxlength="100" aria-label="姓名或事迹" placeholder="输入姓名或事迹" value="'+esc(ui.q)+'"'+disabled+'>':'')+
-      '<button type="button" class="gc-btn primary" id="gd-ref"'+disabled+'>'+(ui.busy?'查找中…':searching?'搜索':'刷新')+'</button></div></section>';
+      '<button type="button" class="gc-btn primary" id="gd-ref"'+disabled+'>'+(ui.busy?'查找中…':searching?'搜索':'刷新')+'</button>'+
+      '<button type="button" class="gc-btn gd-cfg-btn" id="gd-cfg" aria-expanded="'+ui.settingsOpen+'" title="搜索范围与自动触发设置">'+GEAR_SVG+'设置</button></div></section>';
     el.querySelectorAll('[data-find]').forEach(b=>b.onclick=()=>{
       ui.mode=b.dataset.find;ui.error='';app.rerender();
     });
+    const cfgBtn = el.querySelector('#gd-cfg');
+    if (cfgBtn) {
+      cfgBtn.onclick = () => {
+        ui.settingsOpen = !ui.settingsOpen;
+        app.rerender();
+        if (ui.settingsOpen && ui.lorebooks === null) loadLorebooksList(app, st, ui);
+      };
+    }
+    el.querySelectorAll('[data-scope]').forEach((b) => {
+      b.onclick = async () => {
+        const k = b.dataset.scope;
+        cfg.searchScope[k] = !cfg.searchScope[k];
+        await store.saveAll();
+        app.rerender();
+        if (k === 'worldbook' && cfg.searchScope.worldbook && ui.lorebooks === null) loadLorebooksList(app, st, ui);
+      };
+    });
+    el.querySelectorAll('[data-wb-book]').forEach((cb) => {
+      cb.onchange = async () => {
+        const name = cb.dataset.wbBook;
+        if (cb.checked) {
+          if (!cfg.selectedWorldbooks.includes(name)) cfg.selectedWorldbooks.push(name);
+        } else {
+          cfg.selectedWorldbooks = cfg.selectedWorldbooks.filter((x) => x !== name);
+        }
+        await store.saveAll();
+        app.rerender();
+      };
+    });
+    const wbAll = el.querySelector('#gd-wb-all');
+    if (wbAll) wbAll.onclick = async () => { cfg.selectedWorldbooks = (ui.lorebooks || []).slice(); await store.saveAll(); app.rerender(); };
+    const wbNone = el.querySelector('#gd-wb-none');
+    if (wbNone) wbNone.onclick = async () => { cfg.selectedWorldbooks = []; await store.saveAll(); app.rerender(); };
+    const wbRel = el.querySelector('#gd-wb-reload');
+    if (wbRel) wbRel.onclick = () => loadLorebooksList(app, st, ui);
+
+    el.querySelectorAll('[data-auto-toggle]').forEach((b) => {
+      b.onclick = async () => {
+        const mKey = b.dataset.autoToggle;
+        cfg.autoTriggers[mKey].enabled = !cfg.autoTriggers[mKey].enabled;
+        await store.saveAll();
+        app.rerender();
+      };
+    });
+    el.querySelectorAll('[data-auto-timing-chip]').forEach((b) => {
+      b.onclick = async () => {
+        const [mKey, tId] = b.dataset.autoTimingChip.split(':');
+        const list = cfg.autoTriggers[mKey].timings;
+        const idx = list.indexOf(tId);
+        if (idx >= 0) list.splice(idx, 1);
+        else list.push(tId);
+        await store.saveAll();
+        app.rerender();
+      };
+    });
+
     const input=el.querySelector('#gd-q');
     if(input){
       input.oninput=()=>{ui.q=input.value;};
       input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)run();};
     }
     async function run(){
-      if(ui.busy)return;
-      const q=ui.q.trim();
-      if(searching&&!norm(q)){input.focus();return;}
-      ui.error='';ui.busy=true;
-      const current=()=>app.ready&&app.store===store&&store.getState()===st;
-      try{
-        let hits=searching?search(st,q,!host):[];
-        if(host&&!hits.length){
-          delete ui.results[mode];
-          app.rerender();
-          const ctx=await app.ensureGardenContext(true);
-          if(!current())return;
-          if(!ctx || (app.snapshot?.chatId && ctx.chatId!==app.snapshot.chatId))throw Error('当前存档上下文不可用');
-          const messages=prompt(st,ctx,mode,q);
-          const res=await app.bridge.request('api:call',{messages,options:{maxTokens:3000}});
-          if(!current())return;
-          hits=fromResponse(st,mode,window.LPGardenPrompts.parseAIResponse(res?.text));
-          for(const {p} of hits)st.profiles[p.terminalId]=p;
-          await store.saveAll();
-        }else if(!searching)hits=local(st,mode,rows);
-        ui.results[mode]=hits;
-      }catch(err){ui.error=err.message||'查找失败';}
-      finally{ui.busy=false;if(current())app.rerender();}
+      if (searching && !norm(ui.q.trim())) { if (input) input.focus(); return; }
+      await executeDiscovery(app, store, st, ui, mode, false);
     }
     el.querySelector('#gd-ref').onclick=run;
     const grid=el.querySelector('.gd-grid');
@@ -176,12 +448,20 @@
       const d=b.dataset, raw=rows[d.person??d.add??d.chat].p, id=raw.terminalId;
       const p=st.profiles[id] ||= {...raw};
       if(d.person!=null)return app.openSubView('profile:'+id);
-      if(d.chat!=null)return app.openSubView('chat:'+id);
+      if(d.chat!=null){
+        app.openTab('contacts');
+        return app.openSubView('chat:'+id);
+      }
       addFriend(st,p);
       try{await store.saveAll();if(store===app.store)app.showToast('已添加好友 · '+(p.realName||p.nickname));}
       catch(err){app.showToast(err.message);}
       if(store===app.store)app.rerender();
     };
+
+    if (!searching && cfg.autoTriggers[mode]?.enabled && Array.isArray(cfg.autoTriggers[mode]?.timings) && cfg.autoTriggers[mode].timings.includes('open_discover') && !ui.busy && !ui.signalState.autoRan[mode]) {
+      ui.signalState.autoRan[mode] = true;
+      executeDiscovery(app, store, st, ui, mode, true);
+    }
   }
-  window.GardenDiscovery={render,details,search,prompt,fromResponse};
+  window.GardenDiscovery={render,details,search,prompt,fromResponse,onHostSignal,TRIGGER_TIMINGS};
 })();

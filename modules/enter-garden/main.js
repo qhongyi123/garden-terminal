@@ -990,7 +990,7 @@
       id: 'enter-garden',
       name: '进入花园',
       routePrefix: 'eg:',
-      wheel: { id: 'eg:open', name: '进入花园\nGarden', icon: 'worldMap', order: 5, highlight: true },
+      wheel: { id: 'eg:open', name: '进入花园\nGarden', icon: 'gardenGate', order: 10, highlight: true },
       getMeta() { return { kicker: 'GHUD / GARDEN', title: '进入花园', code: 'EGD-01' }; },
       render,
       onLeave: teardown,
