@@ -190,6 +190,82 @@
         try { fn(data); } catch (_) {}
       }
     };
+    const lsGet = (k) => {
+      try { return localStorage.getItem(k); } catch (_) { return memStore.has(k) ? memStore.get(k) : null; }
+    };
+    const lsSet = (k, v) => {
+      const s = String(v == null ? '' : v);
+      try { localStorage.setItem(k, s); } catch (_) { memStore.set(k, s); }
+    };
+    const lsDel = (k) => {
+      try { localStorage.removeItem(k); } catch (_) { memStore.delete(k); }
+    };
+    const lsKeys = (pref) => {
+      const keys = [];
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && /^(?:garden_terminal|garden_forum|garden_mod)_/.test(k) && (!pref || k.startsWith(pref))) keys.push(k);
+        }
+      } catch (_) {
+        for (const k of memStore.keys()) {
+          if (/^(?:garden_terminal|garden_forum|garden_mod)_/.test(k) && (!pref || k.startsWith(pref))) keys.push(k);
+        }
+      }
+      return keys;
+    };
+    const hashPairStr = (str) => {
+      let a = 2166136261, b = 5381;
+      const s = String(str || '');
+      for (let i = 0; i < s.length; i++) {
+        a = Math.imul(a ^ s.charCodeAt(i), 16777619);
+        b = Math.imul(b, 33) ^ s.charCodeAt(i);
+      }
+      return (a >>> 0).toString(16) + '_' + (b >>> 0).toString(16);
+    };
+    const sanitizeLegacyCid = (cid) => String(cid || 'default').replace(/[^a-zA-Z0-9_\-:.]/g, '_').slice(0, 64) || 'default';
+    const sanitizeTerminalCid = (cid) => {
+      const raw = String(cid || 'default');
+      return sanitizeLegacyCid(raw) === raw ? raw : ('cid_' + hashPairStr(raw));
+    };
+    const globalsStorageKey = (cid) => 'garden_mod_vars_v1_' + hashPairStr(String(cid || ''));
+    const collectChatKeys = (targetChatId) => {
+      const cid = String(targetChatId || 'preview-chat');
+      const termPrefix = 'garden_terminal_' + sanitizeTerminalCid(cid) + '_';
+      const forumKey = 'garden_forum_' + sanitizeLegacyCid(cid) + '_data';
+      const globalsKey = globalsStorageKey(cid);
+      const profileKey = 'garden_terminal_global_profile_card';
+      const terminalKeys = lsKeys(termPrefix);
+      return { cid, termPrefix, forumKey, globalsKey, profileKey, terminalKeys };
+    };
+    const summarizeChat = (targetChatId) => {
+      const info = collectChatKeys(targetChatId);
+      let contactsCount = 0, groupsCount = 0, chatLogsCount = 0;
+      for (const k of info.terminalKeys) {
+        const suf = k.slice(info.termPrefix.length);
+        if (suf === 'state') {
+          try {
+            const st = JSON.parse(lsGet(k) || 'null');
+            if (st && Array.isArray(st.friends)) contactsCount = st.friends.length;
+            if (st && Array.isArray(st.groups)) groupsCount = st.groups.length;
+          } catch (_) {}
+        } else if (suf.startsWith('chat_') || suf.startsWith('gchat_')) {
+          chatLogsCount++;
+        }
+      }
+      const hasForum = Boolean(lsGet(info.forumKey));
+      let globalsCount = 0;
+      const rawG = lsGet(info.globalsKey);
+      if (rawG) {
+        try {
+          const doc = JSON.parse(rawG);
+          if (doc && doc.values && typeof doc.values === 'object') globalsCount = Object.keys(doc.values).length;
+        } catch (_) {}
+      }
+      const keysCount = info.terminalKeys.length + (hasForum ? 1 : 0) + (globalsCount > 0 ? 1 : 0);
+      const hasData = contactsCount > 0 || groupsCount > 0 || chatLogsCount > 0 || hasForum || globalsCount > 0;
+      return { chatId: info.cid, hasData, contactsCount, groupsCount, chatLogsCount, hasForum, globalsCount, keysCount };
+    };
     const settings = {
       wallpaper: { type: 'preset', presetId: 'default', value: '' },
       apiProfiles: [{ id: 'default-api', name: '默认接口', provider: 'openai', apiUrl: 'https://api.openai.com/v1/chat/completions', apiKey: '', model: 'gpt-4o-mini', maxTokens: 2048, temperature: 0.7 }],
@@ -538,55 +614,113 @@
           return { ok: true, simulated: true };
         }
         if (method === 'storage:get') {
-          const k = String(p.key || '');
-          try { return { ok: true, value: localStorage.getItem(k) }; } catch (_) { return { ok: true, value: memStore.has(k) ? memStore.get(k) : null }; }
+          return { ok: true, value: lsGet(String(p.key || '')) };
         }
         if (method === 'storage:set') {
-          const k = String(p.key || '');
-          const v = String(p.value == null ? '' : p.value);
-          try { localStorage.setItem(k, v); } catch (_) { memStore.set(k, v); }
+          lsSet(String(p.key || ''), p.value);
           return { ok: true };
         }
         if (method === 'storage:remove') {
-          const k = String(p.key || '');
-          try { localStorage.removeItem(k); } catch (_) { memStore.delete(k); }
+          lsDel(String(p.key || ''));
           return { ok: true };
         }
         if (method === 'storage:listKeys') {
-          const pref = String((p && p.prefix) || '');
-          const keys = [];
-          try {
-            for (let i = 0; i < localStorage.length; i++) {
-              const k = localStorage.key(i);
-              if (k && /^(?:garden_terminal|garden_forum|garden_mod)_/.test(k) && (!pref || k.startsWith(pref))) keys.push(k);
-            }
-          } catch (_) {
-            for (const k of memStore.keys()) {
-              if (/^(?:garden_terminal|garden_forum|garden_mod)_/.test(k) && (!pref || k.startsWith(pref))) keys.push(k);
-            }
-          }
-          return { ok: true, keys };
+          return { ok: true, keys: lsKeys(String((p && p.prefix) || '')) };
         }
         if (method === 'save:getSummary') {
-          return { ok: true, chatId: String((p && p.chatId) || 'preview-chat'), hasData: false, contactsCount: 0, groupsCount: 0, chatLogsCount: 0, hasForum: false, globalsCount: 0, keysCount: 0 };
+          return Object.assign({ ok: true }, summarizeChat(p && p.chatId));
         }
         if (method === 'save:export') {
+          const info = collectChatKeys(p && p.chatId);
+          const terminal = {};
+          for (const k of info.terminalKeys) {
+            const suf = k.slice(info.termPrefix.length);
+            const raw = lsGet(k);
+            if (raw !== null && raw !== undefined) {
+              try { terminal[suf] = JSON.parse(raw); } catch (_) { terminal[suf] = raw; }
+            }
+          }
+          let forum = null;
+          const rawF = lsGet(info.forumKey);
+          if (rawF) { try { forum = JSON.parse(rawF); } catch (_) { forum = null; } }
+          let globals = {};
+          const rawG = lsGet(info.globalsKey);
+          if (rawG) {
+            try {
+              const doc = JSON.parse(rawG);
+              if (doc && doc.values && typeof doc.values === 'object') globals = doc.values;
+            } catch (_) {}
+          }
+          let profileCard = null;
+          if (!p || p.includeProfileCard !== false) {
+            const rawP = lsGet(info.profileKey);
+            if (rawP) { try { profileCard = JSON.parse(rawP); } catch (_) { profileCard = null; } }
+          }
           return {
             ok: true,
             archive: {
               format: 'garden-phone-save-v1',
               version: 1,
               exportedAt: new Date().toISOString(),
-              meta: { sourceChatId: String((p && p.chatId) || 'preview-chat'), label: String((p && p.label) || ''), summary: { hasData: false, contactsCount: 0, groupsCount: 0, chatLogsCount: 0, hasForum: false, globalsCount: 0, keysCount: 0 } },
-              slots: { terminal: {}, forum: null, globals: {}, profileCard: null }
+              meta: {
+                sourceChatId: info.cid,
+                label: String((p && p.label) || '').trim().slice(0, 80),
+                summary: summarizeChat(info.cid)
+              },
+              slots: { terminal, forum, globals, profileCard }
             }
           };
         }
         if (method === 'save:import') {
-          return { ok: true, chatId: String((p && p.targetChatId) || 'preview-chat'), importedKeysCount: 0 };
+          const arc = p && p.archive;
+          if (!arc || typeof arc !== 'object' || arc.format !== 'garden-phone-save-v1' || !arc.slots || typeof arc.slots !== 'object') {
+            return { ok: false, error: '无效的小手机存档文件（格式须为 garden-phone-save-v1）' };
+          }
+          const info = collectChatKeys(p && p.targetChatId);
+          const mode = (p && p.mode === 'merge') ? 'merge' : 'replace';
+          if (mode === 'replace') {
+            for (const k of info.terminalKeys) lsDel(k);
+            lsDel(info.forumKey);
+            lsDel(info.globalsKey);
+          }
+          let written = 0;
+          const termSlots = arc.slots.terminal && typeof arc.slots.terminal === 'object' ? arc.slots.terminal : {};
+          for (const [suf, val] of Object.entries(termSlots)) {
+            if (!/^[a-zA-Z0-9_\-:.]{1,80}$/.test(suf)) continue;
+            lsSet(info.termPrefix + suf, typeof val === 'string' ? val : JSON.stringify(val));
+            written++;
+          }
+          if (arc.slots.forum && typeof arc.slots.forum === 'object') {
+            lsSet(info.forumKey, JSON.stringify(arc.slots.forum));
+            written++;
+          }
+          if (arc.slots.globals && typeof arc.slots.globals === 'object' && Object.keys(arc.slots.globals).length > 0) {
+            let mergedVals = Object.assign({}, arc.slots.globals);
+            if (mode === 'merge') {
+              try {
+                const prevDoc = JSON.parse(lsGet(info.globalsKey) || 'null');
+                if (prevDoc && prevDoc.values && typeof prevDoc.values === 'object') mergedVals = Object.assign({}, prevDoc.values, mergedVals);
+              } catch (_) {}
+            }
+            lsSet(info.globalsKey, JSON.stringify({ version: 1, chatId: info.cid, values: mergedVals }));
+            written++;
+          }
+          if ((!p || p.includeProfileCard !== false) && arc.slots.profileCard && typeof arc.slots.profileCard === 'object') {
+            lsSet(info.profileKey, JSON.stringify(arc.slots.profileCard));
+            written++;
+          }
+          emit('chat-context-changed', { chatId: info.cid });
+          return { ok: true, chatId: info.cid, importedKeysCount: written, summary: summarizeChat(info.cid) };
         }
         if (method === 'save:clearChat') {
-          return { ok: true, chatId: String((p && p.targetChatId) || 'preview-chat'), removedCount: 0 };
+          const info = collectChatKeys(p && p.targetChatId);
+          let removed = 0;
+          for (const k of info.terminalKeys) { lsDel(k); removed++; }
+          if (lsGet(info.forumKey) !== null) { lsDel(info.forumKey); removed++; }
+          if (lsGet(info.globalsKey) !== null) { lsDel(info.globalsKey); removed++; }
+          if (p && p.clearProfileCard === true && lsGet(info.profileKey) !== null) { lsDel(info.profileKey); removed++; }
+          emit('chat-context-changed', { chatId: info.cid });
+          return { ok: true, chatId: info.cid, removedCount: removed, summary: summarizeChat(info.cid) };
         }
         if (method === 'worldbook:syncGardenChat' || method === 'worldbook:deleteGardenChat' || method === 'worldbook:clearGardenChats') {
           return { ok: true, worldbookName: '预览世界书(离线)' };
@@ -785,6 +919,14 @@
       for (const fn of (listeners.get(ev) || []).slice()) {
         try { fn(data); } catch (_) {}
       }
+    }
+
+    if (isFramed && !directChannel) {
+      ['chat-context-changed', 'mvu-updated', 'inspector-updated', 'clock-updated', 'settings-changed', 'wallpaper-changed'].forEach((evName) => {
+        mock.onEvent(evName, (data) => {
+          if (!hostMode) emit(evName, data);
+        });
+      });
     }
 
     if (directChannel && typeof directChannel.addDirectListener === 'function') {

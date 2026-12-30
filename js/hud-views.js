@@ -27,8 +27,21 @@
     } catch (_) {}
   }
 
+  let currentSysTab = 'api';
+
+  function setSystemTab(tab) {
+    if (tab === 'api' || tab === 'theme' || tab === 'save') {
+      currentSysTab = tab;
+    }
+    return currentSysTab;
+  }
+
+  function getSystemTab() {
+    return currentSysTab;
+  }
+
   function renderSystem(body, ctx) {
-    let sysTab = 'api';
+    let sysTab = currentSysTab;
     const s = ctx.snapshot.settings || {};
     const cfg = s.apiConfig || {};
     const routing = s.apiRouting || { mode: 'custom', lightModel: '' };
@@ -87,16 +100,34 @@
 
     function paint() {
       const tabBar = '<div class="ef-sys-tabs" role="tablist" aria-label="系统设置切换">' +
-        '<button type="button" class="ef-sys-tab' + (sysTab === 'api' ? ' is-on' : '') + '" id="v-sys-tab-api">API 配置</button>' +
-        '<button type="button" class="ef-sys-tab' + (sysTab === 'theme' ? ' is-on' : '') + '" id="v-sys-tab-theme">主题选择</button>' +
+        '<button type="button" class="ef-sys-tab' + (sysTab === 'api' ? ' is-on' : '') + '" id="v-sys-tab-api" role="tab">API 配置</button>' +
+        '<button type="button" class="ef-sys-tab' + (sysTab === 'theme' ? ' is-on' : '') + '" id="v-sys-tab-theme" role="tab">主题选择</button>' +
+        '<button type="button" class="ef-sys-tab' + (sysTab === 'save' ? ' is-on' : '') + '" id="v-sys-tab-save" role="tab">存档</button>' +
       '</div>';
 
       if (sysTab === 'theme') {
         body.innerHTML = tabBar + '<div id="v-sys-theme-pane"></div>';
-        byId('v-sys-tab-api').onclick = () => { sysTab = 'api'; paint(); if (routeMode === 'follow-st' && !hostInfo && !hostErr) loadHostStatus(true); };
+        byId('v-sys-tab-api').onclick = () => { sysTab = currentSysTab = 'api'; paint(); if (routeMode === 'follow-st' && !hostInfo && !hostErr) loadHostStatus(true); };
         byId('v-sys-tab-theme').onclick = () => {};
+        byId('v-sys-tab-save').onclick = () => { sysTab = currentSysTab = 'save'; paint(); };
         const pane = byId('v-sys-theme-pane');
         if (pane) renderDisplay(pane, ctx);
+        return;
+      }
+
+      if (sysTab === 'save') {
+        body.innerHTML = tabBar + '<div id="v-sys-save-pane" class="sv-pane"></div>';
+        byId('v-sys-tab-api').onclick = () => { sysTab = currentSysTab = 'api'; paint(); if (routeMode === 'follow-st' && !hostInfo && !hostErr) loadHostStatus(true); };
+        byId('v-sys-tab-theme').onclick = () => { sysTab = currentSysTab = 'theme'; paint(); };
+        byId('v-sys-tab-save').onclick = () => {};
+        const pane = byId('v-sys-save-pane');
+        if (pane) {
+          if (window.LPHudSaveManager && typeof window.LPHudSaveManager.renderTab === 'function') {
+            window.LPHudSaveManager.renderTab(pane, ctx);
+          } else {
+            pane.innerHTML = '<div class="ef-bar-row" data-tag="SAV-01"><span class="ef-bar-lbl">存档模块加载中...</span></div>';
+          }
+        }
         return;
       }
 
@@ -154,7 +185,8 @@
       ].join('');
 
       byId('v-sys-tab-api').onclick = () => {};
-      byId('v-sys-tab-theme').onclick = () => { syncDraftFromDom(); sysTab = 'theme'; paint(); };
+      byId('v-sys-tab-theme').onclick = () => { syncDraftFromDom(); sysTab = currentSysTab = 'theme'; paint(); };
+      byId('v-sys-tab-save').onclick = () => { syncDraftFromDom(); sysTab = currentSysTab = 'save'; paint(); };
 
       byId('v-rt-follow').onclick = async () => {
         syncDraftFromDom();
@@ -1108,8 +1140,8 @@
           '<button type="button" class="ef-act-btn" id="v-open-vw">🧬 打开 写入变量查看器</button>' +
         '</div>',
         '<div class="ef-bar-row" data-tag="SET-07">' +
-          '<span class="ef-bar-lbl">存档管理（导出 / 导入 / 切换检测）</span>' +
-          '<button type="button" class="ef-act-btn" id="v-open-save">💾 打开 存档管理</button>' +
+          '<span class="ef-bar-lbl">存档管理（位于 System → 存档）</span>' +
+          '<button type="button" class="ef-act-btn" id="v-open-save">💾 前往 System → 存档</button>' +
         '</div>',
         '<div class="ef-bar-row" data-tag="SET-08" style="flex-direction:column;align-items:flex-start;gap:4px">' +
           '<span class="ef-bar-lbl">当前状态说明</span>' +
@@ -1220,7 +1252,10 @@
       const saveBtn = document.getElementById('v-open-save');
       if (saveBtn) {
         saveBtn.onclick = () => {
-          if (window.LPHudSaveManager && typeof window.LPHudSaveManager.open === 'function') {
+          setSystemTab('save');
+          if (ctx && typeof ctx.openSection === 'function') {
+            ctx.openSection('system');
+          } else if (window.LPHudSaveManager && typeof window.LPHudSaveManager.open === 'function') {
             window.LPHudSaveManager.open(ctx);
           }
         };
@@ -1239,5 +1274,5 @@
     }
   }
 
-  window.LPHudViews = { renderMode, renderPreset, renderSystem, renderDisplay, renderPrompts, renderSettings, getModeState: loadModeState, esc };
+  window.LPHudViews = { renderMode, renderPreset, renderSystem, renderDisplay, renderPrompts, renderSettings, setSystemTab, getSystemTab, getModeState: loadModeState, esc };
 })();
