@@ -115,8 +115,15 @@
     const TT_ENCODE_MODES = [
       ['zwc', '敏感词断字'],
       ['base64', '转 Base64'],
-      ['zhuyin', '转注音'],
       ['unicode', '转 Unicode']
+    ];
+    const TT_PHONETIC_MODES = [
+      ['zhuyin', '台湾注音'],
+      ['pinyin', '声调拼音'],
+      ['ipa', '国际音标'],
+      ['katakana', '片假名音译'],
+      ['hangul', '韩文谚文'],
+      ['numpinyin', '数字拼音']
     ];
     const TT_LANG_MODES = [
       ['es', '西班牙语'],
@@ -125,22 +132,21 @@
       ['ja', '日语']
     ];
 
+    const renderTtBar = (tag, label, list, cols) => (
+      '<div class="ef-bar-row ef-tt-bar" data-tag="' + tag + '">' +
+        '<span class="ef-bar-lbl ef-tt-lbl">' + label + '</span>' +
+        '<div class="ef-tt-grid is-c' + cols + '">' +
+          list.map(([id, lbl]) => '<button type="button" class="ef-tt-btn' + (ttMode === id ? ' is-on' : '') + '" data-tt-mode="' + id + '">' + lbl + '</button>').join('') +
+        '</div>' +
+      '</div>'
+    );
+
     const ttModePanel = ttEnabled
-      ? ('<div class="ef-tt-panel">' +
-          '<div class="ef-tt-row">' +
-            '<span class="ef-tt-grp">编码/断字</span>' +
-            '<div class="ef-tt-pills">' +
-              TT_ENCODE_MODES.map(([id, lbl]) => '<button type="button" class="ef-tt-pill' + (ttMode === id ? ' is-on' : '') + '" data-tt-mode="' + id + '">' + lbl + '</button>').join('') +
-            '</div>' +
-          '</div>' +
-          '<div class="ef-tt-row">' +
-            '<span class="ef-tt-grp">多语种词</span>' +
-            '<div class="ef-tt-pills">' +
-              TT_LANG_MODES.map(([id, lbl]) => '<button type="button" class="ef-tt-pill' + (ttMode === id ? ' is-on' : '') + '" data-tt-mode="' + id + '">' + lbl + '</button>').join('') +
-            '</div>' +
-          '</div>' +
-          '<div class="ef-tt-hint">发送前自动转换敏感词，AI 返回后自动还原为中文（保护 JSON 键名与模板占位符）。</div>' +
-        '</div>')
+      ? (
+        renderTtBar('TRT-01', '编码/断字', TT_ENCODE_MODES, 3) +
+        renderTtBar('TRT-02', '注音', TT_PHONETIC_MODES, 3) +
+        renderTtBar('TRT-03', '多语种词', TT_LANG_MODES, 4)
+      )
       : '';
 
     const followBar =

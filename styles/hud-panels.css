@@ -1502,34 +1502,48 @@
   background: transparent;
 }
 
-.ef-tt-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px 10px;
-  margin-top: -2px;
-  border-radius: 8px;
-  background: rgba(18, 22, 20, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+.ef-tt-bar {
+  align-items: center;
+  gap: 10px;
+  padding: 16px 12px 9px 14px;
 }
-.ef-tt-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.ef-tt-grp { font-size: 10px; font-weight: 700; color: #9eb0a6; min-width: 56px; flex-shrink: 0; }
-.ef-tt-pills { display: flex; flex-wrap: wrap; gap: 5px; flex: 1; }
-.ef-tt-pill {
-  padding: 3px 9px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.05);
-  color: #cfe0d6;
+.ef-tt-lbl {
+  min-width: 62px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.ef-tt-grid {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.ef-tt-grid.is-c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ef-tt-grid.is-c4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ef-tt-btn {
+  padding: 5px 4px;
+  border: 1px solid rgba(18, 18, 18, 0.35);
+  border-radius: 0;
+  background: #1a1c1b;
+  color: #dce2de;
   font: inherit;
   font-size: 10.5px;
   font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
 }
-.ef-tt-pill:hover { background: rgba(255, 255, 255, 0.12); }
-.ef-tt-pill.is-on {
-  border-color: rgba(16, 224, 143, 0.6);
-  background: rgba(16, 224, 143, 0.2);
-  color: #a8f5d2;
+.ef-tt-btn:hover {
+  background: #282c2a;
+  color: #ffffff;
 }
-.ef-tt-hint { font-size: 10px; color: #8aa093; line-height: 1.4; }
+.ef-tt-btn.is-on {
+  background: var(--ef-accent, #10e08f);
+  border-color: #0b2419;
+  color: #0b1410;
+  font-weight: 800;
+}
