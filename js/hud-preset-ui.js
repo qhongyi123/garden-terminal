@@ -107,6 +107,41 @@
     const followHost = presetSource === 'follow';
     const isNoPreset = presetSource === 'none';
     const protectOutgoing = Boolean(stSettings.protectOutgoingPrompt);
+    const ttState = (stSettings.textTransform && typeof stSettings.textTransform === 'object')
+      ? stSettings.textTransform
+      : { enabled: false, mode: 'zwc' };
+    const ttEnabled = Boolean(ttState.enabled);
+    const ttMode = String(ttState.mode || 'zwc');
+    const TT_ENCODE_MODES = [
+      ['zwc', '敏感词断字'],
+      ['base64', '转 Base64'],
+      ['zhuyin', '转注音'],
+      ['unicode', '转 Unicode']
+    ];
+    const TT_LANG_MODES = [
+      ['es', '西班牙语'],
+      ['de', '德语'],
+      ['fr', '法语'],
+      ['ja', '日语']
+    ];
+
+    const ttModePanel = ttEnabled
+      ? ('<div class="ef-tt-panel">' +
+          '<div class="ef-tt-row">' +
+            '<span class="ef-tt-grp">编码/断字</span>' +
+            '<div class="ef-tt-pills">' +
+              TT_ENCODE_MODES.map(([id, lbl]) => '<button type="button" class="ef-tt-pill' + (ttMode === id ? ' is-on' : '') + '" data-tt-mode="' + id + '">' + lbl + '</button>').join('') +
+            '</div>' +
+          '</div>' +
+          '<div class="ef-tt-row">' +
+            '<span class="ef-tt-grp">多语种词</span>' +
+            '<div class="ef-tt-pills">' +
+              TT_LANG_MODES.map(([id, lbl]) => '<button type="button" class="ef-tt-pill' + (ttMode === id ? ' is-on' : '') + '" data-tt-mode="' + id + '">' + lbl + '</button>').join('') +
+            '</div>' +
+          '</div>' +
+          '<div class="ef-tt-hint">发送前自动转换敏感词，AI 返回后自动还原为中文（保护 JSON 键名与模板占位符）。</div>' +
+        '</div>')
+      : '';
 
     const followBar =
       '<div class="ef-bar-row" data-tag="PRS-FLW">' +
@@ -123,7 +158,15 @@
           '<button type="button" id="ps-grd-off" class="' + (!protectOutgoing ? 'is-on' : '') + '">关闭</button>' +
           '<button type="button" id="ps-grd-on" class="' + (protectOutgoing ? 'is-on' : '') + '">开启</button>' +
         '</div>' +
-      '</div>';
+      '</div>' +
+      '<div class="ef-bar-row" data-tag="PRS-TRT">' +
+        '<span class="ef-bar-lbl" title="小手机内置敏感词转换（发送前转换，返回后自动还原），支持断字、编码与多语种词汇">文本转换</span>' +
+        '<div class="ef-toggle">' +
+          '<button type="button" id="ps-tt-off" class="' + (!ttEnabled ? 'is-on' : '') + '">关闭</button>' +
+          '<button type="button" id="ps-tt-on" class="' + (ttEnabled ? 'is-on' : '') + '">开启</button>' +
+        '</div>' +
+      '</div>' +
+      ttModePanel;
 
     const bindFollowButtons = () => {
       const setSource = async (nextSource) => {
@@ -153,11 +196,32 @@
         }
         renderPresetPanel(body, ctx);
       };
+      const setTextTransform = async (patch, toastMsg) => {
+        const nextTt = Object.assign({ enabled: ttEnabled, mode: ttMode }, patch);
+        if (!ctx.snapshot.settings) ctx.snapshot.settings = {};
+        ctx.snapshot.settings.textTransform = nextTt;
+        await ctx.bridge.request('settings:save', { textTransform: nextTt });
+        if (toastMsg) ctx.showToast(toastMsg);
+        renderPresetPanel(body, ctx);
+      };
       body.querySelector('#ps-flw-on').onclick = () => setSource('follow');
       body.querySelector('#ps-flw-off').onclick = () => setSource('custom');
       body.querySelector('#ps-flw-none').onclick = () => setSource('none');
       body.querySelector('#ps-grd-off').onclick = () => setProtect(false);
       body.querySelector('#ps-grd-on').onclick = () => setProtect(true);
+      body.querySelector('#ps-tt-off').onclick = () => {
+        if (ttEnabled) setTextTransform({ enabled: false }, 'TRANSFORM // 文本转换：已关闭');
+      };
+      body.querySelector('#ps-tt-on').onclick = () => {
+        if (!ttEnabled) setTextTransform({ enabled: true }, 'TRANSFORM // 文本转换：已开启（发送转换 + 返回自动还原）');
+      };
+      body.querySelectorAll('[data-tt-mode]').forEach((btn) => {
+        btn.onclick = () => {
+          const nextMode = btn.getAttribute('data-tt-mode');
+          if (!nextMode || nextMode === ttMode) return;
+          setTextTransform({ enabled: true, mode: nextMode }, 'TRANSFORM // 已切换模式：' + btn.textContent.trim());
+        };
+      });
     };
 
     if (isNoPreset) {

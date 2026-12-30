@@ -275,6 +275,7 @@
       presetFollowHost: false,
       presetSource: 'custom',
       protectOutgoingPrompt: false,
+      textTransform: { enabled: false, mode: 'zwc' },
       system: { clockSource: 'system', mvuTimePath: '世界.时间' },
       presets: (function () { try { const r = localStorage.getItem('lp_preview_presets_v1'); return r ? JSON.parse(r) : []; } catch (_) { return []; } })(),
       activePresetId: (function () { try { return localStorage.getItem('lp_preview_active_preset_v1') || null; } catch (_) { return null; } })()
@@ -777,6 +778,13 @@
           }
           if (p.protectOutgoingPrompt !== undefined) {
             settings.protectOutgoingPrompt = Boolean(p.protectOutgoingPrompt);
+          }
+          if (p.textTransform && typeof p.textTransform === 'object') {
+            const prevTt = settings.textTransform || { enabled: false, mode: 'zwc' };
+            settings.textTransform = {
+              enabled: p.textTransform.enabled !== undefined ? Boolean(p.textTransform.enabled) : Boolean(prevTt.enabled),
+              mode: p.textTransform.mode || prevTt.mode || 'zwc'
+            };
           }
           if (p.system) Object.assign(settings.system, p.system);
           if (Array.isArray(p.presets)) {
