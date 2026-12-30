@@ -273,6 +273,7 @@
       apiConfig: { id: 'default-api', name: '默认接口', provider: 'openai', apiUrl: 'https://api.openai.com/v1/chat/completions', apiKey: '', model: 'gpt-4o-mini', maxTokens: 2048, temperature: 0.7 },
       apiRouting: { mode: 'custom', lightModel: '' },
       presetFollowHost: false,
+      presetSource: 'custom',
       system: { clockSource: 'system', mvuTimePath: '世界.时间' },
       presets: (function () { try { const r = localStorage.getItem('lp_preview_presets_v1'); return r ? JSON.parse(r) : []; } catch (_) { return []; } })(),
       activePresetId: (function () { try { return localStorage.getItem('lp_preview_active_preset_v1') || null; } catch (_) { return null; } })()
@@ -766,7 +767,13 @@
         if (method === 'settings:save') {
           if (p.apiConfig) Object.assign(settings.apiConfig, p.apiConfig);
           if (p.apiRouting) Object.assign(settings.apiRouting, p.apiRouting);
-          if (p.presetFollowHost !== undefined) settings.presetFollowHost = Boolean(p.presetFollowHost);
+          if (p.presetSource === 'none' || p.presetSource === 'follow' || p.presetSource === 'custom') {
+            settings.presetSource = p.presetSource;
+            settings.presetFollowHost = p.presetSource === 'follow';
+          } else if (p.presetFollowHost !== undefined) {
+            settings.presetFollowHost = Boolean(p.presetFollowHost);
+            settings.presetSource = settings.presetFollowHost ? 'follow' : 'custom';
+          }
           if (p.system) Object.assign(settings.system, p.system);
           if (Array.isArray(p.presets)) {
             settings.presets = p.presets;

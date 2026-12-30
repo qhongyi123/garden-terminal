@@ -100,31 +100,54 @@
     const state = await D.ensureBuiltins(ctx);
     const presets = state.presets;
     const activeId = state.activePresetId;
-    const followHost = Boolean(ctx.snapshot && ctx.snapshot.settings && ctx.snapshot.settings.presetFollowHost);
+    const stSettings = (ctx.snapshot && ctx.snapshot.settings) || {};
+    const presetSource = (stSettings.presetSource === 'none' || stSettings.presetSource === 'follow' || stSettings.presetSource === 'custom')
+      ? stSettings.presetSource
+      : (stSettings.presetFollowHost ? 'follow' : 'custom');
+    const followHost = presetSource === 'follow';
+    const isNoPreset = presetSource === 'none';
 
     const followBar =
       '<div class="ef-bar-row" data-tag="PRS-FLW">' +
         '<span class="ef-bar-lbl">预设来源</span>' +
         '<div class="ef-toggle">' +
           '<button type="button" id="ps-flw-on" class="' + (followHost ? 'is-on' : '') + '">跟随酒馆</button>' +
-          '<button type="button" id="ps-flw-off" class="' + (!followHost ? 'is-on' : '') + '">独立预设</button>' +
+          '<button type="button" id="ps-flw-off" class="' + (presetSource === 'custom' ? 'is-on' : '') + '">独立预设</button>' +
+          '<button type="button" id="ps-flw-none" class="' + (isNoPreset ? 'is-on' : '') + '">无预设</button>' +
         '</div>' +
       '</div>';
 
     const bindFollowButtons = () => {
-      const setFollow = async (nextVal) => {
-        const changed = nextVal !== followHost;
+      const setSource = async (nextSource) => {
+        const changed = nextSource !== presetSource;
+        const nextFollow = nextSource === 'follow';
         if (!ctx.snapshot.settings) ctx.snapshot.settings = {};
-        ctx.snapshot.settings.presetFollowHost = nextVal;
+        ctx.snapshot.settings.presetSource = nextSource;
+        ctx.snapshot.settings.presetFollowHost = nextFollow;
         if (changed) {
-          await ctx.bridge.request('settings:save', { presetFollowHost: nextVal });
-          ctx.showToast(nextVal ? 'PRESET // 已切换为：跟随酒馆当前预设' : 'PRESET // 已切换为：终端独立预设库');
+          await ctx.bridge.request('settings:save', { presetSource: nextSource, presetFollowHost: nextFollow });
+          const toastMap = {
+            follow: 'PRESET // 已切换为：跟随酒馆当前预设',
+            custom: 'PRESET // 已切换为：终端独立预设库',
+            none: 'PRESET // 已切换为：无预设（仅发 APP 自身提示词）'
+          };
+          ctx.showToast(toastMap[nextSource] || 'PRESET // 已更新预设来源');
         }
         renderPresetPanel(body, ctx);
       };
-      body.querySelector('#ps-flw-on').onclick = () => setFollow(true);
-      body.querySelector('#ps-flw-off').onclick = () => setFollow(false);
+      body.querySelector('#ps-flw-on').onclick = () => setSource('follow');
+      body.querySelector('#ps-flw-off').onclick = () => setSource('custom');
+      body.querySelector('#ps-flw-none').onclick = () => setSource('none');
     };
+
+    if (isNoPreset) {
+      body.innerHTML = [
+        followBar,
+        '<div class="ef-bar-row" data-tag="ST-PS0"><span class="ef-bar-lbl">当前状态</span><span class="ef-bar-lbl" style="opacity:0.88">已关闭预设（仅发送各 APP 自身提示词）</span></div>'
+      ].join('');
+      bindFollowButtons();
+      return;
+    }
 
     if (followHost) {
       let hostInfo = null;

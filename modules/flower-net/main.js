@@ -33,6 +33,7 @@
     storyId: null,
     modal: null,
     refreshing: false,
+    refreshError: null,
     shareTarget: null,
     quoteNote: '',
     detailPostId: null,
@@ -179,6 +180,19 @@
         '</nav>' +
         '<main class="fn-stage' + (isTide ? ' is-tide-shell' : '') + (isBlogSplit ? ' is-home-split' : '') + (isForumTab ? ' is-gf-host' : '') + '">' + bodyHtml + '</main>' +
       '</div>' +
+      (ui.refreshError && isTide
+        ? ('<div class="fn-err-pop" role="alert" aria-live="polite">' +
+            '<div class="fn-err-pop-hd">' +
+              '<span class="fn-err-pop-title">⚠️ 刷新动态失败</span>' +
+              '<button type="button" class="fn-err-pop-x" data-fn="err:close" aria-label="关闭提示">×</button>' +
+            '</div>' +
+            '<div class="fn-err-pop-msg">' + esc(ui.refreshError.msg || '请求失败，请检查提示词或重试') + '</div>' +
+            '<div class="fn-err-pop-acts">' +
+              '<button type="button" class="fn-err-btn is-primary" data-fn="err:retry">重试</button>' +
+              '<button type="button" class="fn-err-btn" data-fn="err:prompts">查看提示词</button>' +
+            '</div>' +
+          '</div>')
+        : '') +
       V().renderOverlay(state, ui);
 
     if (isForumTab) {
@@ -224,6 +238,7 @@
 
   async function refreshFeed() {
     if (ui.refreshing || !state) return;
+    ui.refreshError = null;
     const P = window.LPFlowerNetPrompts;
     if (!P) { toast('花潮 // 提示词模块未加载'); return; }
     if (!hudCtxRef?.bridge?.request) { toast('花潮 // 当前环境未连接 API 通道'); return; }
@@ -367,6 +382,7 @@
       toast('花潮 // 已为「' + regionName + '区」刷新 ' + created.length + ' 条新动态' + (trendsUpdated ? '（并同步更新实时热搜）' : ''));
     } catch (err) {
       const msg = (err && err.message) || '刷新动态失败';
+      ui.refreshError = { msg, at: Date.now() };
       toast('花潮 // 刷新动态失败：' + msg);
     } finally {
       ui.refreshing = false;
@@ -382,6 +398,29 @@
     const parts = act.split(':');
     const cmd = parts[0], a = parts[1], b = parts[2];
 
+    if (cmd === 'err') {
+      if (a === 'close') { ui.refreshError = null; paint(); return; }
+      if (a === 'retry') { ui.refreshError = null; refreshFeed(); return; }
+      if (a === 'prompts') {
+        const prevTab = ui.tab, prevSub = ui.tideSub, prevAuthor = ui.viewingAuthor;
+        ui.refreshError = null;
+        if (hudCtxRef && typeof hudCtxRef.openPromptInspector === 'function') {
+          hudCtxRef.openPromptInspector({
+            label: '花之网',
+            route: 'fn:open',
+            onReturn: () => {
+              ui.tab = prevTab;
+              ui.tideSub = prevSub;
+              ui.viewingAuthor = prevAuthor;
+              paint();
+            }
+          });
+        } else if (hudCtxRef && typeof hudCtxRef.openSection === 'function') {
+          hudCtxRef.openSection('prompts');
+        }
+        return;
+      }
+    }
     if (cmd === 'author') {
       if (a === 'close') { ui.viewingAuthor = null; paint(); return; }
       if (a === 'tab-close') {
@@ -794,6 +833,7 @@
     else if (target === 'video-modal' || target === 'watch') { ui.tab = 'home'; openVideo(state.videos[0]?.id, ''); return; }
     else if (target === 'ledger') { ui.tab = 'me'; ui.meTab = 'ledger'; }
     else if (target === 'me') { ui.tab = 'me'; ui.meTab = 'works'; }
+    else if (target === 'forum') { ui.tab = 'forum'; }
     else if (target === 'ranking' || target === 'home') { ui.tab = target; }
     else { ui.tab = 'home'; }
     paint();

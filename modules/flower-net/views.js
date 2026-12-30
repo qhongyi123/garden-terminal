@@ -221,6 +221,7 @@
 
   function renderAuthorTabBar(ui) {
     const tabs = Array.isArray(ui.authorTabs) ? ui.authorTabs : [];
+    if (!tabs.length) return '';
     return '<div class="fn-author-tabs" role="tablist" aria-label="花潮与作者页面切换">' +
       '<button type="button" class="fn-atab' + (!ui.viewingAuthor ? ' is-on' : '') + '" data-fn="author:close"><span>花潮</span></button>' +
       tabs.map((nm) => (

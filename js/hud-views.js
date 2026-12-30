@@ -625,6 +625,7 @@
     const traces = (snap.apiCalls || []).slice(0, isWide ? 40 : 15);
     const errCount = (snap.consoleLogs || allLogs).filter((l) => l && l.type === 'error').length;
 
+    const retTarget = (typeof ctx.getPromptReturnTarget === 'function') ? ctx.getPromptReturnTarget() : null;
     const topBar = '<div class="pv-head">' +
       '<div class="pv-tabs">' +
         '<button type="button" class="pv-tab' + (!isLogs ? ' is-active' : '') + '" data-pv-tab="prompts">提示词' +
@@ -633,6 +634,7 @@
           (errCount ? '<span class="pv-badge">' + errCount + '</span>' : '') + '</button>' +
       '</div>' +
       '<div class="pv-head-acts">' +
+        (retTarget ? '<button type="button" class="pv-mini is-return" data-pv-return="1">← 返回' + esc(retTarget.label || '原界面') + '</button>' : '') +
         (isWide
           ? '<button type="button" class="pv-mini" data-pv-close="1">关闭</button>'
           : '<button type="button" class="pv-mini" data-pv-wide="1" title="宽屏展开查看完整提示词">⤢ 宽屏</button>') +
@@ -708,6 +710,19 @@
         });
       }
       container.scrollTop = prevScrollTop;
+    }
+
+    if (!isLogs && typeof ctx.consumePromptAutoExpand === 'function' && ctx.consumePromptAutoExpand()) {
+      const firstCard = container.querySelector('details.pv-card');
+      if (firstCard) firstCard.open = true;
+    }
+
+    const retBtn = container.querySelector('[data-pv-return]');
+    if (retBtn && typeof ctx.returnFromPromptInspector === 'function') {
+      retBtn.onclick = () => {
+        if (isWide && typeof onClose === 'function') onClose();
+        ctx.returnFromPromptInspector();
+      };
     }
 
     container.querySelectorAll('[data-pv-tab]').forEach((b) => {

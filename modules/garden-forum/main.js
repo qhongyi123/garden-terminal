@@ -351,6 +351,7 @@
         return;
       }
       app.busy = true;
+      app.refreshError = null;
       app.rerender();
       try {
         if (window.LPHudPresetData) await window.LPHudPresetData.ensureBuiltins(currentHudCtx);
@@ -376,7 +377,9 @@
         await app.save();
         app.showToast('FORUM // ' + fi.forumName + ' 四板块已刷新');
       } catch (err) {
-        app.showToast('FORUM // ' + ((err && err.message) || '刷新失败'));
+        const msg = (err && err.message) || '刷新失败';
+        app.refreshError = { msg, at: Date.now() };
+        app.showToast('FORUM // ' + msg);
       } finally {
         app.busy = false;
         app.rerender();
@@ -537,9 +540,24 @@
         '</section>' +
       '</div>';
 
+    const errPopHtml = app.refreshError
+      ? ('<div class="gf-err-pop" role="alert" aria-live="polite">' +
+          '<div class="gf-err-pop-hd">' +
+            '<span class="gf-err-pop-title">⚠️ 刷新论坛失败</span>' +
+            '<button type="button" class="gf-err-pop-x" data-gf-err="close" aria-label="关闭提示">×</button>' +
+          '</div>' +
+          '<div class="gf-err-pop-msg">' + esc(app.refreshError.msg || '请求失败，请检查提示词或重试') + '</div>' +
+          '<div class="gf-err-pop-acts">' +
+            '<button type="button" class="gf-err-btn is-primary" data-gf-err="retry">重试</button>' +
+            '<button type="button" class="gf-err-btn" data-gf-err="prompts">查看提示词</button>' +
+          '</div>' +
+        '</div>')
+      : '';
+
     host.innerHTML = isEmbedded
       ? ('<div class="gf-shell is-embedded" data-orientation="' + orient + '" style="' + styleVars + '">' +
           embedBodyHtml +
+          errPopHtml +
           '<div id="gf-modal-slot"></div>' +
         '</div>')
       : ('<div class="gf-shell" data-orientation="' + orient + '" style="' + styleVars + '">' +
@@ -587,6 +605,7 @@
             '</section>' +
           '</main>' +
         '</div>' +
+        errPopHtml +
         '<div id="gf-modal-slot"></div>' +
       '</div>');
 
@@ -622,6 +641,33 @@
     });
     const refBtn = host.querySelector('#gf-ref');
     if (refBtn) refBtn.onclick = () => app.refreshAll();
+    host.querySelectorAll('[data-gf-err]').forEach((btn) => {
+      btn.onclick = () => {
+        const act = btn.getAttribute('data-gf-err');
+        if (act === 'close') { app.refreshError = null; paint(); return; }
+        if (act === 'retry') { app.refreshError = null; app.refreshAll(); return; }
+        if (act === 'prompts') {
+          app.refreshError = null;
+          if (currentHudCtx && typeof currentHudCtx.openPromptInspector === 'function') {
+            if (isEmbedded) {
+              currentHudCtx.openPromptInspector({
+                label: '花之网',
+                route: 'fn:open',
+                onReturn: () => {
+                  if (window.LPFlowerNet && typeof window.LPFlowerNet.jumpTo === 'function') {
+                    window.LPFlowerNet.jumpTo('forum');
+                  }
+                }
+              });
+            } else {
+              currentHudCtx.openPromptInspector({ label: '论坛', route: 'gf:open' });
+            }
+          } else if (currentHudCtx && typeof currentHudCtx.openSection === 'function') {
+            currentHudCtx.openSection('prompts');
+          }
+        }
+      };
+    });
     host.querySelectorAll('[data-embed-fold]').forEach((btn) => {
       btn.onclick = () => {
         const k = btn.getAttribute('data-embed-fold');

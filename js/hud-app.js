@@ -14,6 +14,8 @@
   const uiPrefs = { accent: 'garden-emerald', parallax: true, slant: true };
   let activeSection = 'home';
   let activeModuleId = null;
+  let promptReturnTarget = null;
+  let promptAutoExpandFirst = false;
   let snapshot = { clock: '16:08', characterName: 'Garden Operator', settings: {}, apps: [], inspector: { apiCalls: [], filteredLogs: [], apiCount: 0, errorCount: 0 } };
 
   const madonnaInbox = (() => {
@@ -557,6 +559,53 @@
     }
   }
 
+  function openPromptInspector(opts) {
+    const o = (opts && typeof opts === 'object') ? opts : {};
+    const mode = o.mode === 'logs' ? 'logs' : 'prompts';
+    promptReturnTarget = {
+      label: String(o.label || '原界面'),
+      route: String(o.route || activeSection || 'home'),
+      onReturn: typeof o.onReturn === 'function' ? o.onReturn : null
+    };
+    promptAutoExpandFirst = o.autoExpandLatest !== false;
+    openSection(mode);
+    if (bridge && typeof bridge.request === 'function') {
+      bridge.request('inspector:get', {}).then((ins) => {
+        if (ins && (activeSection === 'prompts' || activeSection === 'logs')) {
+          snapshot.inspector = ins;
+          syncHudMeta();
+          promptAutoExpandFirst = o.autoExpandLatest !== false;
+          views.renderPrompts(byId('ef-center-body'), Object.assign(buildCtx(), { preserveScroll: true }), activeSection);
+        }
+      }).catch(() => {});
+    }
+  }
+
+  function getPromptReturnTarget() {
+    return promptReturnTarget;
+  }
+
+  function returnFromPromptInspector() {
+    const target = promptReturnTarget;
+    promptReturnTarget = null;
+    promptAutoExpandFirst = false;
+    if (!target) {
+      openSection('home');
+      return;
+    }
+    const route = target.route || 'home';
+    openSection(route);
+    if (typeof target.onReturn === 'function') {
+      try { target.onReturn(); } catch (_) {}
+    }
+  }
+
+  function consumePromptAutoExpand() {
+    if (!promptAutoExpandFirst) return false;
+    promptAutoExpandFirst = false;
+    return true;
+  }
+
   function buildCtx() {
     return {
       bridge,
@@ -573,11 +622,19 @@
       setParallaxLocked,
       setSlant,
       openSection,
-      syncHudMeta
+      syncHudMeta,
+      openPromptInspector,
+      getPromptReturnTarget,
+      returnFromPromptInspector,
+      consumePromptAutoExpand
     };
   }
 
   function openSection(sec) {
+    if (sec !== 'prompts' && sec !== 'logs') {
+      promptReturnTarget = null;
+      promptAutoExpandFirst = false;
+    }
     const prevMod = activeModuleId && modules ? modules.get(activeModuleId) : null;
     const match = modules ? modules.resolveRoute(sec) : null;
     const nextMod = match ? match.mod : null;
