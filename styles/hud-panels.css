@@ -1507,6 +1507,9 @@
   gap: 10px;
   padding: 16px 12px 9px 14px;
 }
+.ef-tt-bar:hover {
+  transform: rotate(var(--ef-slant));
+}
 .ef-tt-lbl {
   min-width: 62px;
   flex-shrink: 0;

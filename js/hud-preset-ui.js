@@ -94,10 +94,14 @@
     renderForm();
   }
 
+  let presetRenderSeq = 0;
+
   async function renderPresetPanel(body, ctx) {
+    const mySeq = ++presetRenderSeq;
     const D = window.LPHudPresetData;
     if (!D) return;
     const state = await D.ensureBuiltins(ctx);
+    if (mySeq !== presetRenderSeq) return;
     const presets = state.presets;
     const activeId = state.activePresetId;
     const stSettings = (ctx.snapshot && ctx.snapshot.settings) || {};
@@ -203,10 +207,26 @@
         renderPresetPanel(body, ctx);
       };
       const setTextTransform = async (patch, toastMsg) => {
-        const nextTt = Object.assign({ enabled: ttEnabled, mode: ttMode }, patch);
+        const curTt = (ctx.snapshot && ctx.snapshot.settings && ctx.snapshot.settings.textTransform) || { enabled: ttEnabled, mode: ttMode };
+        const nextTt = Object.assign({ enabled: Boolean(curTt.enabled), mode: curTt.mode || 'zwc' }, patch);
         if (!ctx.snapshot.settings) ctx.snapshot.settings = {};
         ctx.snapshot.settings.textTransform = nextTt;
+        // 立刻更新按钮高亮，避免等待 RPC 期间画面闪回旧态
+        body.querySelectorAll('[data-tt-mode]').forEach((b) => {
+          b.classList.toggle('is-on', b.getAttribute('data-tt-mode') === nextTt.mode);
+        });
         await ctx.bridge.request('settings:save', { textTransform: nextTt });
+        // 兼容检查：若宿主仍是旧版远程HUD壳未识别该 mode，保持前端选中并提醒重导最新壳
+        try {
+          const latest = await ctx.bridge.request('settings:get', {});
+          const savedMode = latest && latest.textTransform && latest.textTransform.mode;
+          if (latest && (!latest.textTransform || (nextTt.enabled && savedMode !== nextTt.mode))) {
+            ctx.snapshot.settings.textTransform = nextTt;
+            ctx.showToast('TRANSFORM // 当前酒馆远程HUD壳版本较旧，请重导最新远程HUD壳以生效「' + (patch.mode || nextTt.mode) + '」');
+            renderPresetPanel(body, ctx);
+            return;
+          }
+        } catch (_) {}
         if (toastMsg) ctx.showToast(toastMsg);
         renderPresetPanel(body, ctx);
       };
@@ -248,6 +268,7 @@
         const msg = (err && err.message) || '';
         hostErr = /未知 RPC/.test(msg) ? '请更新酒馆里的远程HUD壳脚本' : (msg || '读取酒馆预设失败');
       }
+      if (mySeq !== presetRenderSeq) return;
       const pName = hostErr
         ? hostErr
         : ((hostInfo && hostInfo.presetName)
