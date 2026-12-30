@@ -164,4 +164,9 @@
 .mg-track .mg-order footer:first-child{margin:0}
 .mg-track .mg-order p{margin:5px 0}
 .mg-track .mg-order .mg-go{margin:0;flex:none}
+.mg-order-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mg-event-banner{margin:0 0 10px;padding:10px 13px;border-radius:12px;background:#fff4d4;border:1px solid #f5cf72;color:#6c3b07;font-size:12.5px;font-weight:700;line-height:1.5}
+.mg-event-banner.is-done{background:#e7f7ee;border-color:#9bd7b6;color:#1b633c}
+.mg-event-banner.is-overdue{background:#ffece6;border-color:#f5a48e;color:#a82e12}
+.mg-event-banner.is-cancel{background:#f3ede6;border-color:#dfd1c2;color:#7a624f}
 @container(max-width:350px){.mg-progress span{font-size:11px}.mg-progress{padding:6px;gap:2px}}

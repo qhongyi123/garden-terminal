@@ -317,19 +317,46 @@
         inviteTimer = setTimeout(async () => {
           inviteTimer = null;
           if (!state) return;
+          const worldDate = String(hudCtxRef?.snapshot?.mvuStatus?.world?.date || '').trim();
+          const resolvePollenSlot = (wStr, rawSlot) => {
+            const raw = String(rawSlot || '').trim();
+            if (!raw) return '今晚';
+            const dtRe = /(\d{3,4})\s*[-/年.]\s*(\d{1,2})\s*[-/月.]\s*(\d{1,2})(?:[^\d]+(\d{1,2})\s*[:：时点]\s*(\d{1,2}))?/;
+            if (dtRe.test(raw)) return raw;
+            const wm = wStr.match(dtRe);
+            if (!wm) return raw;
+            const y = Number(wm[1]), mo = Number(wm[2]), da = Number(wm[3]);
+            const curH = wm[4] !== undefined ? Number(wm[4]) : 12;
+            const tm = raw.match(/(\d{1,2})\s*[:：]\s*(\d{2})/);
+            const hh = tm ? Number(tm[1]) : 20, mm = tm ? Number(tm[2]) : 0;
+            let off = 0;
+            if (/后天|后日/.test(raw)) off = 2;
+            else if (/明天|明日|明晚|次日/.test(raw)) off = 1;
+            else if (/周末/.test(raw)) {
+              const dow = new Date(Date.UTC(y, mo - 1, da)).getUTCDay();
+              off = dow === 6 ? 0 : (6 - dow);
+            } else if (/今晚|今日|今天/.test(raw)) {
+              off = (hh < 5 && curH >= 18) ? 1 : 0;
+            }
+            const d = new Date(Date.UTC(y, mo - 1, da + off, hh, mm));
+            const p2 = (n) => String(n).padStart(2, '0');
+            return d.getUTCFullYear() + '/' + p2(d.getUTCMonth() + 1) + '/' + p2(d.getUTCDate()) + ' ' + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) + '（' + raw + '）';
+          };
+          const resolvedTime = resolvePollenSlot(worldDate, iv.time || '今晚');
           iv.status = '已确认赴约';
-          state.dates.unshift({ id: dateId, personId: ch.id, venue: iv.venue, time: iv.time, boundary: iv.boundary, note: iv.note, status: '已确认赴约' });
+          state.dates.unshift({ id: dateId, personId: ch.id, venue: iv.venue, time: resolvedTime, boundary: iv.boundary, note: iv.note, status: '已确认赴约', eventSynced: true });
           const partnerName = D().displayName(byId(ch.id), ch);
-          hudCtxRef?.bridge?.request?.('mvu:upsertPhoneEvent', {
+          const evRes = await hudCtxRef?.bridge?.request?.('mvu:upsertPhoneEvent', {
             id: dateId,
             类型: '花粉约见',
             来源: '花粉',
-            触发时机: iv.time || '今晚',
+            触发时机: resolvedTime,
             地点: iv.venue || '永不凋谢的乐园',
             对象: partnerName,
             摘要: '边界默契：' + (iv.boundary || '尊重安全词') + (iv.note ? '；备注：' + iv.note : ''),
             状态: '待触发'
-          }).catch(() => {});
+          }).catch(() => null);
+          if (evRes && evRes.mvuStatus && hudCtxRef?.snapshot) hudCtxRef.snapshot.mvuStatus = evRes.mvuStatus;
           ch.messages.push({ id: 'mivok-' + Date.now().toString(36), from: 'them', text: '好呀！我已确认赴约「' + iv.venue + '」，已同步进你的乐园行程单啦~' });
           await save(); toast('对方已确认约见并同步至终端变量！'); paint();
         }, 550);
@@ -487,7 +514,41 @@
       wheel: { id: 'pd:open', name: '花粉\nPollen', icon: 'pollenHeart', order: 60 },
       getMeta() { return { kicker: 'GHUD / POLLEN', title: '花粉', code: 'PLN-01' }; },
       render,
-      onEvent(ev) { if (ev === 'shared-state:worldRegion' && portalEl) paint(); },
+      onEvent(ev, data, ctx) {
+        if (ev === 'shared-state:worldRegion' && portalEl) paint();
+        if (ev === 'mvu-updated' && data && ctx?.globals) {
+          if (ctx.snapshot) ctx.snapshot.mvuStatus = data;
+          const saved = D().loadState(ctx);
+          const pendingMap = (data.phone && data.phone.待触发事件) || {};
+          const recentList = (data.phone && Array.isArray(data.phone.近期动态)) ? data.phone.近期动态 : [];
+          if (saved && Array.isArray(saved.dates)) {
+            let dirty = false;
+            saved.dates.forEach((d) => {
+              if (!d || !d.id || !d.eventSynced) return;
+              if (d.status === '已完成' || d.status === '已取消' || d.status === '已失效') return;
+              const entry = pendingMap[d.id];
+              if (!entry) {
+                const snippet = String(d.venue || '').slice(0, 8);
+                const isCancel = recentList.some((ln) => ln.includes('[已取消]') && (!snippet || ln.includes(snippet)));
+                const isExp = recentList.some((ln) => ln.includes('[已过期]') && (!snippet || ln.includes(snippet)));
+                d.status = isCancel ? '已取消' : (isExp ? '已失效' : '已完成');
+                dirty = true;
+              } else if (entry.状态 === '已完结') {
+                d.status = '已完成';
+                dirty = true;
+              } else if (entry.状态 === '已取消') {
+                d.status = '已取消';
+                dirty = true;
+              }
+            });
+            if (dirty) {
+              D().saveState(ctx, saved);
+              if (state) state = saved;
+              if (portalEl) paint();
+            }
+          }
+        }
+      },
       onLeave: teardown,
       destroy: teardown
     });

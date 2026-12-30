@@ -32,32 +32,32 @@
   const BUILTIN_APP_CONTRACTS = [
     {
       id: 'miel-go', app: '🍱 蜜露速递 (miel-go)', file: 'web-hud/modules/miel-go/main.js',
-      target: 'stat_data.小手机.待触发事件[id] + stat_data.经济.花园币 + ctx.globals["mielGo.v1"]',
+      target: 'stat_data.小手机.待触发事件[id] + stat_data.经济.花园币 + stat_data.小手机.近期动态(仅玩家可见)',
       rpc: 'mvu:adjustEconomy / mvu:upsertPhoneEvent',
       triggers: [
-        '下单结算：先调 mvu:adjustEconomy 实时扣除花园币（余额不足拦截），再写入 类型="外卖配送"、来源="蜜露速递"、状态="待触发"',
-        '三楼预约：写入 类型="服务预约"、来源="蜜露之馆三楼"、状态="待触发"，含人数与备注',
-        '确认收货 / 取消预约：原地更新 状态="已完结" 或 状态="已取消"',
-        '反向回写：监听 mvu-updated，若 AI 在正文中将该事件状态改为「已完结」，自动把订单标为已送达'
+        '下单结算：先调 mvu:adjustEconomy 实时扣除花园币（余额不足拦截），再按世界时间 + 随机 20~40 分钟生成精确预计送达时刻，写入 类型="外卖配送"、状态="待触发"',
+        '三楼预约：自动将相对时段折算为 YYYY/MM/DD HH:MM 写入 类型="服务预约"、状态="待触发"',
+        '确认收货 / 取消订单 / AI 完结：自动归档至 近期动态（仅玩家状态栏可见）并从 待触发事件 删除，逾期超过 3 天自动失效清理',
+        '反向回写：监听 mvu-updated，若事件被 AI remove 或归档清理，自动同步本地订单为已送达/已取消/已失效'
       ]
     },
     {
       id: 'pollen-date', app: '🌸 花粉 (pollen-date)', file: 'web-hud/modules/pollen-date/main.js',
-      target: 'stat_data.小手机.持续状态.花粉邀约信号 + 待触发事件[dateId] + ctx.globals["pollenDate.v1"]',
+      target: 'stat_data.小手机.持续状态.花粉邀约信号 + 待触发事件[dateId] + ctx.globals["pollenDate.v2"]',
       rpc: 'mvu:updatePhoneState / mvu:upsertPhoneEvent',
       triggers: [
-        '发布/撤回今晚邀约信号：写入 持续状态.花粉邀约信号（撤回时写回 "无"）',
-        '对方确认赴约：写入 待触发事件[dateId]，类型="花粉约见"、来源="花粉"、状态="待触发"',
-        '取消约见：更新 待触发事件[dateId].状态="已取消"'
+        '发布/撤回今晚邀约信号：写入 持续状态.花粉邀约信号（撤回或过夜后写回 "无"）',
+        '对方确认赴约：将时段折算为 YYYY/MM/DD HH:MM 写入 待触发事件[dateId]，类型="花粉约见"、状态="待触发"',
+        '取消约见 / AI 完结：自动移出 待触发事件 并归档至仅玩家可见的 近期动态，逾期超过 3 天自动清理'
       ]
     },
     {
       id: 'flower-net', app: '🌷 花之网 (flower-net)', file: 'web-hud/modules/flower-net/main.js',
-      target: 'stat_data.小手机.近期动态 + 持续状态.花之网热度 + ctx.globals["flowerNet.v2"]',
+      target: 'stat_data.小手机.近期动态(仅玩家可见) + 持续状态.花之网热度 + ctx.globals["flowerNet.v2"]',
       rpc: 'mvu:updatePhoneState',
       triggers: [
-        '快捷发帖 / 完整发布图文或视频：写入 recentPost 推入 近期动态（最多保留最新 12 条，单条≤140字，与状态栏日志共享）',
-        '同步更新 持续状态.花之网热度（含当前粉丝数与活跃描述）',
+        '快捷发帖 / 完整发布图文或视频：写入 recentPost 推入 近期动态（最多保留最新 12 条，仅玩家状态栏可见、不注入 AI）',
+        '同步更新 持续状态.花之网热度（含当前粉丝数与活跃描述，供 AI 承接舆论反响）',
         '全量帖子/粉丝/评论持久化在 ctx.globals["flowerNet.v2"]'
       ]
     },

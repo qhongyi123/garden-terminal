@@ -479,9 +479,38 @@
           if (!mockMvuStatus.phone) {
             mockMvuStatus.phone = { 待触发事件: {}, 持续状态: { 花粉邀约信号: '无', 花之网热度: '无' }, 近期动态: [] };
           }
+          const parseDt = (str, isNow) => {
+            const m = String(str || '').trim().match(/(\d{3,4})\s*[-/年.]\s*(\d{1,2})\s*[-/月.]\s*(\d{1,2})(?:[^\d]+(\d{1,2})\s*[:：时点]\s*(\d{1,2}))?/);
+            if (!m) return null;
+            return { dayNum: Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86400000) };
+          };
+          const pushArc = (tag, k, ev, suffix) => {
+            const line = ('[' + tag + '] ' + ((ev && ev.来源) || '小手机') + '·' + ((ev && ev.类型) || '日程') + '：' + String((ev && ev.摘要) || k).slice(0, 72) + (suffix ? ('（' + suffix + '）') : '')).slice(0, 140);
+            mockMvuStatus.phone.近期动态 = [line].concat((mockMvuStatus.phone.近期动态 || []).filter((x) => x !== line)).slice(0, 12);
+          };
           const key = String((p && (p.id || p.key || p.title)) || ('evt_' + Date.now()));
-          if (p && p.remove) delete mockMvuStatus.phone.待触发事件[key];
-          else mockMvuStatus.phone.待触发事件[key] = Object.assign({ 类型: '其他日程', 来源: '小手机', 触发时机: '稍后', 地点: '未知', 对象: '无', 摘要: '', 状态: '待触发' }, p || {});
+          if (p && p.remove) {
+            delete mockMvuStatus.phone.待触发事件[key];
+          } else {
+            const prev = (mockMvuStatus.phone.待触发事件[key] && typeof mockMvuStatus.phone.待触发事件[key] === 'object') ? mockMvuStatus.phone.待触发事件[key] : {};
+            const merged = Object.assign({ 类型: '其他日程', 来源: '小手机', 触发时机: '稍后', 地点: '未知', 对象: '无', 摘要: '', 状态: '待触发' }, prev, p || {});
+            if (merged.状态 === '已完结' || merged.状态 === '已取消') {
+              pushArc(merged.状态 === '已完结' ? '已完成' : '已取消', key, merged);
+              delete mockMvuStatus.phone.待触发事件[key];
+            } else {
+              mockMvuStatus.phone.待触发事件[key] = merged;
+            }
+          }
+          const nowP = parseDt(mockMvuStatus.world && mockMvuStatus.world.date, true);
+          if (nowP) {
+            Object.entries(mockMvuStatus.phone.待触发事件).forEach(([k, ev]) => {
+              const dueP = parseDt(ev && ev.触发时机, false);
+              if (dueP && (nowP.dayNum - dueP.dayNum) > 3) {
+                pushArc('已过期', k, ev, '逾期超3天自动清理');
+                delete mockMvuStatus.phone.待触发事件[k];
+              }
+            });
+          }
           emit('mvu-updated', mockMvuStatus);
           return { ok: true, key, mvuStatus: mockMvuStatus };
         }

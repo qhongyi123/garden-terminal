@@ -46,6 +46,98 @@
     if (typeof window !== 'undefined' && window.addEventListener) { window.addEventListener('resize', syncOrient, { passive: true }); window.addEventListener('orientationchange', syncOrient, { passive: true }); }
   }
 
+  const STORAGE_KEY = 'mielGo.preview.v1';
+  const pad2 = n => String(n).padStart(2, '0');
+  function parseWorldDate(str, isNow) {
+    const m = String(str || '').trim().match(/(\d{3,4})\s*[-/年.]\s*(\d{1,2})\s*[-/月.]\s*(\d{1,2})(?:[^\d]+(\d{1,2})\s*[:：时点]\s*(\d{1,2}))?/);
+    if (!m) return null;
+    const year = Number(m[1]), month = Number(m[2]), day = Number(m[3]);
+    const hour = m[4] !== undefined ? Number(m[4]) : (isNow ? 12 : 23);
+    const minute = m[5] !== undefined ? Number(m[5]) : (isNow ? 0 : 59);
+    const utcMs = Date.UTC(year, month - 1, day, hour, minute);
+    const dayNum = Math.floor(Date.UTC(year, month - 1, day) / 86400000);
+    return { year, month, day, hour, minute, utcMs, dayNum };
+  }
+  function formatWorldDate(utcMs) {
+    const d = new Date(utcMs);
+    return d.getUTCFullYear() + '/' + pad2(d.getUTCMonth() + 1) + '/' + pad2(d.getUTCDate()) + ' ' + pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes());
+  }
+  function randomDeliveryMinutes() {
+    return 20 + Math.floor(Math.random() * 21);
+  }
+  function addMinutesToWorldDate(worldDateStr, addMin) {
+    const p = parseWorldDate(worldDateStr, true);
+    if (!p) return '';
+    return formatWorldDate(p.utcMs + addMin * 60000);
+  }
+  function resolveRelativeSlot(worldDateStr, slotText) {
+    const raw = String(slotText || '').trim();
+    if (!raw) return '稍后';
+    if (parseWorldDate(raw, false)) return raw;
+    const now = parseWorldDate(worldDateStr, true);
+    if (!now) return raw;
+    const tm = raw.match(/(\d{1,2})\s*[:：]\s*(\d{2})/);
+    const hh = tm ? Number(tm[1]) : 19;
+    const mm = tm ? Number(tm[2]) : 0;
+    let offsetDays = 0;
+    if (/后天|后日/.test(raw)) offsetDays = 2;
+    else if (/明天|明日|明晚|次日/.test(raw)) offsetDays = 1;
+    else if (/周末/.test(raw)) {
+      const dow = new Date(Date.UTC(now.year, now.month - 1, now.day)).getUTCDay();
+      offsetDays = dow === 6 ? 0 : (6 - dow);
+    } else if (/今晚|今日|今天/.test(raw)) {
+      offsetDays = (hh < 5 && now.hour >= 18) ? 1 : 0;
+    }
+    const targetMs = Date.UTC(now.year, now.month - 1, now.day + offsetDays, hh, mm);
+    return formatWorldDate(targetMs) + '（' + raw + '）';
+  }
+  function evalOrderTiming(worldDateStr, o) {
+    if (!o) return { phase: 'cooking', visual: 'cooking', statusText: '制作中', bannerText: '', bannerCls: '' };
+    if (o.delivery === 'cancelled') {
+      return { phase: 'cancelled', visual: 'exception', statusText: '已取消', bannerText: '该订单已取消，记录已归档至玩家日志。', bannerCls: 'is-cancel' };
+    }
+    if (o.delivery === 'expired') {
+      return { phase: 'expired', visual: 'exception', statusText: '已失效', bannerText: '该订单逾期超过 3 天未签收，系统已自动失效清理。', bannerCls: 'is-cancel' };
+    }
+    if (o.delivery === 'delivered' || o.stage >= 1) {
+      return { phase: 'delivered', visual: 'delivered', statusText: '已送达', bannerText: o.stage >= 1 ? '已确认签收，感谢光临蜜露速递。' : '餐品已送达，点击下方按钮确认签收或等待剧情衔接。', bannerCls: 'is-done' };
+    }
+    const etaMin = Number(o.etaMin) || 30;
+    const etaAt = String(o.etaAt || '').trim();
+    const now = parseWorldDate(worldDateStr, true);
+    const due = parseWorldDate(etaAt || o.whenText, false);
+    if (now && due) {
+      const diffMin = Math.round((due.utcMs - now.utcMs) / 60000);
+      const dayDiff = now.dayNum - due.dayNum;
+      if (dayDiff > 3) {
+        return { phase: 'expired', visual: 'exception', statusText: '已失效', bannerText: '已逾期超过 3 天未签收，该事件已自动失效清理。', bannerCls: 'is-cancel' };
+      }
+      if (dayDiff >= 1) {
+        return { phase: 'overdue', visual: 'delivered', statusText: '已逾期第 ' + dayDiff + ' 天', bannerText: '⚠️ 已逾期第 ' + dayDiff + ' 天（原预计 ' + (etaAt || o.whenText) + ' 送达）· 逾期事件保留 3 天，可在剧情中处理或手动签收。', bannerCls: 'is-overdue', overdueDays: dayDiff, diffMin };
+      }
+      if (diffMin <= 0) {
+        return { phase: 'due', visual: 'delivered', statusText: '已到点待签收', bannerText: '🔔 预计送达时间已到（' + (etaAt || o.whenText) + '），蜜露速递员即将敲门，亦可直接确认签收。', bannerCls: 'is-done', overdueDays: 0, diffMin };
+      }
+      const visual = diffMin > Math.round(etaMin * 0.65) ? 'cooking' : 'riding';
+      return {
+        phase: visual,
+        visual,
+        statusText: visual === 'cooking' ? '制作中' : '配送中',
+        bannerText: '✅ 外卖事件已发出 · 预计约 ' + diffMin + ' 分钟后送达' + (etaAt ? ('（' + etaAt + '）') : '') + ' · 已同步至状态栏与剧情变量',
+        bannerCls: '',
+        overdueDays: 0,
+        diffMin
+      };
+    }
+    return {
+      phase: 'cooking',
+      visual: 'cooking',
+      statusText: '制作中',
+      bannerText: '✅ 外卖事件已发出 · 预计约 ' + etaMin + ' 分钟左右送达' + (etaAt ? ('（' + etaAt + '）') : '') + ' · 已同步至状态栏与剧情变量',
+      bannerCls: ''
+    };
+  }
+
   const BASE_ADDR = {
     地表: {
       label: '地表',
@@ -97,7 +189,7 @@
     const findShop = id => SHOPS.find(s => s.id === id);
     const validIds = new Set(FOODS.map(f => f.id));
 
-    const vars = ctx.globals, key = 'mielGo.preview.v1';
+    const vars = ctx.globals, key = STORAGE_KEY;
     const data = vars?.get(key) || { cart: {}, orders: [], reservations: [], address: '', addressParts: null, note: '', favorites: [] };
     if (!data.cart || typeof data.cart !== 'object') data.cart = {};
     Object.keys(data.cart).forEach(k => { if (!validIds.has(k)) delete data.cart[k]; });
@@ -258,20 +350,40 @@
     }
 
     let current = 0;
-    const states = { cooking: '制作中', riding: '配送中', delivered: '已送达', exception: '配送出现特殊状况' };
-    const status = o => Object.hasOwn(states, o.delivery) ? o.delivery : o.stage ? 'delivered' : 'riding';
+    const states = { cooking: '制作中', riding: '配送中', delivered: '已送达', exception: '订单已结束' };
+    const getWorldDate = () => String((ctx.snapshot && ctx.snapshot.mvuStatus && ctx.snapshot.mvuStatus.world && ctx.snapshot.mvuStatus.world.date) || '').trim();
+    const orderTiming = o => evalOrderTiming(getWorldDate(), o);
     function orderView(o) {
-      const state = status(o), special = state === 'exception';
-      const scene = special ? '<p role="status">' + esc(o.exceptionMessage || '等待配送信息更新') + '</p>' :
-        '<canvas width="192" height="80" role="img" aria-label="' + states[state] + '"></canvas>';
-      const switcher = data.orders.length > 1 ? '<select aria-label="切换订单" id="mg-switch">' + data.orders.map((item, i) =>
-        '<option value="' + i + '" ' + (i === current ? 'selected' : '') + '>#' + (data.orders.length - i) + ' · ' + esc(item.items.slice(0, 18)) + ' · ' + (item.stage === 2 ? '已评价' : states[status(item)]) + '</option>').join('') + '</select>' : '';
-      const action = special ? '' : state === 'cooking' ? btn('dispatch', '模拟出发', 'mg-go') : state === 'riding' ? btn('deliver', '模拟送达', 'mg-go') :
-        !o.stage ? btn('receive:' + current, '确认收货', 'mg-go') : o.stage === 1 ? btn('rate:' + current, '评价餐品', 'mg-go') : '<b>已评价　' + '★'.repeat(o.score) + '</b>';
-      return '<div class="mg-track"><div class="mg-switcher"><strong>我的订单</strong>' + switcher + '</div><div class="mg-pixels">' + scene + '</div>' +
-        '<div class="mg-progress">' + (special ? states.exception : ['cooking', 'riding', 'delivered'].map((id, i) => '<span class="' + (id === state ? 'current' : '') + '">' + (i + 1) + ' ' + states[id] + '</span>').join('')) + '</div>' +
-        '<article class="mg-order"><footer><b>' + states[state] + '</b><small>模拟订单 #' + (data.orders.length - current) + ' · ' + esc(o.time) + '</small></footer>' +
-        '<h3>' + esc(o.items) + '</h3><p>送至　' + esc(o.address) + '</p><p>备注　' + esc(o.note || '无') + '</p><footer>' + money(o.total) + action + '</footer>' +
+      const t = orderTiming(o);
+      const special = t.visual === 'exception';
+      const scene = special
+        ? '<p role="status">' + esc(t.bannerText || '该订单已结束') + '</p>'
+        : '<canvas width="192" height="80" role="img" aria-label="' + esc(t.statusText) + '"></canvas>';
+      const switcher = data.orders.length > 1 ? '<select aria-label="切换订单" id="mg-switch">' + data.orders.map((item, i) => {
+        const it = orderTiming(item);
+        return '<option value="' + i + '" ' + (i === current ? 'selected' : '') + '>#' + (data.orders.length - i) + ' · ' + esc(item.items.slice(0, 18)) + ' · ' + (item.stage === 2 ? '已评价' : it.statusText) + '</option>';
+      }).join('') + '</select>' : '';
+      let action = '';
+      if (t.phase === 'cancelled' || t.phase === 'expired') {
+        action = '<b>' + esc(t.statusText) + '</b>';
+      } else if (o.stage === 2) {
+        action = '<b>已评价　' + '★'.repeat(o.score) + '</b>';
+      } else if (o.stage === 1) {
+        action = btn('rate:' + current, '评价餐品', 'mg-go');
+      } else if (t.phase === 'delivered' || t.phase === 'due' || t.phase === 'overdue') {
+        action = '<div class="mg-order-acts">' + btn('cancelOrder:' + current, '取消订单', 'mg-outline') + btn('receive:' + current, '确认收货', 'mg-go') + '</div>';
+      } else {
+        action = btn('cancelOrder:' + current, '取消订单', 'mg-outline');
+      }
+      const etaLine = o.etaAt
+        ? ('预计送达　' + esc(o.etaAt) + '（下单约 ' + (o.etaMin || 30) + ' 分钟）')
+        : ('预计送达　约 ' + (o.etaMin || 30) + ' 分钟左右');
+      return '<div class="mg-track"><div class="mg-switcher"><strong>我的订单</strong>' + switcher + '</div>' +
+        (t.bannerText ? ('<div class="mg-event-banner ' + esc(t.bannerCls || '') + '">' + esc(t.bannerText) + '</div>') : '') +
+        '<div class="mg-pixels">' + scene + '</div>' +
+        '<div class="mg-progress">' + (special ? esc(t.statusText) : ['cooking', 'riding', 'delivered'].map((id, i) => '<span class="' + (id === t.visual ? 'current' : '') + '">' + (i + 1) + ' ' + states[id] + '</span>').join('')) + '</div>' +
+        '<article class="mg-order"><footer><b>' + esc(t.statusText) + '</b><small>订单 #' + (data.orders.length - current) + ' · ' + esc(o.time) + '</small></footer>' +
+        '<h3>' + esc(o.items) + '</h3><p>' + etaLine + '</p><p>送至　' + esc(o.address) + '</p><p>备注　' + esc(o.note || '无') + '</p><footer>' + money(o.total) + action + '</footer>' +
         (o.review ? '<p>评价　' + esc(o.review) + '</p>' : '') + '</article></div>';
     }
 
@@ -351,7 +463,7 @@
       root.innerHTML = bar + '<div class="mg-wrap">' + nav + '<div class="mg-area"><main>' + (detail ? btn('return', icon('back') + '返回', 'mg-return') : '') + body + '</main>' + (foot ? '<aside>' + foot + '</aside>' : '') + '</div></div>';
       root.classList.toggle('mg-filtered', !!q.trim() || floor !== '全部' || !!subCat || !!activeShop);
       const canvas = root.querySelector('.mg-pixels canvas');
-      if (canvas) window.MielPixel.play(canvas, status(data.orders[current]));
+      if (canvas) window.MielPixel.play(canvas, orderTiming(data.orders[current]).visual);
       const picker = root.querySelector('#mg-switch');
       if (picker) picker.onchange = () => { current = Number(picker.value); draw(); };
       if (top) root.querySelector('main').scrollTop = top;
@@ -400,34 +512,43 @@
         const slotTxt = String(bookingDraft.slot || '').trim() || '今晚 19:00';
         const resId = 'res-' + Date.now().toString(36);
         const noteTxt = String(bookingDraft.note || '').trim();
-        data.reservations.unshift({
-          id: resId,
-          serviceId: svc ? svc.id : 'private-dinner',
-          serviceName: svc ? svc.name : '三楼专属预约',
-          slot: slotTxt,
-          guests: bookingDraft.guests || 2,
-          note: noteTxt
-        });
-        ctx.bridge?.request?.('mvu:upsertPhoneEvent', {
+        const worldDate = getWorldDate();
+        const resolvedSlot = resolveRelativeSlot(worldDate, slotTxt);
+        const evRes = await ctx.bridge?.request?.('mvu:upsertPhoneEvent', {
           id: resId,
           类型: '服务预约',
           来源: '蜜露之馆三楼',
-          触发时机: slotTxt,
+          触发时机: resolvedSlot,
           地点: '地下 · 花冠层 · 蜜露之馆三楼',
           对象: '蜜露之馆三楼侍应',
           摘要: (svc ? svc.name : '三楼专属预约') + '（' + (bookingDraft.guests || 2) + '人' + (noteTxt ? '，备注：' + noteTxt : '') + '）',
           状态: '待触发'
-        }).catch(() => {});
+        }).catch((err) => ({ ok: false, error: (err && err.message) || '同步预约事件失败' }));
+        if (evRes && evRes.mvuStatus && ctx.snapshot) ctx.snapshot.mvuStatus = evRes.mvuStatus;
+        data.reservations.unshift({
+          id: resId,
+          serviceId: svc ? svc.id : 'private-dinner',
+          serviceName: svc ? svc.name : '三楼专属预约',
+          slot: resolvedSlot,
+          guests: bookingDraft.guests || 2,
+          note: noteTxt,
+          eventSynced: !(evRes && evRes.ok === false)
+        });
         bookingDraft.note = '';
         detail = null;
         floor = '食堂三楼';
         tab = 'home';
         changed = true;
-        ctx.showToast?.('已提交三楼预约并同步至终端变量：' + (svc ? svc.name : '专属服务'));
+        if (evRes && evRes.ok === false) {
+          ctx.showToast?.('蜜露之馆三楼 // 预约已保存本地，但变量同步失败：' + (evRes.error || '请确认已进入剧情'));
+        } else {
+          ctx.showToast?.('已提交三楼预约（' + resolvedSlot + '）并同步至终端变量：' + (svc ? svc.name : '专属服务'));
+        }
       } else if (k === 'cancelBooking') {
         const removed = data.reservations.splice(i, 1)[0];
         if (removed && removed.id) {
-          ctx.bridge?.request?.('mvu:upsertPhoneEvent', { id: removed.id, 状态: '已取消' }).catch(() => {});
+          const cRes = await ctx.bridge?.request?.('mvu:upsertPhoneEvent', { id: removed.id, 状态: '已取消' }).catch(() => null);
+          if (cRes && cRes.mvuStatus && ctx.snapshot) ctx.snapshot.mvuStatus = cRes.mvuStatus;
         }
         changed = keep = true;
         ctx.showToast?.('已取消该条三楼预约');
@@ -477,29 +598,69 @@
             return;
           }
           if (payRes && payRes.mvuStatus && ctx.snapshot) ctx.snapshot.mvuStatus = payRes.mvuStatus;
-          current = 0; data.orders.unshift({ mvuId, delivery: 'cooking', items, total, address: data.address, note: orderNote, time: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }), stage: 0 });
-          ctx.bridge?.request?.('mvu:upsertPhoneEvent', {
+          const etaMin = randomDeliveryMinutes();
+          const worldDate = (payRes && payRes.mvuStatus && payRes.mvuStatus.world && payRes.mvuStatus.world.date) || getWorldDate();
+          const etaAt = addMinutesToWorldDate(worldDate, etaMin);
+          const whenText = etaAt ? (etaAt + '（约' + etaMin + '分钟后）') : ('约' + etaMin + '分钟后');
+          const evRes = await ctx.bridge?.request?.('mvu:upsertPhoneEvent', {
             id: mvuId,
             类型: '外卖配送',
             来源: '蜜露速递',
-            触发时机: '约20分钟后 / 下一幕',
+            触发时机: whenText,
             地点: data.address,
             对象: '蜜露速递员',
             摘要: items + '（共' + total + '花园币' + (orderNote ? '，备注：' + orderNote : '') + '）',
             状态: '待触发'
-          }).catch(() => {});
+          }).catch((err) => ({ ok: false, error: (err && err.message) || '同步外卖事件失败' }));
+          if (evRes && evRes.mvuStatus && ctx.snapshot) ctx.snapshot.mvuStatus = evRes.mvuStatus;
+          const eventSynced = !(evRes && evRes.ok === false);
+          current = 0;
+          data.orders.unshift({
+            mvuId,
+            delivery: 'cooking',
+            items,
+            total,
+            address: data.address,
+            note: orderNote,
+            time: worldDate || new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
+            etaMin,
+            etaAt,
+            whenText,
+            orderedWorldDate: worldDate,
+            eventSynced,
+            stage: 0
+          });
           data.cart = {}; data.note = ''; tab = 'orders'; changed = true;
           const leftCoins = payRes && payRes.economy ? payRes.economy.花园币 : (ctx.snapshot?.mvuStatus?.economy?.花园币 ?? '');
-          ctx.showToast?.('蜜露速递 // 下单成功，已扣 ' + total + ' 花园币' + (leftCoins !== '' ? ('（余额 ' + leftCoins + '）') : ''));
+          if (!eventSynced) {
+            ctx.showToast?.('蜜露速递 // 扣款成功，但事件写入失败：' + (evRes.error || '请确认已开启变量系统'));
+          } else {
+            ctx.showToast?.('蜜露速递 // 下单成功，预计约 ' + etaMin + ' 分钟后送达' + (etaAt ? ('（' + etaAt + '）') : '') + '，已扣 ' + total + ' 花园币' + (leftCoins !== '' ? ('（余额 ' + leftCoins + '）') : ''));
+          }
         }
-      } else if (k === 'dispatch' || k === 'deliver') {
-        data.orders[current].delivery = k === 'dispatch' ? 'riding' : 'delivered'; changed = keep = true;
+      } else if (k === 'cancelOrder') {
+        const targetOrder = data.orders[i];
+        if (targetOrder) {
+          targetOrder.delivery = 'cancelled';
+          if (targetOrder.mvuId) {
+            const cRes = await ctx.bridge?.request?.('mvu:upsertPhoneEvent', { id: targetOrder.mvuId, 状态: '已取消' }).catch(() => null);
+            if (cRes && cRes.mvuStatus && ctx.snapshot) ctx.snapshot.mvuStatus = cRes.mvuStatus;
+          }
+          changed = keep = true;
+          ctx.showToast?.('蜜露速递 // 订单已取消');
+        }
       } else if (k === 'receive') {
-        data.orders[i].stage = 1;
-        if (data.orders[i] && data.orders[i].mvuId) {
-          ctx.bridge?.request?.('mvu:upsertPhoneEvent', { id: data.orders[i].mvuId, 状态: '已完结' }).catch(() => {});
+        const targetOrder = data.orders[i];
+        if (targetOrder) {
+          targetOrder.delivery = 'delivered';
+          targetOrder.stage = 1;
+          if (targetOrder.mvuId) {
+            const rRes = await ctx.bridge?.request?.('mvu:upsertPhoneEvent', { id: targetOrder.mvuId, 状态: '已完结' }).catch(() => null);
+            if (rRes && rRes.mvuStatus && ctx.snapshot) ctx.snapshot.mvuStatus = rRes.mvuStatus;
+          }
+          changed = keep = true;
+          ctx.showToast?.('蜜露速递 // 已确认收货，记录已归档至玩家日志');
         }
-        changed = keep = true;
       }
       else if (k === 'score') { score = i; keep = true; }
       else if (k === 'submit') {
@@ -519,22 +680,34 @@
       getMeta() { return { kicker: 'GHUD / MIELGO', title: '蜜露速递', code: 'MGO-01' }; },
       onEvent(event, data, ctx) {
         if (event === 'chat-context-changed' && portalEl) portalEl.querySelector('.mg-win').replaceChildren();
-        if (event === 'mvu-updated' && data && data.phone && data.phone.待触发事件 && ctx?.globals) {
-          const saved = ctx.globals.get(KEY);
+        if (event === 'mvu-updated' && data && ctx?.globals) {
+          if (ctx.snapshot) ctx.snapshot.mvuStatus = data;
+          const saved = ctx.globals.get(STORAGE_KEY);
+          const pendingMap = (data.phone && data.phone.待触发事件) || {};
+          const recentList = (data.phone && Array.isArray(data.phone.近期动态)) ? data.phone.近期动态 : [];
           if (saved && Array.isArray(saved.orders)) {
             let dirty = false;
             saved.orders.forEach((o) => {
-              const ev = o && o.mvuId ? data.phone.待触发事件[o.mvuId] : null;
-              if (ev && ev.状态 === '已完结' && o.delivery !== 'delivered') {
+              if (!o || !o.mvuId || o.eventSynced === false) return;
+              if (o.delivery === 'delivered' || o.delivery === 'cancelled' || o.delivery === 'expired') return;
+              const ev = pendingMap[o.mvuId];
+              if (!ev) {
+                const snippet = String(o.items || '').slice(0, 12);
+                const isCancelled = snippet && recentList.some((ln) => ln.includes('[已取消]') && ln.includes(snippet));
+                const isExpired = snippet && recentList.some((ln) => ln.includes('[已过期]') && ln.includes(snippet));
+                o.delivery = isCancelled ? 'cancelled' : (isExpired ? 'expired' : 'delivered');
+                dirty = true;
+              } else if (ev.状态 === '已完结') {
                 o.delivery = 'delivered';
+                dirty = true;
+              } else if (ev.状态 === '已取消') {
+                o.delivery = 'cancelled';
                 dirty = true;
               }
             });
-            if (dirty) {
-              ctx.globals.set(KEY, saved);
-              if (portalEl) mount(portalEl.querySelector('.mg-win'), ctx);
-            }
+            if (dirty) ctx.globals.set(STORAGE_KEY, saved);
           }
+          if (portalEl) mount(portalEl.querySelector('.mg-win'), ctx);
         }
         if (event === 'snapshot-updated' && portalEl && ctx.globals && hudCtxRef?.globals !== ctx.globals) {
           hudCtxRef = ctx;
