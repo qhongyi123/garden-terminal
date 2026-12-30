@@ -106,6 +106,7 @@
       : (stSettings.presetFollowHost ? 'follow' : 'custom');
     const followHost = presetSource === 'follow';
     const isNoPreset = presetSource === 'none';
+    const protectOutgoing = Boolean(stSettings.protectOutgoingPrompt);
 
     const followBar =
       '<div class="ef-bar-row" data-tag="PRS-FLW">' +
@@ -114,6 +115,13 @@
           '<button type="button" id="ps-flw-on" class="' + (followHost ? 'is-on' : '') + '">跟随酒馆</button>' +
           '<button type="button" id="ps-flw-off" class="' + (presetSource === 'custom' ? 'is-on' : '') + '">独立预设</button>' +
           '<button type="button" id="ps-flw-none" class="' + (isNoPreset ? 'is-on' : '') + '">无预设</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="ef-bar-row" data-tag="PRS-GRD">' +
+        '<span class="ef-bar-lbl" title="开启后禁止任何第三方插件修改小手机发出的提示词；关闭时允许插件替换发送内容（返回内容始终原生保护）">发送内容保护</span>' +
+        '<div class="ef-toggle">' +
+          '<button type="button" id="ps-grd-off" class="' + (!protectOutgoing ? 'is-on' : '') + '">关闭</button>' +
+          '<button type="button" id="ps-grd-on" class="' + (protectOutgoing ? 'is-on' : '') + '">开启</button>' +
         '</div>' +
       '</div>';
 
@@ -135,9 +143,21 @@
         }
         renderPresetPanel(body, ctx);
       };
+      const setProtect = async (nextVal) => {
+        const changed = nextVal !== protectOutgoing;
+        if (!ctx.snapshot.settings) ctx.snapshot.settings = {};
+        ctx.snapshot.settings.protectOutgoingPrompt = nextVal;
+        if (changed) {
+          await ctx.bridge.request('settings:save', { protectOutgoingPrompt: nextVal });
+          ctx.showToast(nextVal ? 'PRESET // 发送内容保护：已开启（禁止插件改写发送提示词）' : 'PRESET // 发送内容保护：已关闭（允许插件处理发送内容）');
+        }
+        renderPresetPanel(body, ctx);
+      };
       body.querySelector('#ps-flw-on').onclick = () => setSource('follow');
       body.querySelector('#ps-flw-off').onclick = () => setSource('custom');
       body.querySelector('#ps-flw-none').onclick = () => setSource('none');
+      body.querySelector('#ps-grd-off').onclick = () => setProtect(false);
+      body.querySelector('#ps-grd-on').onclick = () => setProtect(true);
     };
 
     if (isNoPreset) {

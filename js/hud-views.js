@@ -545,15 +545,51 @@
     };
   }
 
-  function copyTextSafe(text, ctx, okMsg) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(String(text || '')).then(
-        () => ctx && ctx.showToast && ctx.showToast(okMsg || 'COPIED // 已复制'),
-        () => ctx && ctx.showToast && ctx.showToast('复制失败，请手动框选复制')
-      );
-    } else if (ctx && ctx.showToast) {
-      ctx.showToast('请直接框选内容复制');
+  function copyViaExecCommand(str) {
+    try {
+      if (typeof document === 'undefined' || !document.body || typeof document.execCommand !== 'function') return false;
+      const ta = document.createElement('textarea');
+      ta.value = str;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, str.length);
+      const ok = Boolean(document.execCommand('copy'));
+      document.body.removeChild(ta);
+      return ok;
+    } catch (_) {
+      return false;
     }
+  }
+
+  async function copyTextSafe(text, ctx, okMsg) {
+    const str = String(text == null ? '' : text);
+    const toast = (m) => { if (ctx && typeof ctx.showToast === 'function') ctx.showToast(m); };
+    const successText = okMsg || 'COPIED // 已复制';
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(str);
+        toast(successText);
+        return true;
+      } catch (_) {}
+    }
+    if (copyViaExecCommand(str)) {
+      toast(successText);
+      return true;
+    }
+    if (ctx && ctx.bridge && typeof ctx.bridge.request === 'function') {
+      try {
+        const res = await ctx.bridge.request('host:copyText', { text: str });
+        if (res && res.ok) {
+          toast(successText);
+          return true;
+        }
+      } catch (_) {}
+    }
+    toast('复制失败，请手动框选复制');
+    return false;
   }
 
   function renderPvMsgList(list, emptyText) {
