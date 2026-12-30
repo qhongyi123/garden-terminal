@@ -7,13 +7,14 @@
     { cls: 'is-white', mx: '48%', my: '12%', len: '135px', dur: '5.0s', del: '2.2s' },
     { cls: 'is-emerald', mx: '76%', my: '62%', len: '175px', dur: '4.1s', del: '0.6s' }
   ];
-  let portalEl = null, hudCtxRef = null, enterTimer = null, closeTimer = null;
+  let portalEl = null, hudCtxRef = null, activeInstance = null, enterTimer = null, closeTimer = null;
   const orient = () => (typeof window !== 'undefined' && window.innerWidth > window.innerHeight) ? 'landscape' : 'portrait';
   const syncOrient = () => { const w = portalEl && portalEl.querySelector('.ef-stub-win'); if (w) w.setAttribute('data-orientation', orient()); };
   const setFocus = (on) => { const s = typeof document !== 'undefined' && document.getElementById('ef-stage'); if (s && s.classList) s.classList.toggle('is-app-focus', Boolean(on)); };
   function teardown() {
     if (enterTimer) { clearTimeout(enterTimer); enterTimer = null; }
     if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
+    activeInstance = null;
     setFocus(false);
     if (typeof window !== 'undefined' && window.removeEventListener) { window.removeEventListener('resize', syncOrient); window.removeEventListener('orientationchange', syncOrient); }
     if (portalEl && portalEl.parentNode) portalEl.parentNode.removeChild(portalEl);
@@ -415,7 +416,7 @@
         btn('submitBooking', '确认提交三楼预约', 'mg-go');
     }
 
-    let current = 0;
+    let checkoutBusy = false;
     const getWorldDate = () => String((ctx.snapshot && ctx.snapshot.mvuStatus && ctx.snapshot.mvuStatus.world && ctx.snapshot.mvuStatus.world.date) || '').trim();
     const orderTiming = o => evalOrderTiming(getWorldDate(), o);
     const formatHmOnly = (dateStr) => {
@@ -493,35 +494,36 @@
         listHtml + footHtml +
       '</aside>';
     }
-    function orderView(o) {
+    function renderOrderCard(o, idx) {
       const t = orderTiming(o);
-      const scene = '<canvas width="192" height="80" role="img" aria-label="蜜露速递配送动画"></canvas>';
-      const switcher = data.orders.length > 1 ? '<select aria-label="切换订单" id="mg-switch">' + data.orders.map((item, i) => {
-        const it = orderTiming(item);
-        return '<option value="' + i + '" ' + (i === current ? 'selected' : '') + '>#' + (data.orders.length - i) + ' · ' + esc(item.items.slice(0, 18)) + ' · ' + (item.stage === 2 ? '已评价' : it.statusText) + '</option>';
-      }).join('') + '</select>' : '';
       let action = '';
       if (t.phase === 'cancelled' || t.phase === 'expired') {
         action = '<b>' + esc(t.statusText) + '</b>';
       } else if (o.stage === 2) {
         action = '<b>已评价　' + '★'.repeat(o.score) + '</b>';
       } else if (o.stage === 1) {
-        action = btn('rate:' + current, '评价餐品', 'mg-go');
+        action = btn('rate:' + idx, '评价餐品', 'mg-go');
       } else if (t.phase === 'delivered' || t.phase === 'due' || t.phase === 'overdue') {
-        action = '<div class="mg-order-acts">' + btn('cancelOrder:' + current, '取消订单', 'mg-outline') + btn('receive:' + current, '确认收货', 'mg-go') + '</div>';
+        action = '<div class="mg-order-acts">' + btn('cancelOrder:' + idx, '取消订单', 'mg-outline') + btn('receive:' + idx, '确认收货', 'mg-go') + '</div>';
       } else {
-        action = btn('cancelOrder:' + current, '取消订单', 'mg-outline');
+        action = btn('cancelOrder:' + idx, '取消订单', 'mg-outline');
       }
       const etaHm = formatHmOnly(o.etaAt || o.whenText);
       const etaMinVal = Number(o.etaMin) || 30;
       const etaLine = etaHm
         ? ('预计送达　' + esc(etaHm) + '（预计' + etaMinVal + '分钟）')
         : ('预计送达　（预计' + etaMinVal + '分钟）');
-      return '<div class="mg-track"><div class="mg-switcher"><strong>我的订单</strong>' + switcher + '</div>' +
-        '<div class="mg-order-stage">' + renderTopDishesBoard() + '<div class="mg-pixels">' + scene + '</div></div>' +
-        '<article class="mg-order"><footer><b>' + esc(t.statusText) + '</b><small>订单 #' + (data.orders.length - current) + ' · ' + esc(o.time) + '</small></footer>' +
+      const stateCls = (t.phase === 'cancelled' || t.phase === 'expired') ? ' is-muted' : (t.phase === 'overdue' ? ' is-overdue' : '');
+      return '<article class="mg-order' + stateCls + '"><footer><b>' + esc(t.statusText) + '</b><small>订单 #' + (data.orders.length - idx) + ' · ' + esc(o.time) + '</small></footer>' +
         '<h3>' + esc(o.items) + '</h3><p>' + etaLine + '</p><p>送至　' + esc(o.address) + '</p><p>备注　' + esc(o.note || '无') + '</p><footer>' + money(o.total) + action + '</footer>' +
-        (o.review ? '<p>评价　' + esc(o.review) + '</p>' : '') + '</article></div>';
+        (o.review ? '<p>评价　' + esc(o.review) + '</p>' : '') + '</article>';
+    }
+    function ordersView() {
+      const scene = '<canvas width="192" height="80" role="img" aria-label="蜜露速递配送动画"></canvas>';
+      const cardsHtml = data.orders.map((o, idx) => renderOrderCard(o, idx)).join('');
+      return '<div class="mg-track"><div class="mg-switcher"><strong>我的订单</strong><span class="mg-orders-cnt">共 ' + data.orders.length + ' 笔</span></div>' +
+        '<div class="mg-order-stage">' + renderTopDishesBoard() + '<div class="mg-pixels">' + scene + '</div></div>' +
+        '<div class="mg-orders-list">' + cardsHtml + '</div></div>';
     }
 
     function draw(keep = false) {
@@ -606,7 +608,7 @@
           '<label>订单备注<input id="mg-note" maxlength="100" value="' + esc(data.note) + '" placeholder="口味偏好、LSP 浓度、配送说明"></label><p>当前余额：<strong>' + Number(ctx.snapshot?.mvuStatus?.economy?.花园币 ?? 3000) + ' 花园币</strong> · 下单将实时扣除花园币并同步至终端变量</p>');
         if (count) foot = '<strong>共 ' + count + ' 份<br>' + money(total) + '</strong>' + btn('checkout', data.address ? '支付并下单' : '填写地址', 'mg-go');
       } else if (tab === 'orders') {
-        body = data.orders.length ? orderView(data.orders[current]) : '<h2>我的订单</h2><div class="mg-empty">' + bee + '暂无订单' + btn('home', '去点餐', 'mg-outline') + '</div>';
+        body = data.orders.length ? ordersView() : '<h2>我的订单</h2><div class="mg-empty">' + bee + '暂无订单' + btn('home', '去点餐', 'mg-outline') + '</div>';
       } else {
         const syncedAvatar = (ctx.snapshot && ctx.snapshot.userAvatarUrl)
           || (window.LPHudAssets && window.LPHudAssets.getSyncedUserAvatarUrl && window.LPHudAssets.getSyncedUserAvatarUrl())
@@ -625,12 +627,10 @@
       if (canvas && window.MielPixel) {
         if (typeof window.MielPixel.playLoop === 'function') {
           window.MielPixel.playLoop(canvas, ['cooking', 'riding', 'delivered'], 2000);
-        } else {
-          window.MielPixel.play(canvas, orderTiming(data.orders[current]).visual);
+        } else if (data.orders[0]) {
+          window.MielPixel.play(canvas, orderTiming(data.orders[0]).visual);
         }
       }
-      const picker = root.querySelector('#mg-switch');
-      if (picker) picker.onchange = () => { current = Number(picker.value); draw(); };
       if (top) root.querySelector('main').scrollTop = top;
     }
 
@@ -770,60 +770,69 @@
       } else if (k === 'checkout') {
         if (!data.address) { initAddrDraft(); detail = 'address'; }
         else if (selected().length) {
-          const items = selected().map(f => f.name + ' × ' + data.cart[f.id]).join('、');
-          const total = selected().reduce((n, f) => n + f.price * data.cart[f.id], 0);
-          const mvuId = 'mg-ord-' + Date.now().toString(36);
-          const orderNote = data.note || '';
-          const payRes = await ctx.bridge?.request?.('mvu:adjustEconomy', {
-            deltaGardenCoins: -total,
-            requireSufficient: true,
-            reason: '蜜露速递点单'
-          }).catch((err) => ({ ok: false, error: (err && err.message) || '扣款失败' }));
-          if (payRes && payRes.ok === false) {
-            ctx.showToast?.('蜜露速递 // ' + (payRes.error || '花园币不足，无法下单'));
-            return;
-          }
-          if (payRes && payRes.mvuStatus && ctx.snapshot) ctx.snapshot.mvuStatus = payRes.mvuStatus;
-          const etaMin = randomDeliveryMinutes();
-          const worldDate = (payRes && payRes.mvuStatus && payRes.mvuStatus.world && payRes.mvuStatus.world.date) || getWorldDate();
-          const etaAt = addMinutesToWorldDate(worldDate, etaMin);
-          const whenText = etaAt ? (etaAt + '（约' + etaMin + '分钟后）') : ('约' + etaMin + '分钟后');
-          const evRes = await ctx.bridge?.request?.('mvu:upsertPhoneEvent', {
-            id: mvuId,
-            类型: '外卖配送',
-            来源: '蜜露速递',
-            触发时机: whenText,
-            地点: data.address,
-            对象: '蜜露速递员',
-            摘要: items + '（共' + total + '花园币' + (orderNote ? '，备注：' + orderNote : '') + '）',
-            状态: '待触发'
-          }).catch((err) => ({ ok: false, error: (err && err.message) || '同步外卖事件失败' }));
-          if (evRes && evRes.mvuStatus && ctx.snapshot) ctx.snapshot.mvuStatus = evRes.mvuStatus;
-          const eventSynced = !(evRes && evRes.ok === false);
-          const orderLines = selected().map(f => ({ id: f.id, name: f.name, qty: data.cart[f.id] }));
-          current = 0;
-          data.orders.unshift({
-            mvuId,
-            delivery: 'cooking',
-            items,
-            lines: orderLines,
-            total,
-            address: data.address,
-            note: orderNote,
-            time: worldDate || new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
-            etaMin,
-            etaAt,
-            whenText,
-            orderedWorldDate: worldDate,
-            eventSynced,
-            stage: 0
-          });
-          data.cart = {}; data.note = ''; tab = 'orders'; changed = true;
-          const leftCoins = payRes && payRes.economy ? payRes.economy.花园币 : (ctx.snapshot?.mvuStatus?.economy?.花园币 ?? '');
-          if (!eventSynced) {
-            ctx.showToast?.('蜜露速递 // 扣款成功，但事件写入失败：' + (evRes.error || '请确认已开启变量系统'));
-          } else {
-            ctx.showToast?.('蜜露速递 // 下单成功，预计约 ' + etaMin + ' 分钟后送达' + (etaAt ? ('（' + etaAt + '）') : '') + '，已扣 ' + total + ' 花园币' + (leftCoins !== '' ? ('（余额 ' + leftCoins + '）') : ''));
+          if (checkoutBusy) return;
+          checkoutBusy = true;
+          try {
+            const picked = selected();
+            const items = picked.map(f => f.name + ' × ' + data.cart[f.id]).join('、');
+            const total = picked.reduce((n, f) => n + f.price * data.cart[f.id], 0);
+            const orderLines = picked.map(f => ({ id: f.id, name: f.name, qty: data.cart[f.id] }));
+            const mvuId = 'mg-ord-' + Date.now().toString(36);
+            const orderNote = data.note || '';
+            const payRes = await ctx.bridge?.request?.('mvu:adjustEconomy', {
+              deltaGardenCoins: -total,
+              requireSufficient: true,
+              reason: '蜜露速递点单'
+            }).catch((err) => ({ ok: false, error: (err && err.message) || '扣款失败' }));
+            if (payRes && payRes.ok === false) {
+              ctx.showToast?.('蜜露速递 // ' + (payRes.error || '花园币不足，无法下单'));
+              return;
+            }
+            if (payRes && payRes.mvuStatus && ctx.snapshot) ctx.snapshot.mvuStatus = payRes.mvuStatus;
+            const etaMin = randomDeliveryMinutes();
+            const worldDate = (payRes && payRes.mvuStatus && payRes.mvuStatus.world && payRes.mvuStatus.world.date) || getWorldDate();
+            const etaAt = addMinutesToWorldDate(worldDate, etaMin);
+            const whenText = etaAt ? (etaAt + '（约' + etaMin + '分钟后）') : ('约' + etaMin + '分钟后');
+            const evRes = await ctx.bridge?.request?.('mvu:upsertPhoneEvent', {
+              id: mvuId,
+              类型: '外卖配送',
+              来源: '蜜露速递',
+              触发时机: whenText,
+              地点: data.address,
+              对象: '蜜露速递员',
+              摘要: items + '（共' + total + '花园币' + (orderNote ? '，备注：' + orderNote : '') + '）',
+              状态: '待触发'
+            }).catch((err) => ({ ok: false, error: (err && err.message) || '同步外卖事件失败' }));
+            if (evRes && evRes.mvuStatus && ctx.snapshot) ctx.snapshot.mvuStatus = evRes.mvuStatus;
+            const eventSynced = !(evRes && evRes.ok === false);
+            data.orders.unshift({
+              mvuId,
+              delivery: 'cooking',
+              items,
+              lines: orderLines,
+              total,
+              address: data.address,
+              note: orderNote,
+              time: worldDate || new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
+              etaMin,
+              etaAt,
+              whenText,
+              orderedWorldDate: worldDate,
+              eventSynced,
+              stage: 0
+            });
+            data.cart = {};
+            data.note = '';
+            tab = 'orders';
+            await save();
+            const leftCoins = payRes && payRes.economy ? payRes.economy.花园币 : (ctx.snapshot?.mvuStatus?.economy?.花园币 ?? '');
+            if (!eventSynced) {
+              ctx.showToast?.('蜜露速递 // 扣款成功，但事件写入失败：' + (evRes.error || '请确认已开启变量系统'));
+            } else {
+              ctx.showToast?.('蜜露速递 // 下单成功，预计约 ' + etaMin + ' 分钟后送达' + (etaAt ? ('（' + etaAt + '）') : '') + '，已扣 ' + total + ' 花园币' + (leftCoins !== '' ? ('（余额 ' + leftCoins + '）') : ''));
+            }
+          } finally {
+            checkoutBusy = false;
           }
         }
       } else if (k === 'cancelOrder') {
@@ -858,6 +867,35 @@
       draw(keep);
       if (changed) save();
     };
+    activeInstance = {
+      syncFromMvu(mvuData) {
+        if (!mvuData || checkoutBusy) return;
+        if (ctx.snapshot) ctx.snapshot.mvuStatus = mvuData;
+        const pendingMap = (mvuData.phone && mvuData.phone.待触发事件) || {};
+        const recentList = (mvuData.phone && Array.isArray(mvuData.phone.近期动态)) ? mvuData.phone.近期动态 : [];
+        let dirty = false;
+        data.orders.forEach((o) => {
+          if (!o || !o.mvuId || o.eventSynced === false) return;
+          if (o.delivery === 'delivered' || o.delivery === 'cancelled' || o.delivery === 'expired') return;
+          const ev = pendingMap[o.mvuId];
+          if (!ev) {
+            const snippet = String(o.items || '').slice(0, 12);
+            const isCancelled = snippet && recentList.some((ln) => ln.includes('[已取消]') && ln.includes(snippet));
+            const isExpired = snippet && recentList.some((ln) => ln.includes('[已过期]') && ln.includes(snippet));
+            o.delivery = isCancelled ? 'cancelled' : (isExpired ? 'expired' : 'delivered');
+            dirty = true;
+          } else if (ev.状态 === '已完结') {
+            o.delivery = 'delivered';
+            dirty = true;
+          } else if (ev.状态 === '已取消') {
+            o.delivery = 'cancelled';
+            dirty = true;
+          }
+        });
+        if (dirty) save();
+        if (root.isConnected && (tab === 'orders' || tab === 'cart')) draw(true);
+      }
+    };
     draw();
   }
 
@@ -867,35 +905,41 @@
       wheel: { id: 'mg:open', name: '蜜露速递\nMielGo', icon: 'storage', order: 50 },
       getMeta() { return { kicker: 'GHUD / MIELGO', title: '蜜露速递', code: 'MGO-01' }; },
       onEvent(event, data, ctx) {
-        if (event === 'chat-context-changed' && portalEl) portalEl.querySelector('.mg-win').replaceChildren();
+        if (event === 'chat-context-changed' && portalEl) {
+          activeInstance = null;
+          portalEl.querySelector('.mg-win').replaceChildren();
+        }
         if (event === 'mvu-updated' && data && ctx?.globals) {
           if (ctx.snapshot) ctx.snapshot.mvuStatus = data;
-          const saved = ctx.globals.get(STORAGE_KEY);
-          const pendingMap = (data.phone && data.phone.待触发事件) || {};
-          const recentList = (data.phone && Array.isArray(data.phone.近期动态)) ? data.phone.近期动态 : [];
-          if (saved && Array.isArray(saved.orders)) {
-            let dirty = false;
-            saved.orders.forEach((o) => {
-              if (!o || !o.mvuId || o.eventSynced === false) return;
-              if (o.delivery === 'delivered' || o.delivery === 'cancelled' || o.delivery === 'expired') return;
-              const ev = pendingMap[o.mvuId];
-              if (!ev) {
-                const snippet = String(o.items || '').slice(0, 12);
-                const isCancelled = snippet && recentList.some((ln) => ln.includes('[已取消]') && ln.includes(snippet));
-                const isExpired = snippet && recentList.some((ln) => ln.includes('[已过期]') && ln.includes(snippet));
-                o.delivery = isCancelled ? 'cancelled' : (isExpired ? 'expired' : 'delivered');
-                dirty = true;
-              } else if (ev.状态 === '已完结') {
-                o.delivery = 'delivered';
-                dirty = true;
-              } else if (ev.状态 === '已取消') {
-                o.delivery = 'cancelled';
-                dirty = true;
-              }
-            });
-            if (dirty) ctx.globals.set(STORAGE_KEY, saved);
+          if (activeInstance) {
+            activeInstance.syncFromMvu(data);
+          } else {
+            const saved = ctx.globals.get(STORAGE_KEY);
+            const pendingMap = (data.phone && data.phone.待触发事件) || {};
+            const recentList = (data.phone && Array.isArray(data.phone.近期动态)) ? data.phone.近期动态 : [];
+            if (saved && Array.isArray(saved.orders)) {
+              let dirty = false;
+              saved.orders.forEach((o) => {
+                if (!o || !o.mvuId || o.eventSynced === false) return;
+                if (o.delivery === 'delivered' || o.delivery === 'cancelled' || o.delivery === 'expired') return;
+                const ev = pendingMap[o.mvuId];
+                if (!ev) {
+                  const snippet = String(o.items || '').slice(0, 12);
+                  const isCancelled = snippet && recentList.some((ln) => ln.includes('[已取消]') && ln.includes(snippet));
+                  const isExpired = snippet && recentList.some((ln) => ln.includes('[已过期]') && ln.includes(snippet));
+                  o.delivery = isCancelled ? 'cancelled' : (isExpired ? 'expired' : 'delivered');
+                  dirty = true;
+                } else if (ev.状态 === '已完结') {
+                  o.delivery = 'delivered';
+                  dirty = true;
+                } else if (ev.状态 === '已取消') {
+                  o.delivery = 'cancelled';
+                  dirty = true;
+                }
+              });
+              if (dirty) ctx.globals.set(STORAGE_KEY, saved);
+            }
           }
-          if (portalEl) mount(portalEl.querySelector('.mg-win'), ctx);
         }
         if (event === 'snapshot-updated' && portalEl && ctx.globals && hudCtxRef?.globals !== ctx.globals) {
           hudCtxRef = ctx;

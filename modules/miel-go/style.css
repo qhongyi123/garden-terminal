@@ -197,7 +197,10 @@
 .mg-track{max-width:780px;margin:auto}
 .mg-switcher{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .mg-switcher strong{white-space:nowrap;font-size:17px}
-#mg-app-portal #mg-switch{min-width:0;max-width:65%;background:white;border:1px solid #ffcf84;color:#70401d;font-size:12px;border-radius:10px;padding:6px}
+.mg-orders-cnt{font-size:12px;font-weight:750;padding:3px 10px;border-radius:99px;background:#ffeab5;color:#8e4700;white-space:nowrap}
+.mg-orders-list{display:flex;flex-direction:column;gap:11px}
+.mg-track .mg-order.is-muted{opacity:.78;background:#fffbf2;border-color:#eee0c6}
+.mg-track .mg-order.is-overdue{border-color:#f2a65a;background:linear-gradient(180deg,#fff9ef 0%,#fff3df 100%)}
 .mg-order-stage{display:grid;grid-template-columns:minmax(200px,35%) 1fr;gap:12px;align-items:stretch;margin-bottom:12px}
 .mg-fav-board{display:flex;flex-direction:column;gap:8px;padding:12px 13px;border-radius:16px;background:linear-gradient(165deg,#fffef9 0%,#fff6e0 100%);border:1px solid #f5dca4;box-shadow:0 4px 16px #9b591010;min-width:0}
 .mg-fav-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-bottom:6px;border-bottom:1px dashed #f0d7a6}
