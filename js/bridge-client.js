@@ -12,10 +12,10 @@
 
   function buildMockGardenReply(messages) {
     const userMsg = (Array.isArray(messages) ? messages : []).filter((m) => m && m.role === 'user').map((m) => String(m.content || '')).join('\n');
-    if (userMsg.includes('花潮刷新生成')) {
-      const mReg = userMsg.match(/为「([^」]+)区」花潮刷新生成/);
+    if (/花潮(?:刷新)?生成/.test(userMsg)) {
+      const mReg = userMsg.match(/为「([^」]+)区」花潮(?:刷新)?生成/);
       const regName = mReg ? mReg[1] : '雏菊';
-      const wantTrends = userMsg.includes('热搜榜顺带刷新任务');
+      const wantTrends = /热搜榜顺带刷新任务|顺带刷新热搜榜/.test(userMsg);
       const payload = {
         posts: [
           {

@@ -37,13 +37,13 @@
   }
 
   function buildTagTreeHtml(app) {
-    const tree = window.LPGardenForumData.POST_TAG_TREE;
+    const tree = window.LPGardenForumData.POST_TAG_TREE || [];
     const out = [];
     const node = (lv, name, desc, checked, key, exp, expKey) => {
       out.push(
         '<div class="gf-tnode lv-' + lv + (expKey ? ' is-exp' : '') + '"' + (expKey ? ' data-texp="' + expKey + '"' : '') + '>' +
         '<input type="checkbox" data-tchk="' + key + '"' + (checked ? ' checked' : '') + '>' +
-        '<span style="font-weight:' + (lv < 2 ? '800' : '600') + ';white-space:nowrap">' + esc(name) + '</span>' +
+        '<span style="font-weight:' + (lv < 1 ? '800' : '600') + ';white-space:nowrap">' + esc(name) + '</span>' +
         '<span class="gf-tdesc">' + esc(desc) + '</span>' +
         (expKey ? '<span class="gf-texp" aria-hidden="true">' + (exp ? '▴' : '▾') + '</span>' : '') +
         '</div>'
@@ -52,25 +52,11 @@
     for (let b = 0; b < tree.length; b++) {
       const big = tree[b];
       const bExp = Boolean(app.tagExpanded['b' + b]);
-      node(0, big.name, big.desc, app.isSelected(b), b + ',,,', bExp, 'b' + b);
+      node(0, big.name, big.desc, app.isSelected(b), b + ',', bExp, 'b' + b);
       if (!bExp) continue;
-      for (let s = 0; s < big.children.length; s++) {
-        const sm = big.children[s];
-        const sKey = 'b' + b + '_s' + s;
-        const sExp = Boolean(app.tagExpanded[sKey]);
-        node(1, sm.name, sm.desc, app.isSelected(b, s), b + ',' + s + ',,', sExp, sKey);
-        if (!sExp) continue;
-        for (let t = 0; t < sm.children.length; t++) {
-          const th = sm.children[t];
-          const tKey = sKey + '_t' + t;
-          const tExp = Boolean(app.tagExpanded[tKey]);
-          node(2, th.name, th.desc, app.isSelected(b, s, t), b + ',' + s + ',' + t + ',', tExp, tKey);
-          if (!tExp) continue;
-          for (let f = 0; f < th.children.length; f++) {
-            const fth = th.children[f];
-            node(3, fth.name, fth.desc, app.isSelected(b, s, t, f), b + ',' + s + ',' + t + ',' + f, false, '');
-          }
-        }
+      for (let s = 0; s < (big.children || []).length; s++) {
+        const item = big.children[s];
+        node(1, item.name, item.desc, app.isSelected(b, s), b + ',' + s, false, '');
       }
     }
     return out.join('');
@@ -407,13 +393,13 @@
     }).join('');
 
     const pillsHtml = (curList || []).map((node, idx) => {
-      const keyArr = [null, null, null, null];
-      for (let i = 0; i < validPath.length; i++) keyArr[i] = validPath[i];
+      const keyArr = [null, null];
+      for (let i = 0; i < validPath.length && i < 2; i++) keyArr[i] = validPath[i];
       keyArr[validPath.length] = idx;
       const keyStr = keyArr.map((x) => (x === null ? '' : String(x))).join(',');
-      const isOn = app.isSelected(keyArr[0], keyArr[1], keyArr[2], keyArr[3]);
+      const isOn = app.isSelected(keyArr[0], keyArr[1]);
       const hasKids = Array.isArray(node.children) && node.children.length > 0;
-      const isRec = Boolean(todayRec && (node.name === todayRec || (validPath.length >= 2 && todayRec.indexOf(node.name) >= 0)));
+      const isRec = Boolean(todayRec && (node.name === todayRec || (validPath.length >= 1 && todayRec.indexOf(node.name) >= 0)));
       return '<div class="gf-bc-pill' + (isOn ? ' is-on' : '') + (isRec ? ' is-rec' : '') + '">' +
         '<button type="button" class="gf-bc-chk" data-bc-chk="' + keyStr + '" title="选中/取消该标签" aria-label="选中 ' + esc(node.name) + '">' + (isOn ? '✓' : '') + '</button>' +
         '<button type="button" class="gf-bc-lbl" ' + (hasKids ? ('data-bc-into="' + idx + '"') : ('data-bc-chk="' + keyStr + '"')) + ' title="' + esc(node.desc || node.name) + '">' +
@@ -426,11 +412,11 @@
 
     const formatSelTag = (t) => {
       if (typeof t === 'string') return t;
-      if (t && typeof t === 'object') return t.fourth || t.third || t.small || t.big || '';
+      if (t && typeof t === 'object') return t.tag || t.fourth || t.third || t.small || t.theme || t.big || '';
       return '';
     };
     const formatSelTitle = (t) => {
-      if (t && typeof t === 'object') return [t.big, t.small, t.third, t.fourth].filter(Boolean).join(' › ');
+      if (t && typeof t === 'object') return [t.theme || t.big, t.tag || t.fourth].filter(Boolean).join(' › ');
       return formatSelTag(t);
     };
     const selectedHtml = selTags.length

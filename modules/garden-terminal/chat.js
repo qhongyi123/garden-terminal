@@ -655,18 +655,21 @@
       chatUi.lastError = null;
       app.rerender();
       try {
-        const gCtx = await app.ensureGardenContext(true);
+        const gCtx = await app.ensureGardenContext(true, { terminalPart: 'chat' });
         let fullProf = st.profiles[tid] || prof;
         if (!fullProf.description) {
           try {
-            const pr = await app.bridge.request('api:call', { messages: P().buildProfilePrompt(gCtx, tid, cname), options: { maxTokens: 2048, tier: 'light' } });
+            const pCtx = await app.ensureGardenContext(true, { terminalPart: 'discovery' });
+            const pOpts = P().buildApiOptions ? P().buildApiOptions(pCtx, { maxTokens: 2048, tier: 'light' }) : { maxTokens: 2048, tier: 'light' };
+            const pr = await app.bridge.request('api:call', { messages: P().buildProfilePrompt(pCtx, tid, cname), options: pOpts });
             const parsed = P().parseAIResponse(pr && pr.text);
             if (parsed) { fullProf = Object.assign({}, fullProf, parsed, { terminalId: tid, avatar: fullProf.avatar || S().generateAvatar(parsed.nickname || cname) }); st.profiles[tid] = fullProf; await app.store.saveAll(); }
           } catch (_) {}
         }
         const hist = await app.store.loadChat(tid, originCid);
         const pref = st.desk && st.desk.prefs ? st.desk.prefs[chatKey] : null;
-        const res = await app.bridge.request('api:call', { messages: P().buildChatPrompt(gCtx, fullProf, hist, promptMsgText, pref), options: { maxTokens: 800, temperature: 0.85, tier: 'light' } });
+        const cOpts = P().buildApiOptions ? P().buildApiOptions(gCtx, { maxTokens: 800, temperature: 0.85, tier: 'light' }) : { maxTokens: 800, temperature: 0.85, tier: 'light' };
+        const res = await app.bridge.request('api:call', { messages: P().buildChatPrompt(gCtx, fullProf, hist, promptMsgText, pref), options: cOpts });
         const lines = String((res && res.text) || '').trim().split('\n').map((l) => l.trim()).filter((l) => l && !/^[-—─━=*~_]{2,}$/.test(l));
         const replies = lines.length ? lines : ['（对方沉默了一会儿）'];
         for (const line of replies) {
@@ -911,10 +914,11 @@
       chatUi.lastError = null;
       app.rerender();
       try {
-        const gCtx = await app.ensureGardenContext(true);
+        const gCtx = await app.ensureGardenContext(true, { terminalPart: 'group' });
         const members = grp.members.map((id) => st.profiles[id] || st.friends.find((f) => f.terminalId === id) || { terminalId: id, nickname: id });
         const hist = await app.store.loadGroupChat(gid, originCid);
-        const res = await app.bridge.request('api:call', { messages: P().buildGroupChatPrompt(gCtx, grp, members, hist, promptMsgText), options: { maxTokens: 1200, temperature: 0.85, tier: 'light' } });
+        const gOpts = P().buildApiOptions ? P().buildApiOptions(gCtx, { maxTokens: 1200, temperature: 0.85, tier: 'light' }) : { maxTokens: 1200, temperature: 0.85, tier: 'light' };
+        const res = await app.bridge.request('api:call', { messages: P().buildGroupChatPrompt(gCtx, grp, members, hist, promptMsgText), options: gOpts });
         const rawLines = String((res && res.text) || '').trim().split('\n').filter((l) => l.trim());
         for (const rl of rawLines) {
           const parsed = P().parseGroupReplyLine(rl, members);

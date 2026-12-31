@@ -76,8 +76,9 @@
         app.busy = true;
         app.rerender();
         try {
-          const gCtx = await app.ensureGardenContext(true);
-          const res = await app.bridge.request('api:call', { messages: P().buildRefreshMomentPrompt(gCtx, p), options: { maxTokens: 1024, tier: 'light' } });
+          const gCtx = await app.ensureGardenContext(true, { terminalPart: 'moment' });
+          const mOpts = P().buildApiOptions ? P().buildApiOptions(gCtx, { maxTokens: 1024, tier: 'light' }) : { maxTokens: 1024, tier: 'light' };
+          const res = await app.bridge.request('api:call', { messages: P().buildRefreshMomentPrompt(gCtx, p), options: mOpts });
           const parsed = P().parseAIResponse(res && res.text);
           if (parsed && Array.isArray(parsed.moments) && parsed.moments.length) {
             p.moments = Array.isArray(p.moments) ? p.moments : [];
@@ -261,8 +262,9 @@
       app.busy = true;
       app.rerender();
       try {
-        const gCtx = await app.ensureGardenContext();
-        const res = await app.bridge.request('api:call', { messages: P().buildProfilePrompt(gCtx, tid, p.nickname || p.realName), options: { maxTokens: 2048 } });
+        const gCtx = await app.ensureGardenContext(true, { terminalPart: 'discovery' });
+        const pOpts = P().buildApiOptions ? P().buildApiOptions(gCtx, { maxTokens: 2048 }) : { maxTokens: 2048 };
+        const res = await app.bridge.request('api:call', { messages: P().buildProfilePrompt(gCtx, tid, p.nickname || p.realName), options: pOpts });
         const parsed = P().parseAIResponse(res && res.text);
         if (parsed) {
           st.profiles[tid] = Object.assign({}, p, parsed, { terminalId: tid, avatar: p.avatar || S().generateAvatar(parsed.nickname || tid) });
@@ -286,12 +288,13 @@
       app.busy = true;
       app.rerender();
       try {
-        const gCtx = await app.ensureGardenContext();
+        const gCtx = await app.ensureGardenContext(true, { terminalPart: 'moment' });
+        const mOpts = P().buildApiOptions ? P().buildApiOptions(gCtx, { maxTokens: 1024 }) : { maxTokens: 1024 };
         let addedCount = 0;
         for (const f of st.friends.slice(0, 4)) {
           if (!app.ready || store !== app.store || st !== store.getState()) return;
           const prof = st.profiles[f.terminalId] || f;
-          const res = await app.bridge.request('api:call', { messages: P().buildRefreshMomentPrompt(gCtx, prof), options: { maxTokens: 1024 } });
+          const res = await app.bridge.request('api:call', { messages: P().buildRefreshMomentPrompt(gCtx, prof), options: mOpts });
           const parsed = P().parseAIResponse(res && res.text);
           if (parsed && Array.isArray(parsed.moments)) {
             for (const m of parsed.moments) {

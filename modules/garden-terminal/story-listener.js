@@ -342,46 +342,8 @@
   }
 
   async function aiDeepScanStory(app) {
-    if (!app || !app.store || !app.bridge || app.busy) return null;
-    app.busy = true;
-    app.rerender();
-    try {
-      const gCtx = await app.ensureGardenContext(true);
-      const msgs = P().buildStoryExtractPrompt(gCtx);
-      const res = await app.bridge.request('api:call', { messages: msgs, options: { maxTokens: 1600, temperature: 0.3 } });
-      const parsed = P().parseAIResponse(res && res.text);
-      const arr = parsed && Array.isArray(parsed.people) ? parsed.people : [];
-      if (!arr.length) {
-        app.showToast('AI SCAN // 最近正文中未发现新的可互动人物');
-        return null;
-      }
-      const mapped = arr
-        .filter((x) => x && x.name)
-        .map((x) => ({
-          name: String(x.name).trim(),
-          source: 'story',
-          identity: x.identity || 'AI正文提取',
-          bio: x.bio || '',
-          excerpt: x.excerpt || ''
-        }));
-      const out = applyDetectedCharacters(app.store, {
-        signature: 'ai-scan-' + Date.now(),
-        characters: mapped
-      });
-      if (out.changed) await app.store.saveAll();
-      if (out.addedFriends.length) {
-        app.showToast('AI SCAN // 新增 ' + out.addedFriends.length + ' 位人物到聊天栏：' + out.addedFriends.slice(0, 3).join('、'));
-      } else {
-        app.showToast('AI SCAN // 提取 ' + mapped.length + ' 位人物，均已在列表中');
-      }
-      return out;
-    } catch (err) {
-      app.showToast('AI SCAN // ' + ((err && err.message) || 'AI扫描失败'));
-      return null;
-    } finally {
-      app.busy = false;
-      app.rerender();
-    }
+    if (app && app.showToast) app.showToast('正文人物提取功能已移除');
+    return null;
   }
 
   window.LPGardenStoryListener = {

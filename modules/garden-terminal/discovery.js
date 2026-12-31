@@ -227,15 +227,20 @@
               selectedBooks: cfg.searchScope.worldbook
                 ? (cfg.selectedWorldbooks.length ? cfg.selectedWorldbooks : undefined)
                 : [],
-              searchQuery: cfg.searchScope.worldbook ? q : ''
+              searchQuery: cfg.searchScope.worldbook ? q : '',
+              terminalPart: 'discovery'
             }
-          : null;
+          : { terminalPart: 'discovery' };
         const ctx = await app.ensureGardenContext(true, ctxOpts);
         if (!current()) return;
         if (!ctx || (app.snapshot?.chatId && ctx.chatId !== app.snapshot.chatId)) throw Error('当前存档上下文不可用');
         const terminalChats = (searching && cfg.searchScope.chats) ? await collectChatSnippets(store, st, q) : '';
         const messages = prompt(st, ctx, targetMode, q, searching ? { scope: cfg.searchScope, terminalChats } : undefined);
-        const res = await app.bridge.request('api:call', { messages, options: { maxTokens: 3000, tier: 'light' } });
+        const skipBooks = Boolean(searching && (cfg.searchScope.worldbook === false || (cfg.searchScope.worldbook !== false && ctx.worldbookMatches)));
+        const apiOpts = window.LPGardenPrompts.buildApiOptions
+          ? window.LPGardenPrompts.buildApiOptions(ctx, { maxTokens: 3000, tier: 'light' }, { skipBooks })
+          : { maxTokens: 3000, tier: 'light' };
+        const res = await app.bridge.request('api:call', { messages, options: apiOpts });
         if (!current()) return;
         hits = fromResponse(st, targetMode, window.LPGardenPrompts.parseAIResponse(res?.text), q);
         for (const { p } of hits) st.profiles[p.terminalId] = p;

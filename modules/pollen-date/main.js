@@ -2,6 +2,7 @@
   'use strict';
 
   const D = () => window.LPPollenDateData;
+  const P = () => window.LPPollenDatePrompts;
   const V = () => window.LPPollenDateViews;
 
   const METEORS = [
@@ -167,8 +168,84 @@
     }
   }
 
-  function refreshRecommend() {
+  let refreshingProfiles = false;
+
+  async function refreshRecommend() {
+    if (refreshingProfiles) return;
     const reg = currentRegion();
+    const canApi = Boolean(hudCtxRef && hudCtxRef.bridge && typeof hudCtxRef.bridge.request === 'function' && P() && typeof P().buildGenerateProfilesPrompt === 'function');
+    if (canApi) {
+      refreshingProfiles = true;
+      toast('正在为你匹配新的花园推荐...');
+      try {
+        const regMeta = P().resolveRegionMeta(reg);
+        let ctx = null;
+        try {
+          ctx = await hudCtxRef.bridge.request('host:getForumContext', { mode: 'pollen-profile', regionKey: regMeta.key });
+        } catch (_) {}
+        const req = P().buildGenerateProfilesPrompt({
+          region: reg,
+          regionKey: regMeta.key,
+          count: 4,
+          myProfile: state.profile,
+          paceFlt: ui.paceFlt,
+          venueFlt: ui.venueFlt,
+          mySignal: state.mySignal,
+          existingNames: state.profiles.map((x) => x.realName || x.alias),
+          worldBook: (ctx && ctx.worldBook) || '',
+          pollenGuide: (ctx && ctx.pollenGuide) || ''
+        });
+        const res = await hudCtxRef.bridge.request('api:call', { messages: req.messages, options: req.apiOptions });
+        const parsed = P().parseJsonSafe(res && res.text);
+        const rawList = Array.isArray(parsed && parsed.profiles) ? parsed.profiles : (Array.isArray(parsed) ? parsed : []);
+        if (rawList.length) {
+          const ts = Date.now().toString(36);
+          const addedIds = [];
+          rawList.forEach((item, idx) => {
+            if (!item || typeof item !== 'object') return;
+            const id = 'ai-' + ts + '-' + idx;
+            const prof = {
+              id,
+              alias: String(item.alias || ('匿名花瓣 #' + (10 + idx))),
+              realName: String(item.realName || item.alias || '巡防官'),
+              role: String(item.role || '花园巡防官'),
+              constitution: item.constitution === '伊菈' ? '伊菈' : '伊芙',
+              dominance: String(item.dominance || '温柔配合'),
+              region: String(item.region || regMeta.name),
+              dist: String(item.dist || '300m · 同区在线'),
+              freeTonight: item.freeTonight !== false,
+              matchPct: Math.max(75, Math.min(99, Number(item.matchPct) || 91)),
+              tone: ['rose', 'mint', 'plum', 'gold', 'night'].includes(item.tone) ? item.tone : 'rose',
+              intent: String(item.intent || '🔥 今晚就约 · 已订乐园房'),
+              window: String(item.window || '今晚 21:00–01:00'),
+              appearance: String(item.appearance || ''),
+              scent: String(item.scent || ''),
+              pace: String(item.pace || '直球速约'),
+              venueKey: String(item.venueKey || '永不凋谢的乐园'),
+              tags: Array.isArray(item.tags) ? item.tags.map(String).slice(0, 6) : [],
+              quote: String(item.quote || ''),
+              pref: String(item.pref || ''),
+              boundary: String(item.boundary || ''),
+              revealed: false
+            };
+            state.profiles.unshift(prof);
+            addedIds.push(id);
+          });
+          if (addedIds.length) {
+            state.recommendIds = addedIds.concat(state.recommendIds.filter((x) => !addedIds.includes(x))).slice(0, 6);
+            state.deckIds = addedIds.concat(state.deckIds.filter((x) => !addedIds.includes(x)));
+            await save();
+            toast('已为你生成 ' + addedIds.length + ' 位新的花粉推荐');
+            paint();
+            return;
+          }
+        }
+      } catch (_) {
+        // 回退到本地洗牌
+      } finally {
+        refreshingProfiles = false;
+      }
+    }
     const list = state.profiles.slice();
     list.sort((a, b) => {
       if (state.settings.sameRegionFirst) {
@@ -192,6 +269,38 @@
     await save();
     paint();
     const partner = state.profiles.find((p) => p.id === ch.id);
+    const canApi = Boolean(hudCtxRef && hudCtxRef.bridge && typeof hudCtxRef.bridge.request === 'function' && P() && typeof P().buildChatReplyPrompt === 'function');
+    if (canApi && partner) {
+      try {
+        const reg = currentRegion();
+        const regMeta = P().resolveRegionMeta(partner.region || reg);
+        let ctx = null;
+        try {
+          ctx = await hudCtxRef.bridge.request('host:getForumContext', { mode: 'pollen-chat', regionKey: regMeta.key });
+        } catch (_) {}
+        const req = P().buildChatReplyPrompt({
+          partner,
+          chat: ch,
+          myProfile: state.profile,
+          region: reg,
+          regionKey: regMeta.key,
+          userText: clean,
+          worldBook: (ctx && ctx.worldBook) || '',
+          pollenGuide: (ctx && ctx.pollenGuide) || ''
+        });
+        const res = await hudCtxRef.bridge.request('api:call', { messages: req.messages, options: req.apiOptions });
+        const replyText = P().parseChatReply(res && res.text);
+        if (replyText && state) {
+          ch.messages.push({ id: 'mr-' + Date.now().toString(36), from: 'them', text: replyText });
+          await save();
+          ui.deckFlipped = false;
+          paint();
+          return;
+        }
+      } catch (_) {
+        // 回退到本地模拟回复
+      }
+    }
     if (replyTimer) clearTimeout(replyTimer);
     replyTimer = setTimeout(async () => {
       replyTimer = null;

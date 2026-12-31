@@ -36,20 +36,25 @@
     const data = window.LPGardenForumData || {};
     const guides = data.POST_TAG_GUIDES || {};
     const catGuides = data.POST_TAG_CATEGORY_GUIDES || {};
-    const constraint = '【Tag 筛选约束】\n' +
-      list.map((t) => '· ' + [t.big, t.small, t.third, t.fourth].filter(Boolean).join(' > ') + '：' + (t.desc || t.fourth || t.third || t.small || t.big)).join('\n');
+    const sentence = typeof data.formatSelectedTagsSentence === 'function'
+      ? data.formatSelectedTagsSentence(list)
+      : '';
+    const constraint = (sentence ? ('帖子主题：' + sentence + '（参考`<论坛指导>`对应条目）\n') : '') +
+      '【Tag 筛选约束】\n' +
+      list.map((t) => '· ' + [t.theme || t.big, t.tag || t.fourth || t.third || t.small].filter(Boolean).join(' > ') + '：' + (t.desc || t.tag || t.fourth || t.third || t.small || t.big)).join('\n');
     const guideBlocks = [];
     for (const tg of list) {
-      const fullKey = [tg.big, tg.small, tg.third, tg.fourth].filter(Boolean).join('>');
-      const exact = guides[fullKey];
+      const theme = tg.theme || tg.big || '';
+      const tag = tg.tag || tg.fourth || tg.third || tg.small || '';
+      const fullKey = [theme, tag].filter(Boolean).join('>');
+      const exact = guides[fullKey] || guides[[tg.big, tg.small, tg.third, tg.fourth].filter(Boolean).join('>')];
       if (exact && String(exact).trim()) {
-        guideBlocks.push('【专项板块指导：' + (tg.fourth || tg.third || tg.small || tg.big) + '】\n' + exact);
+        guideBlocks.push('【专项板块指导：' + (tag || theme) + '】\n' + exact);
         continue;
       }
-      const catKey = tg.big && tg.small ? (tg.big + '>' + tg.small) : (tg.big || '');
-      const cat = catGuides[catKey] || catGuides[tg.big] || '';
+      const cat = catGuides[theme] || catGuides[tg.big] || '';
       if (cat) {
-        guideBlocks.push('【专项板块指导：' + (tg.fourth || tg.third || tg.small || tg.big) + '】\n主题聚焦：' + (tg.desc || tg.fourth || tg.small || tg.big) + '\n' + cat);
+        guideBlocks.push('【专项板块指导：' + (tag || theme) + '】\n主题聚焦：' + (tg.desc || tag || theme) + '\n' + cat);
       }
     }
     return guideBlocks.length ? (constraint + '\n\n' + guideBlocks.join('\n\n')) : constraint;
@@ -527,10 +532,10 @@
           else {
             p.selectedTags.push({
               key,
+              theme: full[0] || '',
+              tag: full[1] || '',
               big: full[0] || '',
-              small: full[1] || '',
-              third: full[2] || '',
-              fourth: full[3] || '',
+              fourth: full[1] || '',
               desc: target.desc || target.name
             });
             p.enabled = true;

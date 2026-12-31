@@ -250,8 +250,9 @@
       const regionKey = P.resolveRegionKey(region);
       const regionName = D().formatRegionName(region);
       let forumCtx = null;
-      try { forumCtx = await hudCtxRef.bridge.request('host:getForumContext', {}); } catch (_) {}
+      try { forumCtx = await hudCtxRef.bridge.request('host:getForumContext', { mode: 'flower-net', regionKey }); } catch (_) {}
       const worldBook = (forumCtx && forumCtx.worldBook) || '';
+      const flowerNetGuide = (forumCtx && forumCtx.flowerNetGuide) || '';
       const worldDate = resolveWorldDate(forumCtx);
       const nowMs = Date.now();
       const trendCheck = P.shouldRefreshTrends(state.trendsMeta && state.trendsMeta[regionKey], worldDate, nowMs);
@@ -271,6 +272,7 @@
         includeTrends: trendCheck.refresh,
         worldDate,
         worldBook,
+        flowerNetGuide,
         userName: state.profile.name,
         recentPosts
       });

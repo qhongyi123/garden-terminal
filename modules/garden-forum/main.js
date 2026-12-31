@@ -282,52 +282,78 @@
       }
       return app.data.todayRecommend;
     },
-    isSelected(b, s, t, f) {
-      const tree = window.LPGardenForumData.POST_TAG_TREE;
+    isSelected(b, s) {
+      const tree = window.LPGardenForumData.POST_TAG_TREE || [];
       const sel = app.data.selectedTags || [];
-      const hasLeaf = (bn, sn, tn, fn) => sel.some((x) => x.big === bn && x.small === sn && x.third === tn && x.fourth === fn);
+      const hasLeaf = (themeName, tagName) => sel.some((x) => {
+        const th = (x && (x.theme || x.big)) || '';
+        const tg = (x && (x.tag || x.fourth || x.third || x.small)) || '';
+        return th === themeName && tg === tagName;
+      });
       const big = tree[b];
-      if (f != null) return hasLeaf(big.name, big.children[s].name, big.children[s].children[t].name, big.children[s].children[t].children[f].name);
-      if (t != null) return big.children[s].children[t].children.every((_, fi) => app.isSelected(b, s, t, fi));
-      if (s != null) return big.children[s].children.every((_, ti) => app.isSelected(b, s, ti));
-      return big.children.every((_, si) => app.isSelected(b, si));
+      if (!big || !Array.isArray(big.children)) return false;
+      if (s != null) {
+        const item = big.children[s];
+        return Boolean(item && hasLeaf(big.name, item.name));
+      }
+      return big.children.length > 0 && big.children.every((item) => hasLeaf(big.name, item.name));
     },
-    toggleTagSelect(b, s, t, f) {
-      const tree = window.LPGardenForumData.POST_TAG_TREE;
+    toggleTagSelect(b, s) {
+      const tree = window.LPGardenForumData.POST_TAG_TREE || [];
       const sel = app.data.selectedTags || (app.data.selectedTags = []);
-      const toggleLeaf = (bn, sn, tn, fn, desc, forceAdd) => {
-        const idx = sel.findIndex((x) => x.big === bn && x.small === sn && x.third === tn && x.fourth === fn);
-        if (forceAdd === true) { if (idx < 0) sel.push({ big: bn, small: sn, third: tn, fourth: fn, fourthDesc: desc }); }
+      const toggleLeaf = (themeName, item, forceAdd) => {
+        const idx = sel.findIndex((x) => {
+          const th = (x && (x.theme || x.big)) || '';
+          const tg = (x && (x.tag || x.fourth || x.third || x.small)) || '';
+          return th === themeName && tg === item.name;
+        });
+        const entry = {
+          theme: themeName,
+          tag: item.name,
+          big: themeName,
+          fourth: item.name,
+          guideIndex: item.guideIndex || 0,
+          desc: item.desc || item.name
+        };
+        if (forceAdd === true) { if (idx < 0) sel.push(entry); }
         else if (forceAdd === false) { if (idx >= 0) sel.splice(idx, 1); }
         else if (idx >= 0) sel.splice(idx, 1);
-        else sel.push({ big: bn, small: sn, third: tn, fourth: fn, fourthDesc: desc });
+        else sel.push(entry);
       };
       const big = tree[b];
-      if (f != null) {
-        const sm = big.children[s], th = sm.children[t], fth = th.children[f];
-        toggleLeaf(big.name, sm.name, th.name, fth.name, fth.desc);
+      if (!big || !Array.isArray(big.children)) return;
+      if (s != null) {
+        const item = big.children[s];
+        if (item) toggleLeaf(big.name, item);
       } else {
-        const allOn = app.isSelected(b, s, t);
-        const sList = s != null ? [big.children[s]] : big.children;
-        for (const sm of sList) {
-          const tList = t != null ? [sm.children[t]] : sm.children;
-          for (const th of tList) for (const fth of th.children) toggleLeaf(big.name, sm.name, th.name, fth.name, fth.desc, !allOn);
-        }
+        const allOn = app.isSelected(b);
+        for (const item of big.children) toggleLeaf(big.name, item, !allOn);
       }
       app.save();
       app.rerender();
     },
     selectRecommendedTag() {
       const target = app.getTodayRecommendTag();
-      const tree = window.LPGardenForumData.POST_TAG_TREE;
-      for (const big of tree) for (const sm of big.children) for (const th of sm.children) for (const fth of th.children) {
-        if (fth.name === target) {
-          const sel = app.data.selectedTags || (app.data.selectedTags = []);
-          if (!sel.some((x) => x.fourth === target)) sel.push({ big: big.name, small: sm.name, third: th.name, fourth: fth.name, fourthDesc: fth.desc });
-          app.save();
-          app.showToast('FORUM // 已选择今日推荐tag：' + target);
-          app.rerender();
-          return;
+      const tree = window.LPGardenForumData.POST_TAG_TREE || [];
+      for (const big of tree) {
+        for (const item of (big.children || [])) {
+          if (item.name === target) {
+            const sel = app.data.selectedTags || (app.data.selectedTags = []);
+            if (!sel.some((x) => (x.tag || x.fourth) === target)) {
+              sel.push({
+                theme: big.name,
+                tag: item.name,
+                big: big.name,
+                fourth: item.name,
+                guideIndex: item.guideIndex || 0,
+                desc: item.desc || item.name
+              });
+            }
+            app.save();
+            app.showToast('FORUM // 已选择今日推荐tag：' + target);
+            app.rerender();
+            return;
+          }
         }
       }
     },
@@ -738,7 +764,12 @@
       app.modal = null;
       try {
         const res = await hudCtx.bridge.request('storage:get', { key: 'garden_forum_' + cid + '_data' });
-        if (res && res.value) app.data = Object.assign(createDefaultData(), JSON.parse(res.value));
+        if (res && res.value) {
+          app.data = Object.assign(createDefaultData(), JSON.parse(res.value));
+          if (window.LPGardenForumData && typeof window.LPGardenForumData.normalizeSelectedTags === 'function') {
+            app.data.selectedTags = window.LPGardenForumData.normalizeSelectedTags(app.data.selectedTags);
+          }
+        }
       } catch (_) {}
     }
     if (!isForumOpen || currentBody !== bodyEl) return;
@@ -767,7 +798,12 @@
       if (currentHudCtx && currentHudCtx.bridge) {
         try {
           const res = await currentHudCtx.bridge.request('storage:get', { key: 'garden_forum_' + cid + '_data' });
-          if (res && res.value) app.data = Object.assign(createDefaultData(), JSON.parse(res.value));
+          if (res && res.value) {
+            app.data = Object.assign(createDefaultData(), JSON.parse(res.value));
+            if (window.LPGardenForumData && typeof window.LPGardenForumData.normalizeSelectedTags === 'function') {
+              app.data.selectedTags = window.LPGardenForumData.normalizeSelectedTags(app.data.selectedTags);
+            }
+          }
         } catch (_) {}
       }
     }

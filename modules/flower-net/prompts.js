@@ -206,6 +206,9 @@
     const recentTexts = Array.isArray(o.recentPosts) ? o.recentPosts.slice(0, 6) : [];
     const worldDate = String(o.worldDate || '').trim();
 
+    const countryMap = { daisy: '日本', rose: '美国', sunflower: '俄罗斯', iris: '法国', maple: '加拿大' };
+    const countryName = countryMap[regionKey] || '日本';
+
     const filterHints = {
       all: '推荐综合流：混合当地官方号/常驻博主/普通巡防官与热心市民动态，体裁涵盖图文、日常吐槽、投票或 1 条短视频/直播贴。',
       following: '已关注流：优先从已关注博主（' + (followedAuthors.map((a) => a.nickname || a).join('、') || culture.official) + '）中挑选发帖，贴合各自人设口吻。',
@@ -215,50 +218,78 @@
     };
 
     const trendInstruction = includeTrends
-      ? '【热搜榜顺带刷新任务（本次已触发）】\n请同时在输出 JSON 中提供 `trends` 数组（5 条「' + regionName + '区」最新实时热搜，前 2 条 hot:true），格式：{"tag":"#话题名","count":"8.6万 讨论","hot":true}；新生成的动态请自然呼应其中 1~2 条新热搜。'
-      : '【当前花区热搜参考（本次无需重新生成 trends）】\n当前热搜榜：' + currentTrends.map((t) => t.tag).join('、') + '。请让部分动态自然呼应这些热搜话题，不要输出 trends 字段。';
+      ? '热搜要求：本次需要顺带刷新热搜榜（输出 5 条「' + regionName + '区」最新实时热搜，前 2 条 hot:true），新动态须自然呼应其中 1~2 条新热搜。'
+      : '当前花区热搜参考（本次无需重新生成 trends）：' + currentTrends.map((t) => t.tag).join('、') + '。';
 
     const sys = [
-      '【最高优先级：花之网 · 花潮动态生成引擎】',
-      '你正在为花园世界观的社交网络「花之网（花潮）」生成真实活人感的最新动态流。',
-      '【世界观铁律】',
-      '1. 全员女性巡防官（区分伊芙与伊菈），不存在男性巡防官；禁止称呼“老公”；禁止出现微博/推特/X/Ins/小红书/抖音/MomoTalk等现实平台名称。',
-      '2. 尺度擦边图片或视频常被「圣母小助手」风纪打码/吞图，帖子和评论区可以自然吐槽「圣母小助手」。',
-      '3. 当前花区文化：' + culture.tone + '（本区官方号：' + culture.official + '）',
-      '4. 禁止输出解释文字、Markdown 围栏或多余注释，严格输出单个合法 JSON 对象。',
-      o.worldBook ? ('\n【世界观参考】\n' + WB_GUARD + '\n' + String(o.worldBook).slice(0, 2800)) : ''
-    ].filter(Boolean).join('\n');
+      '巡防官你好，我是终端内置的圣母小助手，检测到你本次正在使用花之网APP的花潮功能。',
+      '检测到您的IP为：' + countryName + '（' + regionName + '区），我会在生成时以当地文化为主。',
+      '同时将`<花潮指导>`作为主要风格与博主参考。',
+      '',
+      '花潮的格式如下（严格输出单个合法 JSON 对象，禁止使用 Markdown 代码块，禁止附带任何额外解释或非 JSON 文本）：',
+      '{',
+      '  "posts": [',
+      '    {',
+      '      "authorInfo": {',
+      '        "nickname": "活人感昵称",',
+      '        "email": "@id",',
+      '        "region": "' + regionName + '",',
+      '        "affiliation": "所属部门或身份"',
+      '      },',
+      '      "postInfo": {',
+      '        "publishedAt": "刚刚 | 3分钟前 | 12分钟前",',
+      '        "topics": ["#话题1", "#话题2"],',
+      '        "content": {',
+      '          "type": "graphic | video",',
+      '          "text": "80~200字活人感正文（可自然@博主）",',
+      '          "photos": [{"title": "图片标题", "description": "60~120字具体画面细节描述"}],',
+      '          "poll": null,',
+      '          "video": null',
+      '        }',
+      '      },',
+      '      "likes": 420,',
+      '      "reposts": 65,',
+      '      "views": 6800,',
+      '      "commentCount": 138,',
+      '      "comments": [',
+      '        {"author": "网友昵称", "text": "有接梗/吐槽/互怼感的评论"}',
+      '      ]',
+      '    }',
+      '  ]' + (includeTrends ? ',\n  "trends": [\n    {"tag": "#新热搜话题", "count": "12.4万 讨论", "hot": true}\n  ]' : ''),
+      '}',
+      '',
+      '格式约束：',
+      '- posts 数组固定 4 条；每条帖子附带 3~5 条活人感评论。',
+      '- 若为投票帖，poll 填 {"options":[{"label":"选项1","votes":120},{"label":"选项2","votes":95}],"picked":-1}；若为视频/直播帖，type 填 "video" 且 video 填 {"title":"视频标题","duration":"04:20","isLive":false,"maskText":"圣母小助手打码文案","desc":"视频内容文字简介"}。',
+      includeTrends
+        ? ('- trends 数组固定 5 条「' + regionName + '区」最新实时热搜（前 2 条 hot:true），新动态须自然呼应其中 1~2 条热搜。')
+        : '- 本次无需重新生成 trends，不要输出 trends 字段。',
+      '- 所有键名、层级与数据类型必须与上述 JSON 结构完全一致。',
+      '',
+      '请给出你的相关需求，我会以该格式为您生成相关内容。'
+    ].join('\n');
 
     const user = [
-      '请为「' + regionName + '区」花潮刷新生成 4 条全新动态' + (worldDate ? ('（当前世界日期：' + worldDate + '）') : '') + '。',
+      '圣母小助手，请你生成吧。',
+      '请为「' + regionName + '区」花潮生成 4 条最新动态' + (worldDate ? ('（当前世界日期：' + worldDate + '）') : '') + '。',
       '当前筛选视图：' + (filterHints[filter] || filterHints.all),
       followedAuthors.length ? ('已关注博主参考：' + followedAuthors.map((a) => (typeof a === 'string' ? a : (a.nickname + (a.bio ? '（' + a.bio.slice(0, 36) + '）' : '')))).join('；')) : '',
       recentTexts.length ? ('请避免与以下近期动态雷同：' + recentTexts.map((t) => '「' + String(t).slice(0, 26) + '」').join('、')) : '',
-      trendInstruction,
-      '【严格 JSON 输出格式】',
-      '{' +
-        '"posts":[{' +
-          '"authorInfo":{"nickname":"活人感昵称","email":"@id","region":"' + regionName + '","affiliation":"所属部门或身份"},' +
-          '"postInfo":{"publishedAt":"刚刚|3分钟前|12分钟前","topics":["#话题1","#话题2"],"content":{' +
-            '"type":"graphic或video","text":"80~200字活人感正文（可自然@博主）",' +
-            '"photos":[{"title":"图片标题","description":"60~120字具体画面细节描述"}],' +
-            '"poll":null,' +
-            '"video":null' +
-          '}},' +
-          '"likes":420,"reposts":65,"views":6800,"commentCount":138,' +
-          '"comments":[{"author":"网友昵称","text":"有接梗/吐槽/互怼感的评论"}]' +
-        '}]' +
-        (includeTrends ? ',"trends":[{"tag":"#新热搜话题","count":"12.4万 讨论","hot":true}]' : '') +
-      '}',
-      '补充规范：每条帖子需附带 3~5 条活人感评论；若为投票帖，poll 填 {"options":[{"label":"选项1","votes":120},{"label":"选项2","votes":95}],"picked":-1}；若为视频/直播帖，type 填 "video" 且 video 填 {"title":"视频标题","duration":"04:20","isLive":false,"maskText":"圣母小助手打码文案","desc":"视频内容文字简介"}。'
+      trendInstruction
     ].filter(Boolean).join('\n');
+
+    const rawWb = String(o.worldBook || '').trim();
+    const guideTxt = String(o.flowerNetGuide || '').trim();
+    const linkedWorldBook = (guideTxt && !rawWb.includes('<花潮指导>'))
+      ? (rawWb ? (rawWb + '\n\n' + guideTxt) : guideTxt)
+      : rawWb;
 
     return {
       includeTrends,
       regionKey,
       regionName,
       messages: [{ role: 'system', content: sys }, { role: 'user', content: user }],
-      apiOptions: { useActivePreset: true, maxTokens: 6144, worldBook: o.worldBook || '' }
+      apiOptions: { useActivePreset: true, maxTokens: 6144, worldBook: linkedWorldBook, includeGardenWorldbook: false }
     };
   }
 

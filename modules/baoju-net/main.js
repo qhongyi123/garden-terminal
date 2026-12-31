@@ -288,11 +288,12 @@
         '<div class="bj-actions">'+(isProfile||isTopic||published?'':'<button class="bj-soft" type="submit" value="draft">存为草稿</button>')+
         '<button class="bj-primary" type="submit" value="save">'+(isProfile||published?'保存修改':'确认发布')+'</button></div></form>';
     }
-    async function fetchWorldBook(){
+    async function fetchWorldBook(section){
+      const mode=section==='vip'?'baoju-vip':(section==='forum'?'baoju-forum':'baoju-normal');
       try{
-        const f=await ctx.bridge?.request?.('host:getForumContext',{});
-        return (f&&f.worldBook)||'';
-      }catch(_){return '';}
+        const f=await ctx.bridge?.request?.('host:getForumContext',{mode});
+        return {worldBook:(f&&f.worldBook)||'',baojuGuide:(f&&f.baojuGuide)||''};
+      }catch(_){return {worldBook:'',baojuGuide:''};}
     }
     async function unlockVip(){
       if(busyAction||data.vipUnlocked)return;
@@ -320,9 +321,9 @@
       if(!P){notify('提示词模块未加载');return;}
       busyAction='refresh-'+ch;draw();
       try{
-        const wb=await fetchWorldBook();
+        const wbCtx=await fetchWorldBook(ch==='hall'?'vip':'normal');
         const cats=catsFor(ch);
-        const req=P.buildRefreshCatalogPrompt({channel:ch,category,categories:cats,worldBook:wb,userName:nickname()});
+        const req=P.buildRefreshCatalogPrompt({channel:ch,category,categories:cats,worldBook:wbCtx.worldBook,baojuGuide:wbCtx.baojuGuide,userName:nickname()});
         const res=await ctx.bridge.request('api:call',{messages:req.messages,options:req.apiOptions});
         const parsed=P.parseJsonSafe(res&&res.text);
         const arr=Array.isArray(parsed?.videos)?parsed.videos:(Array.isArray(parsed)?parsed:[]);
@@ -355,8 +356,8 @@
       if(!P){notify('提示词模块未加载');return;}
       busyAction='dl-'+vid;draw();
       try{
-        const wb=await fetchWorldBook();
-        const req=P.buildDownloadVideoPrompt({video:v,worldBook:wb,userName:nickname()});
+        const wbCtx=await fetchWorldBook(v.channel==='hall'?'vip':'normal');
+        const req=P.buildDownloadVideoPrompt({video:v,worldBook:wbCtx.worldBook,baojuGuide:wbCtx.baojuGuide,userName:nickname()});
         const res=await ctx.bridge.request('api:call',{messages:req.messages,options:req.apiOptions});
         const rawText=P.stripThink(res&&res.text);
         if(!rawText)throw new Error('接口返回为空');
@@ -381,8 +382,8 @@
       if(!P){notify('提示词模块未加载');return;}
       busyAction='refresh-forum';draw();
       try{
-        const wb=await fetchWorldBook();
-        const req=P.buildRefreshForumPrompt({board,boards,worldBook:wb});
+        const wbCtx=await fetchWorldBook('forum');
+        const req=P.buildRefreshForumPrompt({board,boards,worldBook:wbCtx.worldBook,baojuGuide:wbCtx.baojuGuide});
         const res=await ctx.bridge.request('api:call',{messages:req.messages,options:req.apiOptions});
         const parsed=P.parseJsonSafe(res&&res.text);
         const arr=Array.isArray(parsed?.topics)?parsed.topics:(Array.isArray(parsed)?parsed:[]);

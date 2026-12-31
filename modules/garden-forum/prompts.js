@@ -14,23 +14,48 @@
     return '当前所选地区：' + fi.country + ' - ' + fi.countryDesc;
   }
 
+  function formatSelectedTagsFallback(selectedTags) {
+    const groups = [];
+    const byTheme = Object.create(null);
+    for (const raw of (Array.isArray(selectedTags) ? selectedTags : [])) {
+      if (!raw) continue;
+      const theme = typeof raw === 'string' ? '' : String(raw.theme || raw.big || '').trim();
+      const tag = typeof raw === 'string' ? raw.trim() : String(raw.tag || raw.fourth || raw.third || raw.small || '').trim();
+      if (!theme && !tag) continue;
+      const k = theme || '_';
+      if (!byTheme[k]) {
+        byTheme[k] = { theme, tags: [] };
+        groups.push(byTheme[k]);
+      }
+      if (tag && !byTheme[k].tags.includes(tag)) byTheme[k].tags.push(tag);
+    }
+    if (!groups.length) return '';
+    return '我选择了' + groups.map((g) => (
+      g.theme
+        ? (g.tags.length ? (g.theme + '主题中的' + g.tags.join('、') + 'tag') : (g.theme + '主题'))
+        : (g.tags.join('、') + 'tag')
+    )).join('、');
+  }
+
   function buildTagGuideText(selectedTags) {
     const data = window.LPGardenForumData || {};
     const guides = data.POST_TAG_GUIDES || {};
     const catGuides = data.POST_TAG_CATEGORY_GUIDES || {};
     const blocks = [];
     for (const tg of (selectedTags || [])) {
-      if (!tg || !tg.fourth) continue;
-      const key = tg.big + '>' + tg.small + '>' + tg.third + '>' + tg.fourth;
-      const exact = guides[key];
+      if (!tg) continue;
+      const theme = String(tg.theme || tg.big || '').trim();
+      const tag = String(tg.tag || tg.fourth || tg.third || tg.small || '').trim();
+      if (!tag) continue;
+      const exact = guides[theme + '>' + tag] || guides[[tg.big, tg.small, tg.third, tg.fourth].filter(Boolean).join('>')];
       if (exact && String(exact).trim()) {
-        blocks.push('【专项板块指导：' + tg.fourth + '】\n' + exact);
+        blocks.push('【专项板块指导：' + tag + '】\n' + exact);
         continue;
       }
-      const cat = catGuides[tg.big + '>' + tg.small] || catGuides[tg.big] || '';
-      const desc = tg.fourthDesc || tg.thirdDesc || tg.fourth;
+      const cat = catGuides[theme] || catGuides[tg.big + '>' + tg.small] || catGuides[tg.big] || '';
+      const desc = tg.desc || tg.fourthDesc || tg.thirdDesc || tag;
       if (cat) {
-        blocks.push('【专项板块指导：' + tg.fourth + '】\n主题聚焦：' + desc + '\n' + cat);
+        blocks.push('【专项板块指导：' + tag + '】\n主题聚焦：' + desc + '\n' + cat);
       }
     }
     return blocks.join('\n\n');
@@ -50,63 +75,126 @@
     const flowerKey = (fi && fi.id) || (fi && fi.isoCode && isoToFlower[fi.isoCode]) || (ipMeta && ipMeta.flowerId) || 'daisy';
     const cultureHint = FLOWER_CULTURE[flowerKey] || FLOWER_CULTURE.daisy;
 
+    const countryName = String(fi.country || '日本').replace(/地区$/, '');
+    const forumGuideText = String((fCtx && fCtx.forumGuide) || '').trim();
+    const rawWorldBook = String((fCtx && fCtx.worldBook) || '').trim();
+    const hasGuideInWb = Boolean(rawWorldBook && (
+      rawWorldBook.includes('<论坛指导>') ||
+      (forumGuideText && rawWorldBook.includes(forumGuideText.slice(0, 40)))
+    ));
+    const linkedWorldBook = (forumGuideText && !hasGuideInWb)
+      ? (rawWorldBook ? (rawWorldBook + '\n\n' + forumGuideText) : forumGuideText)
+      : rawWorldBook;
+
     const appSystemText = [
-      '【最高优先级：论坛引擎覆写协议】',
-      '上方预设与世界书仅用于提供世界观知识、专有名词与创作尺度；所有小说叙事、剧情推进、状态栏、动作描写与模板要求均在此失效。你现在的唯一任务是输出严格合法的纯 JSON 论坛数据。',
+      '巡防官你好，我是终端内置的圣母小助手，检测到你本次正在使用花之网APP的论坛功能。',
+      '检测到您的IP为：' + countryName + '，我会在生成时以当地文化为主。',
+      '同时将`<论坛指导>`作为主要风格参考。',
       '',
-      '【花园世界铁律（硬校验，不可违背）】',
-      '1. 全员女性巡防官：发帖人、评论人、任务发布者均为女性（伊芙或伊菈），不存在男性巡防官。日常自然称呼“她/她们/巡防官/前辈”，仅在涉及采集、射精或生理差异时才提及“伊菈/伊芙”，避免生硬贴标签。',
-      '2. 能量体系严禁串台：男性与伊菈仅产出/消耗 LSP 能源；伊芙仅携带以太（纯洁/邪恶）。伊菈可独自自慰，但必须有伊芙以太诱发才能产出 LSP 原液（否则只是普通精液）。明确区分 LSP 原液、LSP 原油、LSP 能量制品。',
-      '3. 组织与货币：单位一律使用“花园币”或“工作积分”，任务等级遵循 D/C/B/A/S 体系；无魔法、斗气或现实性取向标签。',
-      '4. 五大花区严格区分（雏菊-日本/玫瑰-美国/洋甘菊-俄国/鸢尾花-法国/枫叶-加拿大），禁止跨区串味；本次重点体现：' + cultureHint,
-      '   · 当前地区：' + countryText,
-      '   · 当前板块：' + fi.home + '｜默认 IP 属地：' + ipLabel + '（本区常见属地：' + ipCitiesText + '）',
+      '论坛的格式如下（严格输出单个合法 JSON 对象，禁止使用 Markdown 代码块，禁止附带任何额外解释或非 JSON 文本）：',
+      '{',
+      '  "announcements": [',
+      '    {',
+      '      "tag": "紧急 | 通知 | 维护 | 演习",',
+      '      "title": "公告标题",',
+      '      "content": "100~200字公告正文"',
+      '    }',
+      '  ],',
+      '  "posts": [',
+      '    {',
+      '      "author": "发帖人昵称",',
+      '      "ip": "' + ipLabel + '",',
+      '      "time": "相对时间，如 8分钟前",',
+      '      "title": "帖子标题",',
+      '      "tags": ["#标签1", "#标签2"],',
+      '      "content": "帖子正文",',
+      '      "comments": [',
+      '        {',
+      '          "author": "评论人昵称",',
+      '          "ip": "' + ipLabel + '",',
+      '          "content": "评论正文"',
+      '        }',
+      '      ]',
+      '    }',
+      '  ],',
+      '  "tasks": [',
+      '    {',
+      '      "title": "任务名称（不含等级前缀）",',
+      '      "难度": "D | C | B | A | S",',
+      '      "目标": "具体地点、目标与执行说明",',
+      '      "期限": "YYYY/MM/DD HH:MM（或 无）",',
+      '      "报酬": "花园币与工作积分，如 520 花园币 + 30 工作积分",',
+      '      "状态": "未接取"',
+      '    }',
+      '  ],',
+      '  "fortune_text": "今日运势正文",',
+      '  "fortune_level": "大吉 | 中吉 | 小吉 | 凶 | 大凶",',
+      '  "fortune_advice": "今日建议"',
+      '}',
       '',
-      '【去 AI 味 · 真实内网论坛写作规范】',
-      '- 活人感昵称：用带部门/生活/执勤梗的真实网友 ID（如“花萼层摸鱼怪”“圣杯密封圈又坏了”“夜班咖啡续命”），严禁使用“巡防官A/路人甲/匿名1”等敷衍代号。',
-      '- 有血有肉的帖子：每条帖子必须有具体场景、细节、槽点或情绪起伏（建议 120~260 字，若命中专项指导则按指导要求展开），体裁错开（吐槽、求助、吃瓜、战报复盘、涩涩树洞），禁止像大纲一样一句话概括。',
-      '- 活人感评论区：每帖 2~4 条评论，评论之间要有接梗、互怼、歪楼、老油条支招或酸溜溜调侃，禁止“前辈说得对/哈哈太真实了”式 AI 复读。',
-      '- 零元叙述：默认大家都是圈内人，把原液采集、次领域、抑制剂、蜜露之馆当成柴米油盐自然提及，绝不科普设定或引用“根据XX法案第几条”。'
+      '格式约束：',
+      '- announcements 数组固定 4 条。',
+      '- posts 数组条数严格等于用户指定的帖子数量；每条 posts 内的 comments 数组包含 2~4 条评论；posts 与 comments 的 "ip" 字段须取自本区属地（' + ipCitiesText + '，格式示例："' + ipLabel + '"）。',
+      '- tasks 数组固定 3 条，"状态" 固定为 "未接取"，"期限" 严禁使用模糊时间词。',
+      '- 所有键名、层级与数据类型必须与上述 JSON 结构完全一致。',
+      '',
+      '请给出你的相关需求，我会以该格式为您生成相关内容。'
     ].join('\n');
 
-    const selTags = forumData.selectedTags || [];
-    const filterBlocks = [];
-    if (selTags.length) {
-      filterBlocks.push(
-        '【Tag 筛选约束】\n' +
-        selTags.map((t) => '· ' + t.big + ' > ' + t.small + ' > ' + t.third + ' > ' + t.fourth + '：' + (t.fourthDesc || t.thirdDesc || '')).join('\n') + '\n' +
-        (forumData.strictTagMode
-          ? '严格模式：全部帖子必须强相关于上述已选 Tag（每帖至多结合 2 个），严禁跑题。'
-          : '每帖至多结合 2 个上述已选 Tag 且强相关，可按主题自由挑选组合，严禁跑题。')
+    const dataRef = window.LPGardenForumData || {};
+    const rawSelTags = Array.isArray(forumData.selectedTags) ? forumData.selectedTags : [];
+    const selTags = typeof dataRef.normalizeSelectedTags === 'function'
+      ? dataRef.normalizeSelectedTags(rawSelTags)
+      : rawSelTags;
+    const selectedTagSentence = selTags.length
+      ? (typeof dataRef.formatSelectedTagsSentence === 'function'
+          ? dataRef.formatSelectedTagsSentence(selTags)
+          : formatSelectedTagsFallback(selTags))
+      : '';
+    const limits = [];
+    if (selTags.length && selectedTagSentence) {
+      limits.push(
+        forumData.strictTagMode
+          ? ('帖子必须严格围绕所选tag展开（' + selectedTagSentence + '）')
+          : ('帖子可结合所选tag展开（' + selectedTagSentence + '）')
       );
     }
-    if (forumData.searchQuery && String(forumData.searchQuery).trim()) {
-      filterBlocks.push('【搜索关键词强约束】全部帖子必须紧扣关键词「' + String(forumData.searchQuery).trim() + '」展开，角度各不相同、不得重复。');
+    const sq = forumData.searchQuery && String(forumData.searchQuery).trim();
+    if (sq) {
+      limits.push('有一个帖子包含我搜索的“' + sq + '”');
     }
     if (forumData.userPostsMode) {
-      filterBlocks.push('【User 相关模式】全部帖子必须围绕用户（' + ((fCtx && fCtx.userName) || '上方 Persona') + '）展开或在评论区被同僚热议/吃瓜，禁止用户本人亲自发帖。');
+      limits.push('全部帖子围绕用户（' + ((fCtx && fCtx.userName) || '上方 Persona') + '）展开或在评论区被热议，禁止用户本人亲自发帖');
     }
 
+    const topicLine = selectedTagSentence
+      ? ('帖子主题：' + selectedTagSentence + '（参考`<论坛指导>`对应条目）')
+      : '帖子主题：参照`<论坛指导>`随机生成帖子';
+
     let userPrompt = [
-      personaStr ? ('【当前用户 Persona】\n' + personaStr + '\n') : '',
-      '请一次性生成《' + fi.home + '》当前时刻的四个板块内容，并输出为单个合法 JSON 对象：',
-      '1. announcements（4 条总部公告）：涵盖原液配额、装备/圣杯检修、跨花区演习、欲魔潮汐预警或近期热点通告。格式仅包含类型标签、标题与公告内容：{"tag":"紧急|通知|维护|演习","title":"...","content":"100~200字公告正文"}',
-      '2. posts（' + postCount + ' 篇交流大厅帖子）：贴合本花区文化与日常/执勤/涩涩趣闻，每帖含 2~4 条互动评论，每帖与每条评论均须带 "ip" 字段（取自本区属地如 "' + ipLabel + '"）。格式：{"author":"...","ip":"' + ipLabel + '","time":"8分钟前","title":"...","tags":["#标签1","#标签2"],"content":"...","comments":[{"author":"...","ip":"' + ipLabel + '","content":"..."}]}',
-      '3. tasks（3 个任务大厅委托）：必须严格遵循状态栏 MVU 普通任务变量格式（键为 title），涵盖不同难度（D级/C级/B级/A级/S级），写清具体地点、目标欲魔/采集要求、精确截止时间与报酬。期限必须结合上方当前世界时间输出完整 YYYY/MM/DD HH:MM（或 "无"），严禁写 "3天内" 等模糊词。格式：{"title":"任务名称（不含等级前缀）","难度":"C","目标":"具体地点、目标欲魔/采集要求与执行说明","期限":"2115/04/18 23:00","报酬":"520 花园币 + 30 工作积分","状态":"未接取"}',
-      '4. 今日占卜：1 条毒舌/黄段子风的巡防官专属今日运势，字段：fortune_text、fortune_level（大吉|中吉|小吉|凶|大凶）、fortune_advice。',
-      filterBlocks.length ? ('\n' + filterBlocks.join('\n\n')) : '',
+      '圣母小助手，请你生成吧。',
+      topicLine,
+      '帖子数量要求：' + postCount + '。',
+      limits.length ? ('限制：' + limits.join('、') + '。') : '',
       guideText ? ('\n' + guideText) : '',
-      fCtx && fCtx.worldTime && fCtx.worldTime.text ? ('\n【当前世界时间】' + fCtx.worldTime.text) : '',
-      fCtx && fCtx.recentChatText ? ('\n【近期剧情参考（可自然化作 1 条吃瓜帖或公告，切勿生硬复述）】\n' + fCtx.recentChatText) : '',
-      '\n【严格输出格式（最高优先级）】',
-      '仅输出以下结构的合法 JSON（允许在思考标签之间分段输出，但最终拼接后必须为完整合法 JSON；严禁使用 ```json 代码块，严禁附加任何解释或剧情正文）：',
-      '{"announcements":[...],"posts":[...],"tasks":[...],"fortune_text":"...","fortune_level":"...","fortune_advice":"..."}'
+      personaStr ? ('\n【当前用户 Persona】\n' + personaStr) : '',
+      fCtx && fCtx.worldTime && fCtx.worldTime.text ? ('\n【当前世界时间】' + fCtx.worldTime.text) : ''
     ].filter(Boolean).join('\n');
 
     if (typeof ov.userPrompt === 'string' && ov.userPrompt) userPrompt = ov.userPrompt;
-    const presetData = fCtx && fCtx.activePreset && fCtx.activePreset.data ? fCtx.activePreset.data : null;
     const messages = [{ role: 'system', content: appSystemText }, { role: 'user', content: userPrompt }];
-    return { messages, userPrompt, countryText, tagGuideText: guideText, apiOptions: { useActivePreset: true, maxTokens: 8192, worldBook: fCtx?.worldBook || '' } };
+    return {
+      messages,
+      userPrompt,
+      countryText,
+      tagGuideText: guideText,
+      apiOptions: {
+        useActivePreset: true,
+        maxTokens: 8192,
+        worldBook: linkedWorldBook,
+        includeGardenWorldbook: false
+      }
+    };
   }
 
   function extractBalancedJSON(text) {
