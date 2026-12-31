@@ -14,8 +14,59 @@
     photoDraft: null,
     searchOpen: false,
     searchQuery: '',
+    ctxPopoverOpen: false,
     lastError: null
   };
+
+  function getChatContextConfig(st) {
+    if (!st.chatContextConfig || typeof st.chatContextConfig !== 'object') {
+      st.chatContextConfig = { includeRecentFloors: false, recentFloorsCount: 5 };
+    }
+    st.chatContextConfig.includeRecentFloors = Boolean(st.chatContextConfig.includeRecentFloors);
+    const n = parseInt(st.chatContextConfig.recentFloorsCount, 10);
+    st.chatContextConfig.recentFloorsCount = Number.isFinite(n) ? Math.max(1, Math.min(30, n)) : 5;
+    return st.chatContextConfig;
+  }
+
+  function renderCtxPopoverHtml(st, prefix) {
+    if (!chatUi.ctxPopoverOpen) return '';
+    const cfg = getChatContextConfig(st);
+    return '<div class="gt-ctx-pop" id="' + prefix + '-ctx-pop">' +
+      '<div class="gt-ctx-pop-row">' +
+      '<label class="gt-ctx-pop-lbl"><input type="checkbox" id="' + prefix + '-ctx-en"' + (cfg.includeRecentFloors ? ' checked' : '') + '> 附带最近剧情楼层</label>' +
+      '<label class="gt-ctx-pop-num">最近 <input type="number" id="' + prefix + '-ctx-num" min="1" max="30" value="' + cfg.recentFloorsCount + '"> 楼</label>' +
+      '</div>' +
+      '<div class="gt-ctx-pop-hint">开启后，最近楼层将插入在人物提示词之后、系统提示词之前。</div>' +
+      '</div>';
+  }
+
+  function bindCtxPopover(el, app, st, prefix) {
+    const gearBtn = el.querySelector('#' + prefix + '-ctx-gear');
+    if (gearBtn) {
+      gearBtn.onclick = () => {
+        chatUi.ctxPopoverOpen = !chatUi.ctxPopoverOpen;
+        app.rerender();
+      };
+    }
+    const enEl = el.querySelector('#' + prefix + '-ctx-en');
+    const numEl = el.querySelector('#' + prefix + '-ctx-num');
+    const cfg = getChatContextConfig(st);
+    if (enEl) {
+      enEl.onchange = async () => {
+        cfg.includeRecentFloors = Boolean(enEl.checked);
+        await app.store.saveAll().catch(() => {});
+        app.rerender();
+      };
+    }
+    if (numEl) {
+      numEl.onchange = async () => {
+        const v = parseInt(numEl.value, 10);
+        cfg.recentFloorsCount = Number.isFinite(v) ? Math.max(1, Math.min(30, v)) : 5;
+        numEl.value = String(cfg.recentFloorsCount);
+        await app.store.saveAll().catch(() => {});
+      };
+    }
+  }
 
   const SOURCE_LABELS = {
     mvu: 'MVU',
@@ -259,6 +310,7 @@
     compress: '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>',
     sidebar: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/><polyline points="13 9 16 12 13 15"/></svg>',
     more: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
+    gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
     spin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>'
   };
 
@@ -486,8 +538,23 @@
     }
   }
 
+  // 在首次异步读取前锁定发送，覆盖按钮、回车、图片、重试和重新生成。
+  function guardSend(app, store, send) {
+    return async (...args) => {
+      if (app.busy || app.store !== store || app.ready === false) return;
+      app.busy = true;
+      try {
+        await send(...args);
+      } finally {
+        app.busy = false;
+        app.rerender({ afterSend: true });
+      }
+    };
+  }
+
   async function renderPrivateChat(el, app, tid) {
-    const st = app.store.getState();
+    const store = app.store;
+    const st = store.getState();
     const esc = S().esc;
     const chatKey = 'chat:' + tid;
     const prof = st.profiles[tid] || st.friends.find((f) => f.terminalId === tid) || { terminalId: tid, nickname: tid };
@@ -540,13 +607,16 @@
       '<div class="gt-typing" id="pc-typing">● ' + esc(cname) + ' 正在输入…</div>' +
       renderErrorBarHtml(chatKey) +
       renderPhotoDraftHtml() +
+      renderCtxPopoverHtml(st, 'pc') +
       '<div class="gt-composer"><button type="button" class="gt-mini-btn" id="pc-img" title="发送图片"' + (isCharGenMasked ? ' disabled' : '') + '>' + CHAT_SVG.image + '</button>' +
       '<input id="pc-in" placeholder="发消息…" ' + (app.busy || isCharGenMasked ? 'disabled' : '') + '>' +
+      '<button type="button" class="gt-mini-btn' + (getChatContextConfig(st).includeRecentFloors ? ' is-accent' : '') + '" id="pc-ctx-gear" title="' + (getChatContextConfig(st).includeRecentFloors ? ('已附带最近 ' + getChatContextConfig(st).recentFloorsCount + ' 楼') : '楼层附带设置') + '"' + (isCharGenMasked ? ' disabled' : '') + '>' + CHAT_SVG.gear + '</button>' +
       '<button type="button" class="ef-act-btn" id="pc-send" ' + (app.busy || isCharGenMasked ? 'disabled' : '') + '>' + (app.busy ? '发送中' : '发送') + '</button></div>' +
       charGenMaskHtml +
       '</div></div>';
 
     window.GardenContacts.bindChat(el, app, chatKey, msgs, cname);
+    bindCtxPopover(el, app, st, 'pc');
     const cgRetry = el.querySelector('#pc-chargen-retry');
     if (cgRetry) {
       cgRetry.onclick = () => {
@@ -652,11 +722,16 @@
     });
 
     const requestPeerReply = async (promptMsgText, originCid, originRawCid) => {
-      app.busy = true;
+      if (app.store !== store || app.ready === false) return;
       chatUi.lastError = null;
-      app.rerender();
+      if (app.isViewing(chatKey, originCid)) app.rerender();
       try {
-        const gCtx = await app.ensureGardenContext(true, { terminalPart: 'chat' });
+        const ctxCfg = getChatContextConfig(st);
+        const gCtx = await app.ensureGardenContext(true, {
+          terminalPart: 'chat',
+          includeRecentFloors: ctxCfg.includeRecentFloors,
+          recentFloorsCount: ctxCfg.recentFloorsCount
+        });
         let fullProf = st.profiles[tid] || prof;
         if (!fullProf.description) {
           try {
@@ -664,10 +739,10 @@
             const pOpts = P().buildApiOptions ? P().buildApiOptions(pCtx, { maxTokens: 2048, tier: 'light' }) : { maxTokens: 2048, tier: 'light' };
             const pr = await app.bridge.request('api:call', { messages: P().buildProfilePrompt(pCtx, tid, cname), options: pOpts });
             const parsed = P().parseAIResponse(pr && pr.text);
-            if (parsed) { fullProf = Object.assign({}, fullProf, parsed, { terminalId: tid, avatar: fullProf.avatar || S().generateAvatar(parsed.nickname || cname) }); st.profiles[tid] = fullProf; await app.store.saveAll(); }
+            if (parsed) { fullProf = Object.assign({}, fullProf, parsed, { terminalId: tid, avatar: fullProf.avatar || S().generateAvatar(parsed.nickname || cname) }); st.profiles[tid] = fullProf; await store.saveAll(); }
           } catch (_) {}
         }
-        const hist = await app.store.loadChat(tid, originCid);
+        const hist = await store.loadChat(tid, originCid);
         const anchor = hist.at(-1);
         const pref = st.desk && st.desk.prefs ? st.desk.prefs[chatKey] : null;
         const cOpts = P().buildApiOptions ? P().buildApiOptions(gCtx, { maxTokens: 800, temperature: 0.85, tier: 'light' }) : { maxTokens: 800, temperature: 0.85, tier: 'light' };
@@ -675,18 +750,16 @@
         const turn = P().parseChatTurn(res?.text, hist);
         const boundary = { anchor, memory: turn.memory };
         for (const line of turn.lines) {
-          const typ = document.getElementById('pc-typing');
+          const typ = app.isViewing(chatKey, originCid) && document.getElementById('pc-typing');
           if (typ) typ.classList.add('is-show');
-          await S().sleep(app.store.getDelayMs(line, false));
-          await app.store.appendChat(tid, 'contact', line, gCtx && gCtx.worldTime, originCid, null, boundary);
+          await S().sleep(store.getDelayMs(line, false));
+          await store.appendChat(tid, 'contact', line, gCtx && gCtx.worldTime, originCid, null, boundary);
           if (app.isViewing(chatKey, originCid)) app.rerender();
         }
       } catch (err) {
-        chatUi.lastError = { key: chatKey, message: '回复失败：' + ((err && err.message) || '接口错误'), retryText: promptMsgText };
+        if (app.store === store) chatUi.lastError = { key: chatKey, message: '回复失败：' + ((err && err.message) || '接口错误'), retryText: promptMsgText };
       } finally {
-        app.store.scheduleSync(tid, cname, originRawCid);
-        app.busy = false;
-        if (app.isViewing(chatKey, originCid)) app.rerender();
+        store.scheduleSync(tid, cname, originRawCid);
       }
     };
 
@@ -702,69 +775,61 @@
       return false;
     };
 
-    bindMediaControls(el, app, st, async (src, media) => {
-      if (app.busy) return;
-      const originCid = app.store.getChatId();
-      const originRawCid = app.store.getRawChatId();
+    bindMediaControls(el, app, st, guardSend(app, store, async (src, media) => {
+      const originCid = store.getChatId();
+      const originRawCid = store.getRawChatId();
       const gCtx = await app.ensureGardenContext(true);
       try {
-        await app.store.appendChat(tid, 'user', src, gCtx && gCtx.worldTime, originCid, media);
-        app.store.scheduleSync(tid, cname, originRawCid);
+        await store.appendChat(tid, 'user', src, gCtx && gCtx.worldTime, originCid, media);
+        store.scheduleSync(tid, cname, originRawCid);
       } catch (err) { app.showToast(err.message || '图片保存失败'); return; }
-      if (!shouldReplyByActiveHours(gCtx)) {
-        app.rerender();
-        return;
-      }
+      if (!shouldReplyByActiveHours(gCtx)) return;
       const desc = S().formatMediaText({ content: src, media });
       await requestPeerReply(desc, originCid, originRawCid);
-    });
+    }));
 
     const errRetry = el.querySelector('#gc-err-retry');
-    if (errRetry) errRetry.onclick = () => {
+    if (errRetry) errRetry.onclick = guardSend(app, store, async () => {
       const retryText = chatUi.lastError && chatUi.lastError.retryText;
-      if (retryText) requestPeerReply(retryText, app.store.getChatId(), app.store.getRawChatId());
-    };
+      if (retryText) await requestPeerReply(retryText, store.getChatId(), store.getRawChatId());
+    });
     const errDismiss = el.querySelector('#gc-err-dismiss');
     if (errDismiss) errDismiss.onclick = () => { chatUi.lastError = null; app.rerender(); };
 
-    el.querySelector('#pc-regen').onclick = async () => {
-      if (app.busy) return;
-      const originCid = app.store.getChatId();
-      const originRawCid = app.store.getRawChatId();
-      const list = await app.store.loadChat(tid, originCid);
+    el.querySelector('#pc-regen').onclick = guardSend(app, store, async () => {
+      const originCid = store.getChatId();
+      const originRawCid = store.getRawChatId();
+      const list = await store.loadChat(tid, originCid);
       while (list.length && list[list.length - 1].sender !== 'user') {
-        await app.store.deleteChatMessage(tid, list.length - 1, originCid);
+        await store.deleteChatMessage(tid, list.length - 1, originCid);
       }
       const lastUser = list[list.length - 1];
       if (!lastUser) { app.showToast('没有可重新生成的对话'); return; }
       await requestPeerReply(S().formatMediaText(lastUser), originCid, originRawCid);
-    };
+    });
 
-    const doSend = async () => {
-      if (app.busy) return;
+    const doSend = guardSend(app, store, async () => {
       const inp = el.querySelector('#pc-in');
       const text = inp ? inp.value.trim() : '';
       if (!text) return;
-      const originCid = app.store.getChatId();
-      const originRawCid = app.store.getRawChatId();
+      const originCid = store.getChatId();
+      const originRawCid = store.getRawChatId();
       const gCtx = await app.ensureGardenContext(true);
       try {
-        await app.store.appendChat(tid, 'user', text, gCtx && gCtx.worldTime, originCid);
-        app.store.scheduleSync(tid, cname, originRawCid);
+        await store.appendChat(tid, 'user', text, gCtx && gCtx.worldTime, originCid);
+        store.scheduleSync(tid, cname, originRawCid);
       } catch (err) { app.showToast(err.message || '消息保存失败'); return; }
-      if (app.store.getState() === st) window.GardenContacts.clearDraft(app, chatKey);
-      if (!shouldReplyByActiveHours(gCtx)) {
-        app.rerender();
-        return;
-      }
+      if (app.store === store) window.GardenContacts.clearDraft(app, chatKey);
+      if (!shouldReplyByActiveHours(gCtx)) return;
       await requestPeerReply(text, originCid, originRawCid);
-    };
+    });
     el.querySelector('#pc-send').onclick = doSend;
     el.querySelector('#pc-in').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doSend(); } };
   }
 
   async function renderGroupChat(el, app, gid) {
-    const st = app.store.getState();
+    const store = app.store;
+    const st = store.getState();
     const esc = S().esc;
     const chatKey = 'group:' + gid;
     const grp = st.groups.find((g) => g.groupId === gid);
@@ -804,11 +869,14 @@
       '<div class="gt-typing" id="gc-typing">● 群成员正在回复…</div>' +
       renderErrorBarHtml(chatKey) +
       renderPhotoDraftHtml() +
+      renderCtxPopoverHtml(st, 'gc') +
       '<div class="gt-composer"><button type="button" class="gt-mini-btn" id="gc-img" title="发送图片">' + CHAT_SVG.image + '</button>' +
       '<input id="gc-in" placeholder="发送群消息…" ' + (app.busy ? 'disabled' : '') + '>' +
+      '<button type="button" class="gt-mini-btn' + (getChatContextConfig(st).includeRecentFloors ? ' is-accent' : '') + '" id="gc-ctx-gear" title="' + (getChatContextConfig(st).includeRecentFloors ? ('已附带最近 ' + getChatContextConfig(st).recentFloorsCount + ' 楼') : '楼层附带设置') + '">' + CHAT_SVG.gear + '</button>' +
       '<button type="button" class="ef-act-btn" id="gc-send" ' + (app.busy ? 'disabled' : '') + '>' + (app.busy ? '发送中' : '发送') + '</button></div></div>';
 
     window.GardenContacts.bindChat(el, app, chatKey, msgs, grp.groupName);
+    bindCtxPopover(el, app, st, 'gc');
     const box = el.querySelector('#gc-msgs');
     if (box) box.scrollTop = box.scrollHeight;
     el.querySelector('#gc-back').onclick = () => { chatUi.chatStickerOpen = false; chatUi.packEditor = null; chatUi.photoDraft = null; chatUi.searchOpen = false; app.openSubView(null); };
@@ -902,13 +970,18 @@
     });
 
     const requestGroupReply = async (promptMsgText, originCid, originRawCid) => {
-      app.busy = true;
+      if (app.store !== store || app.ready === false) return;
       chatUi.lastError = null;
-      app.rerender();
+      if (app.isViewing(chatKey, originCid)) app.rerender();
       try {
-        const gCtx = await app.ensureGardenContext(true, { terminalPart: 'group' });
+        const ctxCfg = getChatContextConfig(st);
+        const gCtx = await app.ensureGardenContext(true, {
+          terminalPart: 'group',
+          includeRecentFloors: ctxCfg.includeRecentFloors,
+          recentFloorsCount: ctxCfg.recentFloorsCount
+        });
         const members = grp.members.map((id) => st.profiles[id] || st.friends.find((f) => f.terminalId === id) || { terminalId: id, nickname: id });
-        const hist = await app.store.loadGroupChat(gid, originCid);
+        const hist = await store.loadGroupChat(gid, originCid);
         const anchor = hist.at(-1);
         const gOpts = P().buildApiOptions ? P().buildApiOptions(gCtx, { maxTokens: 1200, temperature: 0.85, tier: 'light' }) : { maxTokens: 1200, temperature: 0.85, tier: 'light' };
         const res = await app.bridge.request('api:call', { messages: P().buildGroupChatPrompt(gCtx, grp, members, hist, promptMsgText), options: gOpts });
@@ -917,70 +990,65 @@
         const replies = turn.lines.map(line => P().parseGroupReplyLine(line, members)).filter(Boolean);
         if (!replies.length) throw Error('没有有效的群成员回复');
         for (const parsed of replies) {
-          const typ = document.getElementById('gc-typing');
+          const typ = app.isViewing(chatKey, originCid) && document.getElementById('gc-typing');
           if (typ) typ.classList.add('is-show');
-          await S().sleep(app.store.getDelayMs(parsed.content, true));
-          await app.store.appendGroupChat(gid, parsed.sender, parsed.content, parsed.senderLabel, gCtx && gCtx.worldTime, originCid, null, boundary);
+          await S().sleep(store.getDelayMs(parsed.content, true));
+          await store.appendGroupChat(gid, parsed.sender, parsed.content, parsed.senderLabel, gCtx && gCtx.worldTime, originCid, null, boundary);
           if (app.isViewing(chatKey, originCid)) app.rerender();
         }
       } catch (err) {
-        chatUi.lastError = { key: chatKey, message: '群消息回复失败：' + ((err && err.message) || '接口错误'), retryText: promptMsgText };
+        if (app.store === store) chatUi.lastError = { key: chatKey, message: '群消息回复失败：' + ((err && err.message) || '接口错误'), retryText: promptMsgText };
       } finally {
-        app.store.scheduleGroupSync(gid, grp.groupName, originRawCid);
-        app.busy = false;
-        if (app.isViewing(chatKey, originCid)) app.rerender();
+        store.scheduleGroupSync(gid, grp.groupName, originRawCid);
       }
     };
 
-    bindMediaControls(el, app, st, async (src, media) => {
-      if (app.busy) return;
-      const originCid = app.store.getChatId();
-      const originRawCid = app.store.getRawChatId();
+    bindMediaControls(el, app, st, guardSend(app, store, async (src, media) => {
+      const originCid = store.getChatId();
+      const originRawCid = store.getRawChatId();
       const gCtx = await app.ensureGardenContext(true);
       try {
-        await app.store.appendGroupChat(gid, 'user', src, '我', gCtx && gCtx.worldTime, originCid, media);
-        app.store.scheduleGroupSync(gid, grp.groupName, originRawCid);
+        await store.appendGroupChat(gid, 'user', src, '我', gCtx && gCtx.worldTime, originCid, media);
+        store.scheduleGroupSync(gid, grp.groupName, originRawCid);
       } catch (err) { app.showToast(err.message || '图片保存失败'); return; }
       const desc = S().formatMediaText({ content: src, media });
       await requestGroupReply(desc, originCid, originRawCid);
-    });
+    }));
 
     const errRetry = el.querySelector('#gc-err-retry');
-    if (errRetry) errRetry.onclick = () => {
+    if (errRetry) errRetry.onclick = guardSend(app, store, async () => {
       const retryText = chatUi.lastError && chatUi.lastError.retryText;
-      if (retryText) requestGroupReply(retryText, app.store.getChatId(), app.store.getRawChatId());
-    };
+      if (retryText) await requestGroupReply(retryText, store.getChatId(), store.getRawChatId());
+    });
     const errDismiss = el.querySelector('#gc-err-dismiss');
     if (errDismiss) errDismiss.onclick = () => { chatUi.lastError = null; app.rerender(); };
 
-    el.querySelector('#gc-regen').onclick = async () => {
-      if (app.busy) return;
-      const originCid = app.store.getChatId();
-      const originRawCid = app.store.getRawChatId();
-      const list = await app.store.loadGroupChat(gid, originCid);
+    el.querySelector('#gc-regen').onclick = guardSend(app, store, async () => {
+      const originCid = store.getChatId();
+      const originRawCid = store.getRawChatId();
+      const list = await store.loadGroupChat(gid, originCid);
       while (list.length && list[list.length - 1].sender !== 'user') {
-        await app.store.deleteGroupMessage(gid, list.length - 1, originCid);
+        await store.deleteGroupMessage(gid, list.length - 1, originCid);
       }
       const lastUser = list[list.length - 1];
       if (!lastUser) { app.showToast('没有可重新生成的群聊回复'); return; }
       await requestGroupReply(S().formatMediaText(lastUser), originCid, originRawCid);
-    };
+    });
 
-    const doSend = async () => {
-      if (app.busy) return;
+    const doSend = guardSend(app, store, async () => {
       const inp = el.querySelector('#gc-in');
       const text = inp ? inp.value.trim() : '';
       if (!text) return;
-      const originCid = app.store.getChatId();
-      const originRawCid = app.store.getRawChatId();
+      const originCid = store.getChatId();
+      const originRawCid = store.getRawChatId();
       const gCtx = await app.ensureGardenContext(true);
       try {
-        await app.store.appendGroupChat(gid, 'user', text, '我', gCtx && gCtx.worldTime, originCid);
-        app.store.scheduleGroupSync(gid, grp.groupName, originRawCid);
+        await store.appendGroupChat(gid, 'user', text, '我', gCtx && gCtx.worldTime, originCid);
+        store.scheduleGroupSync(gid, grp.groupName, originRawCid);
       } catch (err) { app.showToast(err.message || '群消息保存失败'); return; }
-      if (app.store.getState() === st) window.GardenContacts.clearDraft(app, chatKey);
+      if (app.store === store) window.GardenContacts.clearDraft(app, chatKey);
       await requestGroupReply(text, originCid, originRawCid);
-    };
+    });
     el.querySelector('#gc-send').onclick = doSend;
     el.querySelector('#gc-in').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doSend(); } };
   }

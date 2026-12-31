@@ -139,7 +139,9 @@
       const searchQuery = opts && opts.searchQuery ? String(opts.searchQuery) : '';
       const terminalPart = opts && opts.terminalPart ? String(opts.terminalPart) : '';
       const includeCharacterCreationGuide = Boolean(opts && opts.includeCharacterCreationGuide);
-      if (!customBooks && !searchQuery && !terminalPart && !includeCharacterCreationGuide && app.gardenCtx && !force) return app.gardenCtx;
+      const includeRecentFloors = Boolean(opts && opts.includeRecentFloors);
+      const recentFloorsCount = includeRecentFloors ? Math.max(1, Math.min(30, parseInt(opts && opts.recentFloorsCount, 10) || 5)) : 0;
+      if (!customBooks && !searchQuery && !terminalPart && !includeCharacterCreationGuide && !includeRecentFloors && app.gardenCtx && !force) return app.gardenCtx;
       const sc = store ? store.getState().syncConfig : {};
       try {
         const ctxData = await app.bridge.request('host:getGardenContext', {
@@ -148,13 +150,19 @@
           selectedBooks: customBooks || undefined,
           searchQuery: searchQuery || undefined,
           terminalPart: terminalPart || undefined,
-          includeCharacterCreationGuide: includeCharacterCreationGuide || undefined
+          includeCharacterCreationGuide: includeCharacterCreationGuide || undefined,
+          includeRecentFloors: includeRecentFloors || undefined,
+          recentFloorsCount: includeRecentFloors ? recentFloorsCount : undefined
         });
-        if (!customBooks && !searchQuery && !terminalPart && !includeCharacterCreationGuide) app.gardenCtx = ctxData;
+        if (includeRecentFloors && ctxData && typeof ctxData === 'object') {
+          ctxData.includeRecentFloors = true;
+          ctxData.recentFloorsCount = recentFloorsCount;
+        }
+        if (!customBooks && !searchQuery && !terminalPart && !includeCharacterCreationGuide && !includeRecentFloors) app.gardenCtx = ctxData;
         return ctxData;
       } catch (_) {
         const fallback = { chatId: 'default', userName: '玩家', persona: null, worldTime: null, recentChatText: '', worldView: '', charBook: '', combinedWorldBook: '', terminalGuide: '', characterCreationGuide: '', existingCharacters: { names: [], worldbookNames: [], variableNames: [], variableArchives: {} }, worldbookMatches: '' };
-        if (!customBooks && !searchQuery && !terminalPart && !includeCharacterCreationGuide) app.gardenCtx = fallback;
+        if (!customBooks && !searchQuery && !terminalPart && !includeCharacterCreationGuide && !includeRecentFloors) app.gardenCtx = fallback;
         return fallback;
       }
     },
@@ -175,7 +183,13 @@
     onUserProfileUpdated() {
       if (currentHudCtx && typeof currentHudCtx.syncHudMeta === 'function') currentHudCtx.syncHudMeta();
     },
-    rerender() {
+    rerender(opts) {
+      // 请求结束时刷新当前会话或联络列表，不打断其他页面的表单编辑。
+      if (opts?.afterSend) {
+        const isChat = /^(chat|group):/.test(activeSubView || '');
+        const isList = activeSubTab === 'contacts' && !activeSubView;
+        if (!isChat && !isList && !shellHostEl?.querySelector('#gpm-ref:disabled, [data-gm="refresh"]:disabled, #mt-ai-btn:disabled')) return;
+      }
       if (isOpen && currentBody && currentHudCtx) paintBody();
     }
   };
@@ -329,6 +343,7 @@
       app.ready = false;
       store = window.LPGardenStore.createStore(app.bridge);
       app.store = store;
+      app.charGenIds = new Set();
       app.contactUI = null;
       app.gardenCtx = null;
       activeSubView = null;

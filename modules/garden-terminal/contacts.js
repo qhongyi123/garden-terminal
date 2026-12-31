@@ -177,7 +177,7 @@
       const lbl = id === 'archive' && arcCount ? (title + ' ' + arcCount) : title;
       return button(id,lbl,id===ui.tab?'selected':'');
     }).join('');
-    nav.innerHTML='<div class="gc-line gc-title"><strong>联络</strong><div class="gc-head-btns">'+button('manage','管理')+button('create-group','＋ 建群','primary')+'</div></div>'+
+    nav.innerHTML='<div class="gc-line gc-title"><strong>联络</strong><div class="gc-head-btns">'+button('create-group','＋ 建群','primary')+'</div></div>'+
       '<div class="gc-tabs">'+tabs+'</div><div class="gc-search-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="gt-contact-search" aria-label="搜索" placeholder="搜索好友、群聊、备注或标签" value="'+e(ui.q)+'"></div>'+
       (ui.tab==='friends'?'<select aria-label="好友与群聊筛选"><option value="">全部（好友与群聊）</option><option value="__friends__"'+(ui.filter==='__friends__'?' selected':'')+'>仅好友</option><option value="__groups__"'+(ui.filter==='__groups__'?' selected':'')+'>仅群聊</option>'+d.labels.map(x=>'<option '+(ui.filter===x?'selected':'')+'>'+e(x)+'</option>').join('')+'</select>':'')+
       '<div class="gc-rows"></div>';
@@ -213,12 +213,11 @@
       });
       const rowsHtml = visible.map(r=>{
         const route=ui.tab==='friends'?(r.group?r.key:'profile:'+r.id):r.key;
-        const sub=ui.tab==='friends'?(r.group?('群聊 · '+r.group.members.length+' 位成员'):[r.p.label||'未分组',r.p.relation||'好友'].join(' · ')):r.hint;
-        const badge=r.p.unread&&!r.p.muted?'<em>'+r.p.unread+'</em>':'';
-        const dot=r.group?'':'<i class="gc-av-dot" data-status="'+e(r.status)+'" title="'+e(r.status)+'"></i>';
+        const hasNew=Boolean(r.p.unread&&!r.p.muted);
+        const redDot=hasNew?'<i class="gc-unread-dot" title="有新消息"></i>':'';
         return '<button class="gc-row '+(view===route?'current':'')+'" data-route="'+e(route)+'">'+
-          '<span><b>'+ (r.p.star?'<span class="gc-star-ico">★</span> ':'')+dot+e(r.name)+'</b><small>'+e(sub)+'</small></span><span class="gc-tail">'+
-          '<small>'+e(r.p.muted?'静音':r.pinned?'置顶':r.clock||(r.group?'群聊':''))+badge+'</small></span></button>';
+          '<span class="gc-row-name"><b>'+(r.p.star?'<span class="gc-star-ico">★</span> ':'')+e(r.name)+'</b></span><span class="gc-tail">'+
+          redDot+'</span></button>';
       }).join('');
       list.innerHTML = strangerFold + (rowsHtml || '<div class="gc-none">'+(query?'没有匹配结果':ui.tab==='archive'?'暂无归档会话':ui.filter?'该筛选下暂无联络人':'还没有联络人')+'<br>'+button('discover','前往发现 →')+'</div>');
     }
@@ -247,32 +246,7 @@
       return;
     }
     if(view==='requests')return inbox(el,app);
-    if(view==='manage'){
-      const groups=document.createElement('section');
-      groups.className='gc-file';
-      groups.innerHTML='<strong>联系人分组</strong><div class="gc-line"><input placeholder="输入新分组" maxlength="24">'+button('new','新建')+'</div>'+
-        d.labels.map((label,i)=>'<div class="gc-line"><input value="'+e(label)+'" maxlength="24">'+button('rename:'+i,'改名')+button('delete:'+i,'解散')+'</div>').join('')+
-        '<small>解散分组后，好友会回到未分组。</small>';
-      groups.onclick=async ev=>{
-        const action=ev.target.dataset.do;
-        if(!action)return;
-        const [kind,index]=action.split(':');
-        const label=ev.target.parentElement.querySelector('input').value.trim();
-        const old=d.labels[+index];
-        if(kind!=='delete'&&(!label||d.labels.includes(label)))return app.showToast('请输入不重复的分组名称');
-        if(kind==='new')d.labels.push(label);
-        else {
-          const next=kind==='delete'?'':label;
-          if(next)d.labels[index]=next;else d.labels.splice(+index,1);
-          Object.values(d.prefs).forEach(info=>{if(info.label===old)info.label=next;});
-          if(ui.filter===old)ui.filter=next;
-        }
-        await save(app);app.rerender();
-      };
-      const inner=document.createElement('div');
-      el.innerHTML=button('back','← 返回联络');el.firstChild.onclick=()=>{app.editMode=false;app.openSubView(null);};
-      el.append(groups,inner);return chat.renderContactsView(inner,app);
-    }
+    if(view==='manage'){ app.openSubView(null); return; }
     const id=view.slice(view.indexOf(':')+1);
     if(view==='create-group')chat.renderCreateGroupView(el,app);
     else if(view.startsWith('profile:'))window.LPGardenSocial.renderProfileView(el,app,id);
