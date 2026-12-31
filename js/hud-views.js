@@ -1193,19 +1193,6 @@
         '<div class="ef-bar-row" data-tag="SET-06">' +
           '<span class="ef-bar-lbl">写入变量查看器</span>' +
           '<button type="button" class="ef-act-btn" id="v-open-vw">🧬 打开 写入变量查看器</button>' +
-        '</div>',
-        '<div class="ef-bar-row" data-tag="SET-07">' +
-          '<span class="ef-bar-lbl">存档管理（位于 System → 存档）</span>' +
-          '<button type="button" class="ef-act-btn" id="v-open-save">💾 前往 System → 存档</button>' +
-        '</div>',
-        '<div class="ef-bar-row" data-tag="SET-08" style="flex-direction:column;align-items:flex-start;gap:4px">' +
-          '<span class="ef-bar-lbl">当前状态说明</span>' +
-          '<span style="font-size:11px;line-height:1.5;color:#2b302d;font-weight:600;word-break:break-all">' +
-            '加载源：' + (isRemote ? '远程' : '本地') + (sourceState.url ? '（' + esc(sourceState.url) + '）' : '') + '<br>' +
-            (devOn
-              ? '开发者模式已开启：所有侧栏与对话内 APP 均可直接进入调试。'
-              : '开发者模式已关闭（默认）：仅「进入花园」APP 可用，其余 APP 点击将提示还在开发中。') +
-          '</span>' +
         '</div>'
       ].join('');
 
@@ -1302,17 +1289,6 @@
         vwBtn.onclick = () => {
           if (window.LPHudVarWriteViewer && typeof window.LPHudVarWriteViewer.open === 'function') {
             window.LPHudVarWriteViewer.open(ctx);
-          }
-        };
-      }
-      const saveBtn = document.getElementById('v-open-save');
-      if (saveBtn) {
-        saveBtn.onclick = () => {
-          setSystemTab('save');
-          if (ctx && typeof ctx.openSection === 'function') {
-            ctx.openSection('system');
-          } else if (window.LPHudSaveManager && typeof window.LPHudSaveManager.open === 'function') {
-            window.LPHudSaveManager.open(ctx);
           }
         };
       }

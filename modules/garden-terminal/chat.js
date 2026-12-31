@@ -262,7 +262,8 @@
     expand: '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>',
     compress: '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>',
     sidebar: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/><polyline points="13 9 16 12 13 15"/></svg>',
-    more: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>'
+    more: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
+    spin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>'
   };
 
   function renderCreateGroupView(el, app) {
@@ -509,6 +510,15 @@
       : '';
 
     const prefForHdr = st.desk && st.desk.prefs ? st.desk.prefs[chatKey] : null;
+    const isCharGenLoading = Boolean(prof.charGenStatus === 'loading' || (app.isCharacterProfileLoading && app.isCharacterProfileLoading(tid)));
+    const isCharGenError = Boolean(!isCharGenLoading && !prof.characterProfile && prof.charGenStatus === 'error');
+    const isCharGenMasked = isCharGenLoading || isCharGenError;
+    const charGenMaskHtml = isCharGenLoading
+      ? '<div class="gt-chat-mask" role="status"><div class="gt-chat-mask-card">' + CHAT_SVG.spin + '<strong>正在生成该人物档案</strong><small>正在完善完整人物设定并同步变量，请稍候…</small></div></div>'
+      : (isCharGenError
+        ? '<div class="gt-chat-mask" role="alert"><div class="gt-chat-mask-card"><strong>人物档案生成失败，请重试</strong><div class="gt-chat-mask-acts"><button type="button" class="ef-act-btn" id="pc-chargen-retry">重新生成</button><button type="button" class="gt-mini-btn" id="pc-chargen-skip">跳过直接聊天</button></div></div></div>'
+        : '');
+
     el.innerHTML = '<div class="gt-chat-wrap">' +
       '<div class="gt-chat-hdr"><div class="gc-hdr-who"><button type="button" class="gt-mini-btn gc-back-btn" id="pc-back" aria-label="返回联络">' + CHAT_SVG.back + '</button>' +
       '<img class="gc-hdr-av" src="' + esc(cav) + '" alt=""><div style="min-width:0">' +
@@ -529,6 +539,7 @@
       '<button type="button" class="gc-more-item" id="pc-png">导出长图 PNG</button>' +
       '<hr class="gc-more-sep"><button type="button" class="gc-more-item is-danger" id="pc-clr">清空聊天记录</button>' +
       '</div></details></div></div>' +
+      '<div class="gt-chat-stage' + (isCharGenMasked ? ' is-masked' : '') + '">' +
       renderChatSearchBarHtml() +
       deadBanner +
       '<div class="gt-chat-msgs" id="pc-msgs">' + (shownMsgs.length ? shownMsgs.map(({ m, i }) => renderChatBubbleHtml(m, i, false, cav, uav)).join('') : '<div class="gt-empty">' + (q ? '没有匹配该关键词的历史消息' : '发送第一条消息开始私聊（支持 **粗体**、||剧透|| 与含内容含义的贴图图片）') + '</div>') + '</div>' +
@@ -536,11 +547,29 @@
       renderErrorBarHtml(chatKey) +
       renderPhotoDraftHtml() +
       renderChatStickerPop(st) +
-      '<div class="gt-composer"><button type="button" class="gt-mini-btn" id="pc-stk" title="发送贴图">' + CHAT_SVG.smile + '</button><button type="button" class="gt-mini-btn" id="pc-img" title="发送图片">' + CHAT_SVG.image + '</button>' +
-      '<input id="pc-in" placeholder="发消息…" ' + (app.busy ? 'disabled' : '') + '>' +
-      '<button type="button" class="ef-act-btn" id="pc-send" ' + (app.busy ? 'disabled' : '') + '>' + (app.busy ? '发送中' : '发送') + '</button></div></div>';
+      '<div class="gt-composer"><button type="button" class="gt-mini-btn" id="pc-stk" title="发送贴图"' + (isCharGenMasked ? ' disabled' : '') + '>' + CHAT_SVG.smile + '</button><button type="button" class="gt-mini-btn" id="pc-img" title="发送图片"' + (isCharGenMasked ? ' disabled' : '') + '>' + CHAT_SVG.image + '</button>' +
+      '<input id="pc-in" placeholder="发消息…" ' + (app.busy || isCharGenMasked ? 'disabled' : '') + '>' +
+      '<button type="button" class="ef-act-btn" id="pc-send" ' + (app.busy || isCharGenMasked ? 'disabled' : '') + '>' + (app.busy ? '发送中' : '发送') + '</button></div>' +
+      charGenMaskHtml +
+      '</div></div>';
 
     window.GardenContacts.bindChat(el, app, chatKey, msgs, cname);
+    const cgRetry = el.querySelector('#pc-chargen-retry');
+    if (cgRetry) {
+      cgRetry.onclick = () => {
+        if (window.LPGardenSocial && typeof window.LPGardenSocial.requestCharacterProfileGeneration === 'function') {
+          window.LPGardenSocial.requestCharacterProfileGeneration(app, tid, { force: true });
+        }
+      };
+    }
+    const cgSkip = el.querySelector('#pc-chargen-skip');
+    if (cgSkip) {
+      cgSkip.onclick = async () => {
+        prof.charGenStatus = 'skipped';
+        await app.store.saveAll().catch(() => {});
+        app.rerender();
+      };
+    }
     const box = el.querySelector('#pc-msgs');
     if (box) box.scrollTop = box.scrollHeight;
     el.querySelector('#pc-back').onclick = () => { chatUi.chatStickerOpen = false; chatUi.packEditor = null; chatUi.photoDraft = null; chatUi.searchOpen = false; app.openSubView(null); };

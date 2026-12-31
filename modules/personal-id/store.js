@@ -295,10 +295,16 @@
     }
     const avEl = document.getElementById('ef-id-avatar');
     if (avEl) {
-      const syncedAvatar = (snapshot && snapshot.userAvatarUrl)
+      let customHudAvatar = '';
+      try { customHudAvatar = String(localStorage.getItem('garden_hud_custom_avatar_v1') || '').trim(); } catch (_) {}
+      const syncedAvatar = customHudAvatar
+        || (snapshot && snapshot.userAvatarUrl)
         || (window.LPHudAssets && window.LPHudAssets.getSyncedUserAvatarUrl && window.LPHudAssets.getSyncedUserAvatarUrl())
         || '';
-      if (p.avatarData) {
+      if (customHudAvatar) {
+        avEl.innerHTML = '<img alt="" style="width:100%;height:100%;object-fit:cover;display:block;">';
+        avEl.firstChild.src = customHudAvatar;
+      } else if (p.avatarData) {
         avEl.innerHTML = '<img alt="">';
         const img = avEl.firstChild;
         img.src = p.avatarData;
@@ -313,26 +319,17 @@
     const nameEl = document.getElementById('ef-id-name');
     const tagEl = document.getElementById('ef-id-tag');
     const lvEl = document.getElementById('ef-id-lv');
-    const authStrong = document.querySelector('.ef-id-auth strong');
     const uidEl = document.getElementById('ef-bridge-lbl');
     const mvu = snapshot && snapshot.mvuStatus && snapshot.mvuStatus.linked ? snapshot.mvuStatus : null;
     const mvuUser = mvu && mvu.user ? mvu.user : null;
-    const auto = (!p.authorityOverride && mvuUser && mvuUser.identity)
-      ? inferOrgAndAuthority(mvuUser.identity)
-      : { orgId: p.orgId, lv: p.permissionLevel };
-    const org = ORG_AUTHORITY_SYSTEMS[auto.orgId] || ORG_AUTHORITY_SYSTEMS.garden;
-    const tier = org.tiers.find((t) => t.lv === auto.lv) || org.tiers[0];
     const fallbackName = (mvuUser && mvuUser.name) || (snapshot && (snapshot.userName || snapshot.characterName)) || 'Garden Operator';
     if (nameEl) nameEl.textContent = (mvuUser && mvuUser.name) ? mvuUser.name : (p.name || fallbackName);
     if (tagEl) tagEl.textContent = '#' + p.tag;
-    if (lvEl) lvEl.textContent = auto.lv === 0 ? '预备' : ('Lv.' + auto.lv);
-    if (authStrong) {
-      if (mvuUser && mvuUser.doc && mvuUser.doc.status && mvuUser.doc.level) {
-        const gm = getDesireGradeMeta(mvuUser.doc.level, mvuUser.doc.type, mvuUser.identity);
-        authStrong.textContent = gm.grade + '·' + gm.epithet;
-      } else {
-        authStrong.textContent = tier.title.slice(0, 5);
-      }
+    if (lvEl) {
+      const rawLv = String((mvuUser && ((mvuUser.doc && mvuUser.doc.level) || mvuUser.powerGrade)) || '').trim().replace(/级$/g, '').trim();
+      lvEl.textContent = (!rawLv || rawLv === '无' || rawLv === '未引欲' || rawLv === '?' || rawLv === '未知')
+        ? 'LV.?'
+        : ('LV.' + rawLv.toUpperCase());
     }
     if (uidEl) uidEl.textContent = p.redactedUid ? '[ REDACTED ]' : p.uid;
   }

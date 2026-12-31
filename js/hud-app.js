@@ -859,12 +859,99 @@
     }, delayMs);
   }
 
+  const CUSTOM_AVATAR_KEY = 'garden_hud_custom_avatar_v1';
+
+  function readCustomAvatar() {
+    try { return String(localStorage.getItem(CUSTOM_AVATAR_KEY) || '').trim(); } catch (_) { return ''; }
+  }
+
+  function resolveMvuLevelLabel() {
+    const mvu = snapshot && snapshot.mvuStatus && snapshot.mvuStatus.linked ? snapshot.mvuStatus : null;
+    const u = mvu && mvu.user ? mvu.user : null;
+    const raw = String((u && ((u.doc && u.doc.level) || u.powerGrade)) || '').trim();
+    const cleaned = raw.replace(/级$/g, '').trim();
+    if (!cleaned || cleaned === '无' || cleaned === '未引欲' || cleaned === '?' || cleaned === '未知') {
+      return 'LV.?';
+    }
+    return 'LV.' + cleaned.toUpperCase();
+  }
+
+  function renderHudAvatar() {
+    const avEl = byId('ef-id-avatar');
+    if (!avEl) return;
+    const custom = readCustomAvatar();
+    const synced = (snapshot && snapshot.userAvatarUrl)
+      || (window.LPHudAssets && window.LPHudAssets.getSyncedUserAvatarUrl && window.LPHudAssets.getSyncedUserAvatarUrl())
+      || '';
+    const src = custom || synced;
+    if (src) {
+      avEl.innerHTML = '<img alt="头像" style="width:100%;height:100%;object-fit:cover;display:block;">';
+      avEl.firstChild.src = src;
+    } else if (svgLib && svgLib.ICONS && svgLib.ICONS.emblem) {
+      avEl.innerHTML = svgLib.ICONS.emblem;
+    }
+  }
+
+  function pickAndUploadHudAvatar() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.onchange = () => {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const rawUrl = String(reader.result || '');
+        if (!rawUrl) return;
+        const finish = (dataUrl) => {
+          try { localStorage.setItem(CUSTOM_AVATAR_KEY, dataUrl); } catch (_) {}
+          if (window.LPHudAssets && typeof window.LPHudAssets.setSyncedUserAvatar === 'function') {
+            window.LPHudAssets.setSyncedUserAvatar(dataUrl, 'custom');
+          }
+          snapshot.userAvatarUrl = dataUrl;
+          snapshot.userAvatarSource = 'custom';
+          renderHudAvatar();
+          showToast('已更新头像');
+        };
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const maxSide = 256;
+            const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round((img.width || maxSide) * scale));
+            canvas.height = Math.max(1, Math.round((img.height || maxSide) * scale));
+            const c2d = canvas.getContext('2d');
+            if (c2d) {
+              c2d.drawImage(img, 0, 0, canvas.width, canvas.height);
+              finish(canvas.toDataURL('image/jpeg', 0.86));
+              return;
+            }
+          } catch (_) {}
+          finish(rawUrl);
+        };
+        img.onerror = () => finish(rawUrl);
+        img.src = rawUrl;
+      };
+      reader.readAsDataURL(file);
+    };
+    input.click();
+  }
+
   function syncHudMeta() {
     renderCapsuleQuip(false);
     renderGardenClock();
     byId('ef-id-name').textContent = snapshot.userName || snapshot.characterName || 'Garden Operator';
     byId('ef-bridge-lbl').textContent = bridge.isHostMode() ? '[ HOST-LINKED ]' : '[ GARDEN-01 ]';
+    const lvEl = byId('ef-id-lv');
+    if (lvEl) lvEl.textContent = resolveMvuLevelLabel();
+    const customAv = readCustomAvatar();
+    if (customAv && window.LPHudAssets && typeof window.LPHudAssets.setSyncedUserAvatar === 'function') {
+      window.LPHudAssets.setSyncedUserAvatar(customAv, 'custom');
+    }
     if (modules) modules.dispatchEvent('snapshot-updated', snapshot, buildCtx());
+    if (lvEl) lvEl.textContent = resolveMvuLevelLabel();
+    renderHudAvatar();
   }
 
   let snapshotSeq = 0;
@@ -1006,14 +1093,13 @@
     if (window.LPHudBehavior && typeof window.LPHudBehavior.syncFooterHint === 'function') {
       window.LPHudBehavior.syncFooterHint();
     }
-    const idCard = document.querySelector('.ef-id-card');
-    if (idCard) {
-      idCard.style.cursor = 'pointer';
-      idCard.title = '打开个人名片 (Personal ID)';
-      idCard.onclick = () => {
-        const cardMod = modules ? modules.findCardClickModule() : null;
-        if (cardMod) openSection(cardMod.exactRoute || ((cardMod.routePrefix || '') + 'open'));
-        else showToast('未安装「个人名片」模块脚本');
+    const avBtn = byId('ef-id-avatar');
+    if (avBtn) {
+      avBtn.style.cursor = 'pointer';
+      avBtn.title = '点击上传头像';
+      avBtn.onclick = (e) => { e.stopPropagation(); pickAndUploadHudAvatar(); };
+      avBtn.onkeydown = (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickAndUploadHudAvatar(); }
       };
     }
     const isValidRoute = (r) => {

@@ -245,20 +245,20 @@
         id: 'bj-catalog', group: '爆菊网', name: '刷新影厅片单', icon: '🎬',
         file: 'web-hud/modules/baoju-net/prompts.js',
         parts: [
-          { id: 'sys-core', role: 'system', title: '爆菊网片单生成引擎与世界铁律', required: true, enabled: true, text: '【最高优先级：爆菊网影厅片单生成引擎】\n为花园巡防官成人视频站「爆菊网」生成最新片单目录。全员女性巡防官（伊芙/伊菈），禁止男性巡防官与现实平台名，严格输出纯 JSON。' },
-          { id: 'sys-ch', role: 'system', title: '频道模式（单选）', type: 'radio', required: true, enabled: true, selected: 'home', options: [
-            { id: 'home', label: '爆菊网普通厅', text: '【爆菊网普通厅】分类：自拍、制服、同僚、执勤、剧情、偷拍。主打贴近巡防官日常与执勤反差感。' },
-            { id: 'hall', label: '会员制影厅（1000币解锁）', text: '【会员制影厅】分类：无码原档、伊菈特辑、次领域、欲魔实录、调教、多人、定制委托、4K蓝光。尺度更高、看点更强。' }
+          { id: 'sys-core', role: 'system', title: '爆菊网片单生成引擎与世界铁律', required: true, enabled: true, text: '【最高优先级：爆菊网影厅片单生成引擎】\n参考 <爆菊网指导> 为爆菊网生成最新片单目录（仅含标题与简介）。全员女性（伊芙/伊菈），严格输出纯 JSON。' },
+          { id: 'sys-ch', role: 'system', title: '影厅模式（单选）', type: 'radio', required: true, enabled: true, selected: 'home', options: [
+            { id: 'home', label: '普通影厅', text: '【普通影厅】分类：自慰、偷拍、执勤。' },
+            { id: 'hall', label: '会员制影厅（1000币解锁）', text: '【会员制影厅】分类：巡防官战败、诱奸、援交、定制、猥亵、催眠。' }
           ] },
-          { id: 'usr-json', role: 'user', title: '片单 JSON 输出模板', required: true, enabled: true, text: '刷新生成 7 部影片目录：{"videos":[{"category":"...","code":"BJ/VIP-xxxx","duration":"35:20","size":"...","quality":"1080P/4K","title":"...","author":"...","views":128000,"summary":"100~160字简介"}]}' }
+          { id: 'usr-json', role: 'user', title: '片单 JSON 输出模板', required: true, enabled: true, text: '参考 <爆菊网指导>（选定分类时着重参考该分类），刷新 6~8 部影片：{"videos":[{"title":"...","summary":"60~120字简介"}]}' }
         ]
       },
       {
-        id: 'bj-download', group: '爆菊网', name: '下载完整正片', icon: '⬇️',
+        id: 'bj-download', group: '爆菊网', name: '下载并观看正片', icon: '⬇️',
         file: 'web-hud/modules/baoju-net/prompts.js',
         parts: [
-          { id: 'sys-core', role: 'system', title: '完整正片下载生成引擎', required: true, enabled: true, text: '【最高优先级：爆菊网完整正片下载生成引擎】\n玩家点击下载链接后，按该片标题、分类、画质与简介完整写出 1200~2200 字正片文字实录（按时间轴分段，含镜头机位、服化道、肢体互动、台词喘息与热评）。' },
-          { id: 'usr-meta', role: 'user', title: '目标影片元数据与简介', required: true, enabled: true, text: '所属频道 / 影片编号 / 分类 / 时长 / 画质 / 标题 / 作者 / 影片简介 → 输出 {"script":"...","highlights":[...],"comments":[...]}' }
+          { id: 'sys-core', role: 'system', title: '完整正片与时间点弹幕生成引擎', required: true, enabled: true, text: '【最高优先级：爆菊网完整正片与弹幕生成引擎】\n玩家点击下载并观看后，参考 <爆菊网指导> 按该片标题与简介生成 5~7 个带时间戳的短文片段（1400~2400字）及每个时间点循环滚动的观众弹幕。' },
+          { id: 'usr-meta', role: 'user', title: '目标影片标题与简介', required: true, enabled: true, text: '所属影厅 / 所属分类 / 标题 / 简介 → 输出 {"segments":[{"time":"00:00","label":"开场","text":"...","danmaku":["..."]}]}' }
         ]
       },
       {

@@ -623,6 +623,7 @@
             worldView: '【离线预览世界观】花园是一座由生态穹顶、巡防署与终端中继网构成的乌托邦聚落。',
             charBook: '',
             combinedWorldBook: '【离线预览世界观】花园是一座由生态穹顶、巡防署与终端中继网构成的乌托邦聚落。',
+            existingCharacters: { names: [], worldbookNames: [], variableNames: [], variableArchives: {} },
             worldbookSource: 'standalone-mock',
             worldbookName: '预览世界书(离线)'
           };

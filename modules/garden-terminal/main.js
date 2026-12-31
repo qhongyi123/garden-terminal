@@ -127,6 +127,10 @@
     gardenCtx: null,
     busy: false,
     editMode: false,
+    charGenIds: new Set(),
+    isCharacterProfileLoading(tid) {
+      return Boolean(tid && app.charGenIds && app.charGenIds.has(tid));
+    },
     showToast(msg) {
       if (currentHudCtx && currentHudCtx.showToast) currentHudCtx.showToast(msg);
     },
@@ -134,7 +138,8 @@
       const customBooks = opts && Array.isArray(opts.selectedBooks) ? opts.selectedBooks : null;
       const searchQuery = opts && opts.searchQuery ? String(opts.searchQuery) : '';
       const terminalPart = opts && opts.terminalPart ? String(opts.terminalPart) : '';
-      if (!customBooks && !searchQuery && !terminalPart && app.gardenCtx && !force) return app.gardenCtx;
+      const includeCharacterCreationGuide = Boolean(opts && opts.includeCharacterCreationGuide);
+      if (!customBooks && !searchQuery && !terminalPart && !includeCharacterCreationGuide && app.gardenCtx && !force) return app.gardenCtx;
       const sc = store ? store.getState().syncConfig : {};
       try {
         const ctxData = await app.bridge.request('host:getGardenContext', {
@@ -142,13 +147,14 @@
           charBook: sc.charBook,
           selectedBooks: customBooks || undefined,
           searchQuery: searchQuery || undefined,
-          terminalPart: terminalPart || undefined
+          terminalPart: terminalPart || undefined,
+          includeCharacterCreationGuide: includeCharacterCreationGuide || undefined
         });
-        if (!customBooks && !searchQuery && !terminalPart) app.gardenCtx = ctxData;
+        if (!customBooks && !searchQuery && !terminalPart && !includeCharacterCreationGuide) app.gardenCtx = ctxData;
         return ctxData;
       } catch (_) {
-        const fallback = { chatId: 'default', userName: '玩家', persona: null, worldTime: null, recentChatText: '', worldView: '', charBook: '', combinedWorldBook: '', terminalGuide: '', worldbookMatches: '' };
-        if (!customBooks && !searchQuery && !terminalPart) app.gardenCtx = fallback;
+        const fallback = { chatId: 'default', userName: '玩家', persona: null, worldTime: null, recentChatText: '', worldView: '', charBook: '', combinedWorldBook: '', terminalGuide: '', characterCreationGuide: '', existingCharacters: { names: [], worldbookNames: [], variableNames: [], variableArchives: {} }, worldbookMatches: '' };
+        if (!customBooks && !searchQuery && !terminalPart && !includeCharacterCreationGuide) app.gardenCtx = fallback;
         return fallback;
       }
     },

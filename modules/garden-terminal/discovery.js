@@ -72,12 +72,25 @@
     return cur;
   }
 
+  function existingFriendsList(st) {
+    return (st.friends || []).map(f => {
+      const id = f.terminalId, p = st.profiles[id] || f;
+      return {
+        terminalId: id,
+        realName: p.realName || f.realName || '',
+        nickname: p.nickname || f.nickname || '',
+        identity: p.identity || ''
+      };
+    });
+  }
+
   function prompt(st,ctx,mode,q,opts) {
     const P=window.LPGardenPrompts;
+    const withFriends = Object.assign({}, opts || {}, { existingFriends: existingFriendsList(st) });
     if(mode==='search')return P.buildSearchPrompt(ctx,q,opts);
-    if(mode==='mayknow')return P.buildMayKnowPrompt(ctx,network(st));
-    if(mode==='encounter')return P.buildEncounterPrompt(ctx);
-    return P.buildNearbyPrompt(ctx);
+    if(mode==='mayknow')return P.buildMayKnowPrompt(ctx,network(st),withFriends);
+    if(mode==='encounter')return P.buildEncounterPrompt(ctx,withFriends);
+    return P.buildNearbyPrompt(ctx,withFriends);
   }
   const norm = s=>String(s||'').toLowerCase().replace(/[\s，。！？、,.!?]/g,'');
   function search(st,q,includeSamples) {
@@ -129,11 +142,22 @@
     const hits=[], known=[...Object.values(st.profiles),...st.friends].filter(Boolean);
     const used=[...Object.keys(st.profiles),...st.friends.map(f=>f.terminalId),...samples.map(p=>p.terminalId)];
     const qRaw = mode === 'search' ? String(query || '').trim().toLowerCase() : '';
+    const friendNameSet = new Set();
+    if (mode !== 'search') {
+      for (const f of st.friends || []) {
+        const fp = st.profiles[f.terminalId] || f;
+        for (const v of [f.realName, f.nickname, fp.realName, fp.nickname]) {
+          const k = norm(v);
+          if (k) friendNameSet.add(k);
+        }
+      }
+    }
     for(const row of rows.slice(0,6)){
       const p={source:modes[mode][0]};
-      for(const k of ['realName','nickname','identity','region','bio','description',...Object.keys(fields)]){
+      for(const k of ['realName','nickname','sexType','identity','region','bio','description',...Object.keys(fields)]){
         p[k]=typeof row?.[k]==='string'?row[k].trim().slice(0,500):'';
       }
+      if (p.sexType && p.sexType !== '伊芙' && p.sexType !== '伊菈') p.sexType = '';
       if (mode === 'search') {
         if (!p.realName && !p.nickname) continue;
         if (p.realName === '未公开' && !p.nickname) continue;
@@ -153,7 +177,7 @@
       if(hits.some(h=>h.p.terminalId===p.terminalId))continue;
       used.push(p.terminalId);
       known.push(p);
-      if(mode!=='search' && st.friends.some(f=>f.terminalId===p.terminalId))continue;
+      if(mode!=='search' && (st.friends.some(f=>f.terminalId===p.terminalId) || (norm(p.realName) && friendNameSet.has(norm(p.realName))) || (norm(p.nickname) && friendNameSet.has(norm(p.nickname))))) continue;
       const merged={...p,...same,reason:p.reason};
       hits.push({p:merged,why:p.reason});
     }
@@ -359,13 +383,17 @@
     const disabled=ui.busy?' disabled':'';
     const buttons=Object.entries(modes).map(([key,[name,path]])=>
       '<button data-find="'+key+'" aria-pressed="'+(key===mode)+'"'+disabled+'><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>'+name+'</button>').join('');
-    const cards=rows.map(({p:raw},i)=>{
+    const cards=rows.map(({p:raw,why},i)=>{
       const p=st.profiles[raw.terminalId]||raw,added=st.friends.some(f=>f.terminalId===p.terminalId);
       const displayName = p.nickname || p.realName || '未知用户';
       const pubIntro = p.bio ? ('“' + p.bio + '”') : (p.description || '该用户暂未填写自我介绍');
+      const metaTags = [p.sexType, p.identity, S.formatIpAndFlower(p)].filter(Boolean).join(' · ');
+      const clueLine = why ? ('<small class="gd-clue">' + esc(why) + '</small>') : '';
+      const isGen = p.charGenStatus === 'loading';
+      const actLabel = isGen ? '档案生成中…' : (added ? '发消息' : '＋ 加好友');
       return '<article><button class="gd-open" data-person="'+i+'"><img alt="" src="'+esc(S.getActiveAvatar(p))+'"><span><strong>'+esc(displayName)+'</strong>'+
-        '<small>'+esc(S.formatIpAndFlower(p))+'</small></span></button>'+
-        '<p>'+esc(pubIntro)+'</p><footer><button class="gc-btn" data-person="'+i+'">人物档案</button><button class="gc-btn primary" data-'+(added?'chat':'add')+'="'+i+'"'+disabled+'>'+(added?'发消息':'＋ 加好友')+'</button></footer></article>';
+        '<small>'+esc(metaTags)+'</small></span></button>'+
+        '<p>'+esc(pubIntro)+'</p>'+clueLine+'<footer><button class="gc-btn" data-person="'+i+'">初版档案</button><button class="gc-btn primary" data-'+(added?'chat':'add')+'="'+i+'"'+disabled+'>'+actLabel+'</button></footer></article>';
     }).join('');
     const empty=ui.busy?'查找中…':'无可添加角色，请点击「刷新/搜索」按钮查找。';
     el.innerHTML='<section class="gd-page"><nav aria-label="找人方式">'+buttons+'</nav>'+
@@ -457,7 +485,8 @@
         app.openTab('contacts');
         return app.openSubView('chat:'+id);
       }
-      addFriend(st,p);
+      const ok = await addFriend(st, p, app);
+      if (ok === false) return;
       try{await store.saveAll();if(store===app.store)app.showToast('已添加好友 · '+(p.realName||p.nickname));}
       catch(err){app.showToast(err.message);}
       if(store===app.store)app.rerender();

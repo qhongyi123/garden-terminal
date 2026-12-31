@@ -148,53 +148,70 @@
     let layout = (routeState && routeState.getHomeLayout && routeState.getHomeLayout()) || 'madonna';
     if (layout === 'honeycomb' && !hasHoneycomb) layout = 'carousel';
 
-    const MADONNA_CHATS = [
-      '早安巡防官～今天也请保持可可爱爱执勤，稳稳当当领币哦。',
-      '小声提醒：点左下角 System 可以同时切 API 配置和主题配色。',
-      '圣母系统检测到你盯着屏幕发呆了 3 秒……是在等红烧肉出锅吗？',
-      '右侧 8 枚 APP 可以直接点开，也可以点右下弧形按钮进入主界面。',
-      '外勤辛苦啦！记得去花园终端看看有没有好友给你发消息。',
-      '花之网里已经整合了花园论坛，切到论坛时整个界面都会换上对应花区色！',
-      '听说蜜露一层今天的红烧肉又快卖空了，巡防官要抓紧哦。',
-      '按 Esc 或 Ctrl+` 可以随时收起小手机，点悬浮球立刻唤出。',
-      '有问题别瞎摸索啦，点左下角的「请教圣母」，我会认真给你讲清楚～'
-    ];
+    function getMadonnaPeriod(now) {
+      const hour = (now instanceof Date ? now : new Date()).getHours();
+      if (hour >= 5 && hour < 11) return 'morning';
+      if (hour >= 11 && hour < 14) return 'noon';
+      if (hour >= 14 && hour < 21) return 'afternoon';
+      return 'midnight';
+    }
+
+    const MADONNA_GREETINGS = {
+      morning: [
+        '早上好呀～昨晚睡得还好吗？新的一天慢慢来，不用急着赶进度。',
+        '早安！醒来先喝杯温水吧，吃顿热乎的早饭，心情也会亮堂很多。',
+        '早上好，外面的光线应该不错吧？伸个懒腰，祝你今天顺顺利利的。',
+        '早安呀，如果还有点困也没关系，先放松几分钟，我在这里陪你。',
+        '新的一天开始啦，记得照顾好自己，别一开始就把自己绷得太紧哦。'
+      ],
+      noon: [
+        '中午好呀～忙了一上午，记得按时吃午饭，别随便应付过去。',
+        '午安！吃完饭可以眯一会儿或者闭眼歇几分钟，下午会更有精神。',
+        '已经到中午啦，抬头活动一下脖子和肩膀吧，久坐容易累的。',
+        '中午好，今天胃口怎么样？挑一样自己想吃的，好好犒劳一下自己。',
+        '忙归忙，午休时间还是要留给自己一点喘息的空档呀。'
+      ],
+      afternoon: [
+        '下午好呀～这个时间最容易犯困了，喝口水或者站起来走两步吧。',
+        '下午好！今天过得还顺利吗？不管忙不忙，都别忘了留一点轻松的时间给自己。',
+        '日头慢慢往西沉了，累了就歇一会儿，剩下的事一步一步来就好。',
+        '下午好呀，有空记得看看窗外让眼睛放松一下，盯着屏幕太久会酸的。',
+        '辛苦啦，哪怕今天只完成了一点点小事，也很值得给自己点个赞哦。'
+      ],
+      midnight: [
+        '夜深啦，怎么还没睡呀？如果手头的事不急，就早点去休息吧。',
+        '午夜好～安静的夜里虽然很舒服，但熬太晚明天会头晕的，记得早点盖好被子。',
+        '这么晚还在呀，眼睛会不会有点干？调低一点亮度，别太勉强自己哦。',
+        '夜里凉，注意保暖。如果一时睡不着，就放空一会儿，我安静陪着你。',
+        '辛苦了一整天，今晚把烦恼都先放一放，祝你待会儿能做个好梦。'
+      ]
+    };
 
     const MADONNA_QA = [
       {
-        key: '快速上手',
-        title: '小手机基础操作',
-        body: '1. 按 Esc / Ctrl+` 或点击左上角电源键收起终端，点击悬浮球可重新唤出。\n2. 顶部「旋转画面」支持横竖屏切换；点击本页右下「进入主界面」可在蜂巢气泡与单卡划屏之间切换。\n3. 右侧轮盘直接排列了全部 8 个常用 APP，点一下即可启动。'
+        key: 'Mode',
+        title: 'Mode · 世界书模式',
+        body: '用来快速切换《花园巡防官》世界书的主题、文风与变量开关。\n1. 点击左侧「Mode」进入配置面板，按需勾选或切换当前想启用的模块。\n2. 修改后会自动同步到酒馆世界书，也可以保持默认设置直接使用。'
       },
       {
-        key: 'API与预设',
-        title: 'API 配置、预设与提示词查看',
-        body: '1. 点左侧导航「System」进入双标签页：标签 1「API 配置」可选择跟随酒馆 API 或独立 API（并支持配置轻量副模型）。\n2. 点左侧「Preset」可管理/切换小手机专用预设；所有 APP 请求默认走预设并自动携带开启中的「花园巡防官」世界书。\n3. 点左侧「Prompts」可实时查看每次发出的完整提示词与返回日志。'
+        key: 'Preset',
+        title: 'Preset · 预设管理',
+        body: '用来控制小手机发起请求时使用的提示词预设。\n1. 默认「跟随酒馆」，会自动读取酒馆当前正在使用的预设。\n2. 切换到「独立预设」后，可以导入、编辑、切换和启用专供小手机使用的预设，不影响酒馆正文。'
+      },
+      {
+        key: 'Prompts',
+        title: 'Prompts · 提示词与日志',
+        body: '用来查看小手机发给模型的完整请求内容、返回结果与运行日志。\n1. 展开任意一条请求记录，可按「预设前 / APP提示词 / 预设后」分段查看实际发送内容。\n2. 遇到生成异常或想调试提示词时，可以在这里第一时间核对。'
+      },
+      {
+        key: 'System',
+        title: 'System · API、主题与存档',
+        body: '集中管理小手机的 API 接口、外观主题与本地存档。\n1. 「API 配置」可选择跟随酒馆 API，或单独配置主模型与轻量副模型（填好后记得保存）。\n2. 「主题选择」可调整配色、壁纸与动效；「存档」支持多槽位切换、备份导出与导入恢复。'
       },
       {
         key: '进入花园',
-        title: '进入花园（正文同步与战斗）',
-        body: '1. 打开右侧「进入花园」APP，可直接同步 SillyTavern 正文对话、发送行动、重刷回复与加载开场白。\n2. 聊天页左侧提供快捷 APPS 抽屉，可边看正文边浮窗打开其他小手机应用。\n3. 触发战斗事件时会自动弹出策略卡牌界面，结算后一键回写战报。'
-      },
-      {
-        key: '花园终端',
-        title: '花园终端（联络 / 发现 / 朋友圈）',
-        body: '1. 「发现」页支持按正文/聊天记录/勾选世界书精确搜索人物，搜索出的档案默认展示公开资料，点击「开盒」可展开完整档案（含活跃时间）。\n2. 「联络」页支持私聊与群聊、表情与图片含义发送、全屏折叠侧边栏及世界书自动归档。\n3. 在人物档案底部可进入该人物的专属「朋友圈」。'
-      },
-      {
-        key: '花之网与论坛',
-        title: '花之网（花潮 + 内嵌花园论坛）',
-        body: '1. 花之网左侧两大按钮切换「花潮」（花潮博客 / 花潮榜）与「论坛」。\n2. 进入「论坛」后整窗自动切换为当前花区主题色，内部按「总部公告 → 任务大厅 → 地区论坛」三栏折叠展示，展开后点击内部按钮即可拉取最新内容。\n3. 论坛的发送前编辑开关与切区功能统一收纳在花之网左下角「设置」中。'
-      },
-      {
-        key: '世界地图',
-        title: '世界地图与花区联动',
-        body: '1. 打开「世界地图」可查看五花区总部（雏菊/玫瑰/洋甘菊/鸢尾花/枫叶）与当前 IP 属地。\n2. 切换花区后会实时同步给花之网、花园论坛的板块内容与界面主题色。'
-      },
-      {
-        key: '主题与设置',
-        title: '主题外观与左下角设置',
-        body: '1. 左侧「System → 主题选择」可切换强调色、3D 视差、工业斜切、背景壁纸与悬浮球图标。\n2. 左下角齿轮「终端设置」支持切换远程/本地加载源、点击空白处关闭，以及开启「开发者模式」。'
+        title: '进入花园 · 开局与对话',
+        body: '右侧应用区的核心入口，包含「选择开局」和「继续对话」两个功能。\n1. 「选择开局」用于挑选现成开局或自定义新开局，快速开始新故事。\n2. 「继续对话」与酒馆正文实时同步，支持发消息与重刷回复；触发战斗时会打开独立战斗界面，结算后可先编辑战报再决定是否发送。'
       }
     ];
 
@@ -213,9 +230,20 @@
       let qaOpen = false;
       let inboxOpen = false;
       let activeKey = MADONNA_QA[0].key;
-      let chatIdx = Math.floor(Math.random() * MADONNA_CHATS.length);
+      let activePeriod = getMadonnaPeriod();
+      let currentChats = MADONNA_GREETINGS[activePeriod] || MADONNA_GREETINGS.afternoon;
+      let chatIdx = Math.floor(Math.random() * currentChats.length);
       let overrideText = '';
       let typeTimer = null;
+
+      function syncGreetingPool() {
+        const nextPeriod = getMadonnaPeriod();
+        if (nextPeriod !== activePeriod) {
+          activePeriod = nextPeriod;
+          currentChats = MADONNA_GREETINGS[activePeriod] || MADONNA_GREETINGS.afternoon;
+          chatIdx = 0;
+        }
+      }
 
       function clearTypeTimer() {
         if (typeTimer) { clearInterval(typeTimer); typeTimer = null; }
@@ -225,7 +253,8 @@
         clearTypeTimer();
         const typedEl = bodyEl.querySelector('#ef-md-typed');
         if (!typedEl) return;
-        const fullText = customText != null ? String(customText) : (overrideText || MADONNA_CHATS[chatIdx] || '');
+        syncGreetingPool();
+        const fullText = customText != null ? String(customText) : (overrideText || currentChats[chatIdx] || '');
         typedEl.textContent = '';
         let pos = 0;
         typeTimer = setInterval(() => {
@@ -353,7 +382,8 @@
         if (idleEl) {
           const nextLine = () => {
             overrideText = '';
-            chatIdx = (chatIdx + 1) % MADONNA_CHATS.length;
+            syncGreetingPool();
+            chatIdx = (chatIdx + 1) % currentChats.length;
             startTypewriter();
           };
           idleEl.onclick = nextLine;

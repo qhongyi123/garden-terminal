@@ -56,3 +56,4 @@
 .gd-timing-chip{padding:4px 10px;border:1px solid rgba(30,102,61,0.18);border-radius:999px;background:#ffffff;color:var(--ink-mid, #486354);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}
 .gd-timing-chip.is-on{background:var(--green-soft, #d8f0df);border-color:var(--green, #32945b);color:var(--green-deep, #1e663d)}
 .gd-timing-chip:disabled{opacity:0.45;cursor:not-allowed}
+.gd-clue{font-size:11.5px;color:var(--green-deep, #1e663d);background:rgba(50,148,91,0.08);padding:5px 9px;border-radius:8px;line-height:1.45}

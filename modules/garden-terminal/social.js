@@ -7,11 +7,153 @@
   const L = () => window.LPGardenStoryListener;
 
 
+  function normLookupName(raw) {
+    return String(raw || '').replace(/[\s·•・()（）【】[\]「」『』《》<>:：]/g, '').toLowerCase();
+  }
+
+  function matchExistingCharacter(person, registry, snapshot) {
+    const p = person || {};
+    const candidates = [p.realName, p.nickname, ...(Array.isArray(p.aliases) ? p.aliases : [])]
+      .map((x) => normLookupName(x))
+      .filter((x) => x && x !== '未公开' && x !== '未知');
+    if (!candidates.length) return { matched: false, source: '', archiveText: '' };
+
+    const reg = registry && typeof registry === 'object' ? registry : {};
+    const wbSet = new Set((Array.isArray(reg.worldbookNames) ? reg.worldbookNames : []).map(normLookupName).filter(Boolean));
+    const varSet = new Set((Array.isArray(reg.variableNames) ? reg.variableNames : []).map(normLookupName).filter(Boolean));
+    const archives = (reg.variableArchives && typeof reg.variableArchives === 'object') ? reg.variableArchives : {};
+
+    const snapArchives = snapshot && snapshot.mvuStatus && snapshot.mvuStatus.phone && snapshot.mvuStatus.phone.characterArchives;
+    const snapMap = {};
+    if (snapArchives && typeof snapArchives === 'object') {
+      for (const [k, v] of Object.entries(snapArchives)) {
+        const nk = normLookupName(k);
+        if (!nk) continue;
+        varSet.add(nk);
+        const txt = typeof v === 'string' ? v.trim() : (v && typeof v === 'object' ? String(v.档案 || v.archiveText || v.content || '').trim() : '');
+        if (txt) snapMap[nk] = txt;
+      }
+    }
+
+    for (const c of candidates) {
+      if (wbSet.has(c)) {
+        return { matched: true, source: 'worldbook', archiveText: archives[c] || snapMap[c] || '' };
+      }
+    }
+    for (const c of candidates) {
+      if (varSet.has(c)) {
+        return { matched: true, source: 'variable', archiveText: archives[c] || snapMap[c] || '' };
+      }
+    }
+    return { matched: false, source: '', archiveText: '' };
+  }
+
+  async function requestCharacterProfileGeneration(app, tid, opts) {
+    const force = Boolean(opts && opts.force);
+    if (!app || !app.store || !tid) return { ok: false, skipped: true };
+    const store = app.store;
+    const st = store.getState();
+    const prof = st.profiles[tid] || st.friends.find((f) => f.terminalId === tid);
+    if (!prof) return { ok: false, skipped: true };
+    if (prof.characterProfile && !force) return { ok: true, skipped: true };
+    if (app.charGenIds && app.charGenIds.has(tid)) return { ok: false, busy: true };
+
+    const isCurrent = () => app.store === store && store.getState() === st;
+    const canHostApi = Boolean(
+      app.bridge && typeof app.bridge.request === 'function' &&
+      (!app.bridge.isHostMode || app.bridge.isHostMode())
+    );
+
+    if (app.charGenIds) app.charGenIds.add(tid);
+    prof.charGenStatus = 'loading';
+    st.profiles[tid] = prof;
+    if (isCurrent()) app.rerender();
+
+    try {
+      const gCtx = await app.ensureGardenContext(true, {
+        includeCharacterCreationGuide: true,
+        terminalPart: 'discovery'
+      });
+      if (!isCurrent()) return { ok: false, stale: true };
+
+      // 第一校验：角色世界书 + 世界书人物变量条目 已有角色屏蔽（不重复生成档案）
+      const hit = matchExistingCharacter(prof, gCtx && gCtx.existingCharacters, app.snapshot);
+      if (hit.matched && !force) {
+        prof.isExistingLoreChar = true;
+        prof.existingLoreSource = hit.source;
+        prof.charGenStatus = 'skipped';
+        if (hit.archiveText && !prof.characterProfile) prof.characterProfile = hit.archiveText;
+        await store.saveAll();
+        return { ok: true, skipped: true, source: hit.source };
+      }
+
+      if (!canHostApi) {
+        prof.charGenStatus = 'skipped';
+        await store.saveAll();
+        return { ok: true, skipped: true, offline: true };
+      }
+
+      const req = P().buildCharacterCreationPrompt(gCtx, prof);
+      const res = await app.bridge.request('api:call', { messages: req.messages, options: req.apiOptions });
+      if (!isCurrent()) return { ok: false, stale: true };
+
+      const parsed = P().parseCharacterCreationResult(res && res.text, prof);
+      if (parsed && parsed.archiveText) {
+        prof.characterProfile = parsed.archiveText;
+        prof.characterMeta = parsed.summary || {};
+        prof.charGenStatus = 'ready';
+        prof.charGenUpdatedAt = Date.now();
+        const sm = parsed.summary || {};
+        const fillEmpty = (key, val) => {
+          const v = String(val || '').trim();
+          if (!v || v === '未公开' || v === '无') return;
+          if (!prof[key] || prof[key] === '未公开') prof[key] = v;
+        };
+        fillEmpty('sexType', sm.sexType);
+        fillEmpty('identity', sm.identity);
+        fillEmpty('organization', sm.organization);
+        fillEmpty('region', sm.region);
+        fillEmpty('activeHours', sm.activeHours);
+        fillEmpty('personality', sm.personality);
+        fillEmpty('interests', sm.interests);
+        await store.saveAll();
+
+        const archiveKey = String(sm.realName || prof.realName || prof.nickname || tid).trim();
+        const mvuRes = await app.bridge.request('mvu:upsertCharacterArchive', {
+          key: archiveKey,
+          archiveText: parsed.archiveText
+        }).catch(() => null);
+        if (mvuRes && mvuRes.mvuStatus && app.snapshot) {
+          app.snapshot.mvuStatus = mvuRes.mvuStatus;
+        }
+        if (isCurrent()) {
+          app.showToast('已生成 ' + (prof.nickname || prof.realName || tid) + (mvuRes && mvuRes.ok ? ' 的完整人物档案并写入变量' : ' 的完整人物档案'));
+        }
+        return { ok: true, archiveText: parsed.archiveText };
+      }
+
+      prof.charGenStatus = 'error';
+      await store.saveAll();
+      if (isCurrent()) app.showToast('人物档案生成失败，可在私聊页点击重试');
+      return { ok: false };
+    } catch (_) {
+      if (isCurrent()) {
+        prof.charGenStatus = 'error';
+        await store.saveAll().catch(() => {});
+        app.showToast('人物档案生成失败，可在私聊页点击重试');
+      }
+      return { ok: false };
+    } finally {
+      if (app.charGenIds) app.charGenIds.delete(tid);
+      if (isCurrent()) app.rerender();
+    }
+  }
+
   function isFriend(st, tid) {
     return st.friends.some((f) => f.terminalId === tid);
   }
 
-  function addFriend(st, p) {
+  function addFriend(st, p, app) {
     if (!p || !p.terminalId || isFriend(st, p.terminalId)) return;
     st.profiles[p.terminalId] = Object.assign({}, st.profiles[p.terminalId] || {}, p);
     st.desk.accepted = st.desk.accepted.filter(id => id !== p.terminalId);
@@ -22,6 +164,9 @@
       avatar: p.avatar || S().generateAvatar(p.nickname || p.realName || p.terminalId),
       addedAt: new Date().toISOString()
     });
+    if (app && app.bridge) {
+      requestCharacterProfileGeneration(app, p.terminalId).catch(() => {});
+    }
   }
 
   function renderDiscoverView(el, app) {
@@ -123,11 +268,17 @@
     const activeHours = String(pref.activeHours || p.activeHours || '').trim();
     const fullMetaParts = [
       p.realName ? '实名 ' + p.realName : '',
+      p.sexType || '',
       p.identity || '',
       activeHours ? '活跃时间 ' + activeHours : '活跃时间 全天',
       p.source ? (p.source === 'request' ? '陌生人来信' : p.source) : '',
       p.birthday ? '生日 ' + p.birthday : ''
     ].filter(Boolean);
+    const archiveStatusLabel = p.charGenStatus === 'loading'
+      ? '档案生成中…'
+      : (p.isExistingLoreChar
+        ? (p.existingLoreSource === 'worldbook' ? '已有角色世界书设定（免生成）' : '已有变量人物档案（免生成）')
+        : (p.characterProfile ? '已生成完整人物档案' : (added ? '待生成完整档案' : '初版公开档案（加好友后生成完整档案）')));
 
     el.innerHTML = '<div class="gt-dossier-card" data-tag="DOSSIER">' +
       '<div class="gt-dossier-head">' +
@@ -157,7 +308,8 @@
       '<div class="gt-dox-panel' + (isDoxOpen ? ' is-open' : '') + '" id="gp-dox-body"' + (isDoxOpen ? '' : ' hidden') + '>' +
         '<div class="gt-dossier-card gt-dox-inner">' +
           '<div class="gt-dox-hdr"><strong>完整人物档案（已开盒）</strong>' +
-          (fullMetaParts.length ? '<span class="gt-dox-tags">' + esc(fullMetaParts.join(' · ')) + '</span>' : '') + '</div>' +
+          '<span class="gt-dox-tags">' + esc([archiveStatusLabel, ...fullMetaParts].filter(Boolean).join(' · ')) + '</span></div>' +
+          (p.characterProfile ? '<div class="gt-char-archive-box"><div class="gt-char-archive-hd">独立人物档案</div><div class="gt-char-archive-body">' + esc(p.characterProfile) + '</div></div>' : '') +
           '<div style="margin-top:8px">' + window.GardenDiscovery.details(Object.assign({}, p, { activeHours: activeHours || '全天活跃（可下方自定义）' })) + '</div>' +
           '<div class="gt-avatar-strip"><span>头像差分</span>' +
           avs.map((src, i) => '<img class="gt-av-opt' + (src === curAv ? ' is-cur' : '') + '" src="' + esc(src) + '" data-gp-av="' + i + '" alt="">').join('') +
@@ -213,7 +365,7 @@
     }
     el.querySelector('#gp-back').onclick = () => { noteEditIds.delete(tid); personMomentsIds.delete(tid); app.openSubView(null); };
     const addB = el.querySelector('#gp-add');
-    if (addB) addB.onclick = async () => { addFriend(st, p); await app.store.saveAll(); app.showToast('已加为好友'); app.rerender(); };
+    if (addB) addB.onclick = async () => { addFriend(st, p, app); await app.store.saveAll(); app.showToast('已加为好友'); app.rerender(); };
     const rmB = el.querySelector('#gp-rm');
     if (rmB) rmB.onclick = async () => { st.friends = st.friends.filter((f) => f.terminalId !== tid); await app.store.saveAll(); app.showToast('已移除好友'); app.rerender(); };
     const chatB = el.querySelector('#gp-chat');
@@ -396,5 +548,8 @@
     };
   }
 
-  window.LPGardenSocial = { renderDiscoverView, renderProfileView, renderMomentsView, renderMeView };
+  window.LPGardenSocial = {
+    renderDiscoverView, renderProfileView, renderMomentsView, renderMeView,
+    matchExistingCharacter, requestCharacterProfileGeneration
+  };
 })();

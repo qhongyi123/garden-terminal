@@ -135,10 +135,14 @@
 
   async function befriend(app,id) {
     const st=app.store.getState(),p=st.profiles[id];
-    if(!st.friends.some(f=>f.terminalId===id))st.friends.push({...p});
+    const isNew = !st.friends.some(f=>f.terminalId===id);
+    if(isNew)st.friends.push({...p});
     st.desk.accepted=st.desk.accepted.filter(x=>x!==id);
     pref(app,'chat:'+id).met ||= day(app);
     await app.store.saveAll();
+    if (isNew && window.LPGardenSocial && typeof window.LPGardenSocial.requestCharacterProfileGeneration === 'function') {
+      window.LPGardenSocial.requestCharacterProfileGeneration(app, id).catch(() => {});
+    }
   }
   function inbox(el,app) {
     const st=app.store.getState(),d=st.desk;
@@ -198,9 +202,10 @@
       const base=group?group.groupName:nameOf(f);
       const name=p.note||base;
       const pinned=(group?st.pinnedGroups:st.pinnedContacts).includes(id);
+      const isGen = !group && (f.charGenStatus === 'loading' || (app.isCharacterProfileLoading && app.isCharacterProfileLoading(id)));
       return {key,id,name,p,group,avatar:S.getActiveAvatar(f),pinned,at:m?.at||0,
         search:[name,base,id,f.realName,f.aliases,p.label,p.tags,f.region,text].join(' ').toLowerCase(),
-        hint:p.draft?'[草稿] '+p.draft:(text||f.bio||f.identity||(group?group.members.length+' 位成员':'开始对话')),
+        hint:isGen?'正在生成人物档案…':(p.draft?'[草稿] '+p.draft:(text||f.bio||f.identity||(group?group.members.length+' 位成员':'开始对话'))),
         clock:m?.time?.slice(0,5),status:f.vitalStatus==='deceased'?'已故':p.status||'未知',
         friend:!group&&!d.accepted.includes(id)};
     }
