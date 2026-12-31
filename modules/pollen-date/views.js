@@ -274,71 +274,55 @@
     '</div>';
   }
 
-  function renderProfile(state, ui, region) {
-    const p = state.profile;
-    const s = state.settings;
-    let subHtml = '';
-    if (ui.meTab === 'dates') {
-      subHtml = '<section class="pd-card" style="padding:8px 14px">' +
-        (state.dates.length ? state.dates.map((d) => {
-          const partner = state.profiles.find((x) => x.id === d.personId);
-          const chat = state.chats.find((c) => c.id === d.personId);
-          const nm = D().displayName(partner, chat);
-          return '<div class="pd-row" style="flex-wrap:wrap">' +
-            '<div style="flex:1;min-width:190px"><strong>' + esc(d.venue) + '</strong>' +
-              '<div style="font-size:12px;color:var(--pd-mid)">同行：' + esc(nm) + '（' + esc(partner?.constitution || '伊芙') + '）· ' + esc(d.time) + '</div>' +
-              ((d.note || d.boundary) ? '<div style="font-size:11.5px;color:var(--pd-soft)">' + esc(d.note ? ('附带私信：' + d.note) : ('默契边界：' + d.boundary)) + '</div>' : '') +
-            '</div>' +
-            '<div style="display:flex;align-items:center;gap:6px"><span class="pd-badge is-green">' + esc(d.status) + '</span><button type="button" class="pd-gold-btn" data-pd="date:push:' + esc(d.id) + '">推送剧情到酒馆</button><button type="button" class="pd-pill-btn" data-pd="date:cancel:' + esc(d.id) + '">取消</button></div>' +
-          '</div>';
-        }).join('') : '<div style="text-align:center;padding:24px;color:var(--pd-soft)">还没有预约的约见行程，去私聊页发起约见吧~</div>') +
-      '</section>';
-    } else if (ui.meTab === 'settings') {
-      const items = [
-        ['anonDefault', '匿名花瓣代号保护', '默认只向未揭面对象展示昵称与属地，双方同意后才显示实名。'],
-        ['sameRegionFirst', '同花区优先推荐', '「换一批」推荐池优先排列与当前共享属地一致的成员。'],
-        ['leftSwipeAutoFriend', '偶遇左滑自动加好友', '开启后在偶遇卡片堆左滑喜欢，除放入备选栏外，自动加好友开启私聊。'],
-        ['bodyPartFoot', '关键部位照片：开启「脚」', '单独开启后，分类的「偏好部位」与档案生成将包含脚部照片文字描述。'],
-        ['bodyPartArmpit', '关键部位照片：开启「腋下」', '单独开启后，分类的「偏好部位」与档案生成将包含腋下照片文字描述。'],
-        ['bodyPartMouth', '关键部位照片：开启「嘴巴」', '单独开启后，分类的「偏好部位」与档案生成将包含嘴巴照片文字描述。']
-      ];
-      subHtml = '<section class="pd-card" style="padding:6px 14px">' + items.map(([k, title, desc]) =>
-        '<div class="pd-row"><div><strong style="font-size:13.5px">' + title + '</strong><small style="display:block;font-size:11.5px;color:var(--pd-soft)">' + desc + '</small></div>' +
-        '<button type="button" class="pd-switch' + (s[k] ? ' is-on' : '') + '" data-pd="prof:tog:' + k + '">' + (s[k] ? '已开启' : '已关闭') + '</button></div>'
-      ).join('') + '</section>';
-    } else {
-      const shortlist = state.shortlistIds.map((id) => state.profiles.find((x) => x.id === id)).filter(Boolean);
-      subHtml = '<section class="pd-card" style="padding:6px 14px">' +
-        (shortlist.length ? shortlist.map((x) => {
-          const nm = x.revealed ? x.realName : x.alias;
-          return '<div class="pd-row" style="flex-wrap:wrap">' +
-            '<div style="display:flex;align-items:center;gap:9px;flex:1;min-width:180px"><img class="pd-av" src="' + esc(D().makeAvatar(nm)) + '" alt=""><div><strong>' + esc(nm) + '</strong> <span class="pd-badge ' + typeCls(x.constitution) + '">' + esc(x.constitution) + '</span><small style="display:block;font-size:11.5px;color:var(--pd-soft)">' + esc(x.role) + ' · ' + esc(x.dist) + '</small></div></div>' +
-            '<div style="display:flex;gap:6px"><button type="button" class="pd-pill-btn" data-pd="detail:open:' + esc(x.id) + '">资料</button>' + renderJoinChatBtn(state, ui, x, '加好友私聊', false) + '<button type="button" class="pd-pill-btn" data-pd="shortlist:rm:' + esc(x.id) + '">移出</button></div>' +
-          '</div>';
-        }).join('') : '<div style="text-align:center;padding:24px;color:var(--pd-soft)">备选栏还是空的，去「传粉 · 偶遇」左滑喜欢放几张心动卡片进来吧~</div>') +
-      '</section>';
-    }
+  function renderSettings(state, ui, region, realUserName) {
+    const p = state.profile || {};
+    const s = state.settings || {};
+    const realName = String(realUserName || p.name || '巡防官').trim() || '巡防官';
+    const bodyPartItems = [
+      ['bodyPartFoot', '脚', '开启后，传粉大厅的「偏好部位」与角色档案生成将包含脚部关键部位描述。'],
+      ['bodyPartArmpit', '腋下', '开启后，传粉大厅的「偏好部位」与角色档案生成将包含腋下关键部位描述。'],
+      ['bodyPartMouth', '嘴巴', '开启后，传粉大厅的「偏好部位」与角色档案生成将包含嘴巴关键部位描述。']
+    ];
+    const generalItems = [
+      ['anonDefault', '匿名花瓣代号保护', '默认只向未揭面对象展示昵称与属地，双方点击「互透真名」后才显示实名。'],
+      ['leftSwipeAutoFriend', '偶遇左滑自动加好友', '开启后在盲盒偶遇卡片堆左滑喜欢，除放入备选栏外，自动加好友开启私聊。']
+    ];
 
     return '<div style="display:flex;flex-direction:column;gap:12px">' +
-      '<section class="pd-card">' +
-        '<div class="pd-me-hero"><img class="pd-me-av" src="' + esc(p.avatar || D().makeAvatar(p.name)) + '" alt=""></div>' +
-        '<div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:8px">' +
-          '<div><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><strong style="font-size:16.5px">' + esc(p.name) + '</strong><span class="pd-badge ' + typeCls(p.constitution) + '">自身：' + esc(p.constitution) + '</span><span class="pd-badge is-gold">代号：' + esc(p.alias) + '</span><span class="pd-badge">' + esc(region) + '</span></div>' +
-            '<div style="font-size:12px;color:var(--pd-soft);margin-top:3px">偏好倾向：' + esc(p.seeking) + ' · ' + (p.freeTonight ? '今晚可约见' : '仅线下留号') + '</div>' +
-            '<p style="font-size:12.5px;color:var(--pd-mid);margin-top:6px">' + esc(p.bio) + '</p></div>' +
-          '<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="pd-pill-btn' + (p.freeTonight ? ' is-on' : '') + '" data-pd="prof:free">' + (p.freeTonight ? '今晚有空 ✓' : '设为有空') + '</button><button type="button" class="pd-pill-btn" data-pd="prof:edit">' + (ui.editProfile ? '收起' : '编辑名片') + '</button></div>' +
+      '<section class="pd-card" style="display:flex;flex-direction:column;gap:10px">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
+          '<strong style="font-size:15px;color:var(--pd-rose-deep)">个人身份设置</strong>' +
+          '<span class="pd-badge">' + esc(region) + '</span>' +
         '</div>' +
-        (ui.editProfile ? '<div style="margin-top:11px;display:flex;flex-direction:column;gap:7px;padding-top:10px;border-top:1px solid var(--pd-line)">' +
-          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px"><input id="pd-me-name" value="' + esc(p.name) + '" placeholder="真实昵称"><input id="pd-me-alias" value="' + esc(p.alias) + '" placeholder="花瓣匿名代号"></div>' +
-          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px"><select id="pd-me-const"><option value="伊芙"' + (p.constitution === '伊芙' ? ' selected' : '') + '>自身：伊芙</option><option value="伊菈"' + (p.constitution === '伊菈' ? ' selected' : '') + '>自身：伊菈</option></select><select id="pd-me-seek"><option value="不限（伊芙 / 伊菈）"' + (p.seeking.includes('不限') ? ' selected' : '') + '>偏好：不限</option><option value="偏好 伊菈"' + (p.seeking === '偏好 伊菈' ? ' selected' : '') + '>偏好 伊菈</option><option value="偏好 伊芙"' + (p.seeking === '偏好 伊芙' ? ' selected' : '') + '>偏好 伊芙</option></select></div>' +
-          '<input id="pd-me-bio" value="' + esc(p.bio) + '" placeholder="交友签名">' +
-          '<div style="display:flex;justify-content:flex-end;gap:6px"><button type="button" class="pd-pill-btn" data-pd="prof:av">换头像</button><button type="button" class="pd-primary-btn" data-pd="prof:save">保存名片</button></div>' +
-        '</div>' : '') +
+        '<div class="pd-row" style="border-bottom:1px solid var(--pd-line);padding-bottom:10px">' +
+          '<div><strong style="font-size:13.5px">当前实名</strong><small style="display:block;font-size:11.5px;color:var(--pd-soft)">直接读取酒馆实名，互透真名后向私聊对象展示</small></div>' +
+          '<span class="pd-badge is-green" id="pd-real-name" style="font-size:12.5px;padding:4px 10px">' + esc(realName) + '</span>' +
+        '</div>' +
+        '<div style="display:flex;flex-direction:column;gap:6px">' +
+          '<label for="pd-set-alias" style="font-size:13px;font-weight:700;color:var(--pd-ink)">花粉个人昵称</label>' +
+          '<div style="display:flex;gap:8px;align-items:center">' +
+            '<input id="pd-set-alias" value="' + esc(p.alias || '') + '" maxlength="24" placeholder="输入你在花粉APP中的个人昵称" style="flex:1">' +
+            '<button type="button" class="pd-primary-btn" data-pd="prof:save">保存昵称</button>' +
+          '</div>' +
+        '</div>' +
       '</section>' +
-      '<div class="pd-filter-row">' +
-        [['shortlist', '备选栏 (' + state.shortlistIds.length + ')'], ['dates', '乐园行程单 (' + state.dates.length + ')'], ['settings', '隐私与匹配设置']].map(([k, lbl]) => '<button type="button" class="pd-chip' + (ui.meTab === k ? ' is-on' : '') + '" data-pd="prof:tab:' + k + '">' + lbl + '</button>').join('') +
-      '</div>' +
-      subHtml +
+      '<section class="pd-card" style="padding:10px 14px;display:flex;flex-direction:column;gap:2px">' +
+        '<div style="margin-bottom:4px">' +
+          '<strong style="font-size:14.5px;color:var(--pd-rose-deep)">隐私部位开启</strong>' +
+          '<small style="display:block;font-size:11.5px;color:var(--pd-soft);margin-top:2px">基础部位（小穴、菊穴、阴茎、乳房）默认开启，以下扩展部位可按需单独开启：</small>' +
+        '</div>' +
+        bodyPartItems.map(([k, title, desc]) =>
+          '<div class="pd-row"><div><strong style="font-size:13.5px">' + esc(title) + '</strong><small style="display:block;font-size:11.5px;color:var(--pd-soft)">' + esc(desc) + '</small></div>' +
+          '<button type="button" class="pd-switch' + (s[k] ? ' is-on' : '') + '" data-pd="prof:tog:' + esc(k) + '">' + (s[k] ? '已开启' : '已关闭') + '</button></div>'
+        ).join('') +
+      '</section>' +
+      '<section class="pd-card" style="padding:10px 14px;display:flex;flex-direction:column;gap:2px">' +
+        '<strong style="font-size:14.5px;color:var(--pd-rose-deep);margin-bottom:4px">通用隐私与交互</strong>' +
+        generalItems.map(([k, title, desc]) =>
+          '<div class="pd-row"><div><strong style="font-size:13.5px">' + esc(title) + '</strong><small style="display:block;font-size:11.5px;color:var(--pd-soft)">' + esc(desc) + '</small></div>' +
+          '<button type="button" class="pd-switch' + (s[k] ? ' is-on' : '') + '" data-pd="prof:tog:' + esc(k) + '">' + (s[k] ? '已开启' : '已关闭') + '</button></div>'
+        ).join('') +
+      '</section>' +
     '</div>';
   }
 
@@ -500,5 +484,5 @@
     '</div>';
   }
 
-  window.LPPollenDateViews = { renderPollination, renderShortlist, renderChat, renderProfile, renderOverlay };
+  window.LPPollenDateViews = { renderPollination, renderShortlist, renderChat, renderSettings, renderProfile: renderSettings, renderOverlay };
 })();

@@ -53,6 +53,21 @@
   const currentRegion = () => (hudCtxRef?.globals?.get('worldRegion')?.flowerId) || (state && state.profile.region) || '雏菊区';
   const save = () => D().saveState(hudCtxRef, state);
 
+  function resolveTavernRealName() {
+    const snap = hudCtxRef && hudCtxRef.snapshot;
+    const candidates = [
+      snap && snap.userName,
+      snap && snap.persona && snap.persona.name,
+      snap && snap.mvuStatus && snap.mvuStatus.user && snap.mvuStatus.user.name,
+      state && state.profile && state.profile.name
+    ];
+    for (const raw of candidates) {
+      const s = String(raw || '').trim();
+      if (s && s !== '未知') return s;
+    }
+    return '巡防官';
+  }
+
   function getCurrentWorldDateInfo(overrideDateStr) {
     const raw = overrideDateStr !== undefined
       ? String(overrideDateStr || '').trim()
@@ -130,7 +145,7 @@
           partner,
           chat: Object.assign({}, ch, { messages: historySnapshot }),
           myProfile: state.profile,
-          userName: (hudCtxRef && hudCtxRef.snapshot && hudCtxRef.snapshot.userName) || state.profile.name,
+          userName: resolveTavernRealName(),
           region: reg,
           regionKey: regMeta.key,
           invite: { venue, time: resolvedTime, note: noteText },
@@ -209,18 +224,20 @@
     const prevScroll = stageEl ? stageEl.scrollTop : 0;
     const region = currentRegion();
     const esc = D().esc, ico = D().ico;
+    const realName = resolveTavernRealName();
+    if (state.profile) state.profile.name = realName;
     const unreadSum = state.chats.reduce((s, c) => s + (c.unread || 0), 0);
     const navs = [
       ['pollination', 'pollen', '传粉', 0],
       ['shortlist', 'heart', '备选栏', state.shortlistIds.length],
       ['chat', 'chat', '私聊', unreadSum],
-      ['profile', 'me', '主页', 0]
+      ['settings', 'gear', '设置', 0]
     ];
     let bodyHtml = '';
     if (ui.tab === 'pollination') bodyHtml = V().renderPollination(state, ui, region);
     else if (ui.tab === 'shortlist') bodyHtml = V().renderShortlist(state, ui);
     else if (ui.tab === 'chat') bodyHtml = V().renderChat(state, ui);
-    else bodyHtml = V().renderProfile(state, ui, region);
+    else bodyHtml = V().renderSettings(state, ui, region, realName);
 
     const isDeck = ui.tab === 'pollination' && ui.sub === 'encounter';
     win.innerHTML =
@@ -232,7 +249,7 @@
       '</header>' +
       '<div class="pd-shell-body">' +
         '<nav class="pd-rail" aria-label="花粉主导航">' +
-          navs.map(([id, ic, lbl, cnt]) => '<button type="button" class="pd-rail-btn' + (ui.tab === id ? ' is-on' : '') + '" data-pd="tab:' + id + '">' + ico(ic) + '<span>' + lbl + '</span>' + (cnt ? '<span class="pd-rail-badge">' + cnt + '</span>' : '') + '</button>').join('') +
+          navs.map(([id, ic, lbl, cnt]) => '<button type="button" class="pd-rail-btn' + ((ui.tab === id || (id === 'settings' && ui.tab === 'profile')) ? ' is-on' : '') + '" data-pd="tab:' + id + '">' + ico(ic) + '<span>' + lbl + '</span>' + (cnt ? '<span class="pd-rail-badge">' + cnt + '</span>' : '') + '</button>').join('') +
         '</nav>' +
         '<main class="pd-stage' + (isDeck ? ' is-deck-stage' : '') + '">' + bodyHtml + '</main>' +
       '</div>' +
@@ -531,7 +548,7 @@
           partner,
           chat: ch,
           myProfile: state.profile,
-          userName: (hudCtxRef && hudCtxRef.snapshot && hudCtxRef.snapshot.userName) || state.profile.name,
+          userName: resolveTavernRealName(),
           region: reg,
           regionKey: regMeta.key,
           userText: clean,
@@ -940,17 +957,11 @@
       }
       if (a === 'av') { try { const img = await D().pickImage(); if (img) { state.profile.avatar = img; await save(); paint(); } } catch (err) { toast(err.message); } return; }
       if (a === 'save') {
-        const nm = portalEl.querySelector('#pd-me-name')?.value.trim();
-        const al = portalEl.querySelector('#pd-me-alias')?.value.trim();
-        const co = portalEl.querySelector('#pd-me-const')?.value;
-        const sk = portalEl.querySelector('#pd-me-seek')?.value;
-        const bio = portalEl.querySelector('#pd-me-bio')?.value.trim();
-        if (nm) state.profile.name = nm;
-        if (al) state.profile.alias = al;
-        if (co) state.profile.constitution = co;
-        if (sk) state.profile.seeking = sk;
-        if (bio != null) state.profile.bio = bio;
-        ui.editProfile = false; await save(); toast('花粉名片已更新'); paint(); return;
+        const al = (portalEl.querySelector('#pd-set-alias')?.value || portalEl.querySelector('#pd-me-alias')?.value || '').trim();
+        if (!al) { toast('请输入有效的个人昵称'); return; }
+        state.profile.alias = al;
+        state.profile.name = resolveTavernRealName();
+        await save(); toast('花粉个人昵称已保存'); paint(); return;
       }
     }
   }
@@ -1007,6 +1018,11 @@
     win.addEventListener('change', onWinChange);
     win.addEventListener('keydown', (ev) => {
       if (ev.key === 'Enter' && ev.target?.id === 'pd-chat-input') { ev.preventDefault(); sendChatText(ev.target.value); }
+      if (ev.key === 'Enter' && ev.target?.id === 'pd-set-alias') {
+        ev.preventDefault();
+        const btn = win.querySelector('[data-pd="prof:save"]');
+        if (btn) btn.click();
+      }
     });
     win.addEventListener('pointerdown', (ev) => {
       const card = ev.target.closest('.pd-swipe-card.is-top');
@@ -1081,8 +1097,7 @@
     else if (target === 'shortlist') { ui.tab = 'shortlist'; }
     else if (target === 'chat') { ui.tab = 'chat'; }
     else if (target === 'invite') { ui.tab = 'chat'; ui.inviteForId = state.chats[0]?.id || 'u2'; ui.invite = createInviteDraft(); }
-    else if (target === 'dates') { ui.tab = 'profile'; ui.meTab = 'dates'; }
-    else if (target === 'profile') { ui.tab = 'profile'; ui.meTab = 'shortlist'; }
+    else if (target === 'dates' || target === 'profile' || target === 'settings') { ui.tab = 'settings'; }
     else { ui.tab = 'pollination'; ui.sub = 'recommend'; }
     paint();
   }

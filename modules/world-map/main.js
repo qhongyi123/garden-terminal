@@ -142,15 +142,53 @@
     return payload;
   }
 
+  function extractVariableLocation(snap) {
+    if (!snap || typeof snap !== 'object') return '';
+    const mvu = snap.mvuStatus;
+    const mvuLoc = mvu && ((mvu.world && mvu.world.location) || (mvu.世界 && mvu.世界.地点));
+    if (mvuLoc && String(mvuLoc).trim() && String(mvuLoc).trim() !== '未知') {
+      return String(mvuLoc).trim();
+    }
+    const clk = snap.gardenClock;
+    if (clk && clk.location && String(clk.location).trim() && String(clk.location).trim() !== '未知') {
+      return String(clk.location).trim();
+    }
+    return '';
+  }
+
+  function applyEntryVariableDetection(ctx, snapCamera) {
+    const D = getDistrictsApi();
+    if (!D) return;
+    const snap = ctx && ctx.snapshot ? ctx.snapshot : null;
+    const loc = extractVariableLocation(snap);
+    const detected = D.detectFromLocation(loc);
+    if (detected && detected.district) {
+      state.mode = 'auto';
+      state.selectedFlower = detected.district.flowerId;
+    } else if (state.mode !== 'manual' || !D.isOpenFlower(state.selectedFlower)) {
+      state.mode = 'auto';
+      state.selectedFlower = 'daisy';
+    }
+    syncFromSnapshot(snap, ctx, snapCamera);
+    publishRegion(ctx);
+  }
+
   function loadChatState(ctx) {
     if (!ctx?.globals || state.loadedChatId === ctx.globals.chatId) return;
     state.loadedChatId = state.chatId = ctx.globals.chatId;
+    const D = getDistrictsApi();
     const saved = ctx.globals.get('worldRegion');
-    state.mode = saved?.mode === 'manual' ? 'manual' : 'auto';
-    state.selectedFlower = saved?.flowerId || 'daisy';
+    const savedOpen = Boolean(saved?.flowerId && D && D.isOpenFlower(saved.flowerId));
+    state.mode = (saved?.mode === 'manual' && savedOpen) ? 'manual' : 'auto';
+    state.selectedFlower = savedOpen ? saved.flowerId : 'daisy';
     state.playerName = '';
     state.positionSource = '';
-    syncFromSnapshot(ctx.snapshot, ctx, true);
+    if (state.mode === 'manual') {
+      syncFromSnapshot(ctx.snapshot, ctx, true);
+      publishRegion(ctx);
+    } else {
+      applyEntryVariableDetection(ctx, true);
+    }
   }
 
   function focusWorldPoint(wx, wy, zoom, animate) {
@@ -527,7 +565,7 @@
     const D = getDistrictsApi();
     if (!D) return;
     const clk = snap && snap.gardenClock ? snap.gardenClock : null;
-    const loc = clk && clk.location ? clk.location : '';
+    const loc = extractVariableLocation(snap);
     const mvuUserName = snap && snap.mvuStatus && snap.mvuStatus.user && snap.mvuStatus.user.name;
     const nextName = cleanPlayerName(mvuUserName || (snap && snap.userName) || state.playerName);
     if (nextName) state.playerName = nextName;
@@ -558,10 +596,16 @@
 
   function selectDistrict(flowerId, opts) {
     const D = getDistrictsApi();
-    if (!D) return;
+    if (!D) return false;
     const d = D.getByFlower(flowerId);
-    if (!d) return;
+    if (!d) return false;
     const o = opts || {};
+    if (d.open === false) {
+      if (!o.silentToast && currentCtx && currentCtx.showToast) {
+        currentCtx.showToast(d.countryCn + '·' + d.name + '区暂未开放');
+      }
+      return false;
+    }
     state.selectedFlower = d.flowerId;
     state.mode = o.autoMode ? 'auto' : 'manual';
     focusDistrict(d, o.animate !== false);
@@ -570,6 +614,7 @@
       currentCtx.showToast('IP 已切换至 ' + payload.ipLabel);
     }
     if (isMounted) updateChrome();
+    return true;
   }
 
   function redraw(pulseVal) {
@@ -782,11 +827,6 @@
                 '</div>' +
                 (selPin.locationPath ? '<div class="wm-rc-path">' + esc(selPin.locationPath) + '</div>' : '') +
                 '<p class="wm-rc-desc">' + esc(selPin.summary || '') + '</p>' +
-                '<div class="wm-rc-acts">' +
-                  '<button type="button" class="wm-rc-btn is-primary" id="wm-rc-travel"' + (state.sendingTravel ? ' disabled' : '') + '>' +
-                    (state.sendingTravel ? '发送中…' : '前往此处') +
-                  '</button>' +
-                '</div>' +
               '</div>';
           } else if (selUnit) {
             detailCard =
@@ -797,11 +837,6 @@
                   '<button type="button" class="wm-rc-close" id="wm-rc-close" aria-label="收起详情">×</button>' +
                 '</div>' +
                 '<p class="wm-rc-desc">' + esc(selUnit.brief || '') + '</p>' +
-                '<div class="wm-rc-acts">' +
-                  '<button type="button" class="wm-rc-btn is-primary" id="wm-rc-travel"' + (state.sendingTravel ? ' disabled' : '') + '>' +
-                    (state.sendingTravel ? '发送中…' : '前往此处') +
-                  '</button>' +
-                '</div>' +
               '</div>';
           }
 
@@ -822,28 +857,6 @@
           });
           const closeCard = sideBody.querySelector('#wm-rc-close');
           if (closeCard) closeCard.onclick = () => { state.detailCardOpen = false; updateChrome(); };
-          const travelBtn = sideBody.querySelector('#wm-rc-travel');
-          if (travelBtn) {
-            travelBtn.onclick = () => {
-              if (selPin) {
-                travelToTarget({
-                  label: selPin.label,
-                  shortLabel: selPin.shortLabel || selPin.label,
-                  kind: selPin.kind,
-                  layer: isUg ? 'underground' : 'surface',
-                  prefix: isUg ? '' : det.name
-                });
-              } else if (selUnit) {
-                travelToTarget({
-                  label: selUnit.name,
-                  shortLabel: selUnit.name,
-                  kind: selUnit.zoneType,
-                  layer: 'surface',
-                  prefix: det.name
-                });
-              }
-            };
-          }
         } else if (isCountry) {
           const openEntries = Object.values(reg.openRegions || {});
           const selMeta = (state.regionCardOpen && state.selectedUnitId && reg.openRegions && reg.openRegions[state.selectedUnitId]) || null;
@@ -860,7 +873,6 @@
                 '<p class="wm-rc-desc">' + esc(selMeta.summary || '') + '</p>' +
                 '<div class="wm-rc-acts">' +
                   '<button type="button" class="wm-rc-btn is-primary" id="wm-rc-detail">' + (hasDetailMap ? '进入详细地图 ›' : '详细图筹备中') + '</button>' +
-                  '<button type="button" class="wm-rc-btn" id="wm-rc-travel"' + (state.sendingTravel ? ' disabled' : '') + '>' + (state.sendingTravel ? '发送中…' : '前往此处') + '</button>' +
                 '</div>' +
               '</div>'
             : '';
@@ -891,16 +903,6 @@
               currentCtx.showToast(selMeta.name + ' 详细地区图筹备中');
             }
           };
-          const travelBtn = sideBody.querySelector('#wm-rc-travel');
-          if (travelBtn && selMeta) {
-            travelBtn.onclick = () => travelToTarget({
-              label: selMeta.name,
-              shortLabel: selMeta.name,
-              kind: selMeta.kind,
-              layer: 'surface',
-              prefix: reg.countryCn
-            });
-          }
         } else {
           sideTitle.textContent = '花园五大花区';
           const mvuIso = state.mvuDetected && state.mvuDetected.district ? state.mvuDetected.district.isoCode : '';
@@ -916,13 +918,16 @@
             '<div class="wm-side-list">' +
               D.GARDEN_DISTRICTS.map((d) => {
                 const isOn = Boolean(active && active.flowerId === d.flowerId);
-                const hasMap = Boolean(getRegionEntry(d.isoCode));
-                return '<div class="wm-world-row' + (isOn ? ' is-on' : '') + '">' +
-                  '<button type="button" class="wm-list-item is-world' + (isOn ? ' is-on' : '') + '" data-wm-wfl="' + esc(d.flowerId) + '">' +
+                const isOpen = d.open !== false;
+                const hasMap = isOpen && Boolean(getRegionEntry(d.isoCode));
+                return '<div class="wm-world-row' + (isOn ? ' is-on' : '') + (!isOpen ? ' is-locked' : '') + '">' +
+                  '<button type="button" class="wm-list-item is-world' + (isOn ? ' is-on' : '') + (!isOpen ? ' is-locked' : '') + '" data-wm-wfl="' + esc(d.flowerId) + '"' + (!isOpen ? ' disabled aria-disabled="true"' : '') + '>' +
                     '<span class="wm-li-emoji">' + d.emoji + '</span>' +
                     '<span class="wm-li-main"><b>' + esc(d.countryCn) + ' · ' + esc(d.hqName) + '</b><small>' + esc(d.hqCity) + (d.isoCode === mvuIso ? ' · 当前所在' : '') + '</small></span>' +
                   '</button>' +
-                  (hasMap ? '<button type="button" class="wm-world-enter" data-wm-wenter="' + esc(d.isoCode) + '">地区图 ›</button>' : '') +
+                  (hasMap
+                    ? '<button type="button" class="wm-world-enter" data-wm-wenter="' + esc(d.isoCode) + '">地区图 ›</button>'
+                    : (!isOpen ? '<span class="wm-world-locked">暂未开放</span>' : '')) +
                 '</div>';
               }).join('') +
             '</div>';
@@ -1063,17 +1068,22 @@
       const isoChanged = state.hoverIso !== nextIso;
       state.hoverIso = nextIso;
       if (dist) {
-        const hasCountryMap = Boolean(getRegionEntry(dist.isoCode));
+        const isOpen = dist.open !== false;
+        const hasCountryMap = isOpen && Boolean(getRegionEntry(dist.isoCode));
         const active = getActiveDistrict();
-        state.hoverUnlocked = true;
-        if (hasCountryMap) {
+        state.hoverUnlocked = isOpen;
+        if (!isOpen) {
+          state.hoverText = dist.emoji + ' ' + dist.countryCn + ' · ' + dist.hqName + '（暂未开放）';
+          canvasEl.style.cursor = 'grab';
+        } else if (hasCountryMap) {
           const isCur = Boolean(active && active.isoCode === dist.isoCode);
           state.hoverText = dist.emoji + ' ' + dist.countryCn + ' · ' + dist.hqName + (isCur ? '（点击进入国家图）' : '（点击选中 · 再次进入国家图）');
+          canvasEl.style.cursor = 'pointer';
         } else {
           state.hoverText = dist.emoji + ' ' + dist.countryCn + ' · ' + dist.hqName + '（可选花区）';
+          canvasEl.style.cursor = 'pointer';
         }
         state.hoverPos = { x: sx, y: sy };
-        canvasEl.style.cursor = 'pointer';
       } else {
         state.hoverText = '';
         state.hoverPos = null;
@@ -1334,6 +1344,17 @@
     if (enterTimer) { clearTimeout(enterTimer); enterTimer = null; }
 
     await loadChatState(ctx);
+    applyEntryVariableDetection(ctx, true);
+    if (ctx && ctx.bridge && typeof ctx.bridge.request === 'function') {
+      const entryModeBefore = state.mode;
+      ctx.bridge.request('mvu:getStatus', {}).then((stRes) => {
+        if (!stRes || !isMounted) return;
+        if (ctx.snapshot) ctx.snapshot.mvuStatus = stRes;
+        if (state.mode === entryModeBefore || state.mode === 'auto') {
+          applyEntryVariableDetection(ctx, false);
+        }
+      }).catch(() => {});
+    }
     const D = getDistrictsApi();
     const host = (typeof document !== 'undefined' && document.body) ? document.body : bodyEl;
     if (!host) return;
@@ -1382,11 +1403,12 @@
       '  <section role="dialog" aria-label="IP切换" class="wm-ip-card">',
       '    <div class="wm-ip-heading"><strong>IP切换</strong><span id="wm-ip-lbl"></span><button type="button" id="wm-ip-close" aria-label="关闭">×</button></div>',
       D.GARDEN_DISTRICTS.map((d) => {
-        const hasMap = Boolean(getRegionEntry(d.isoCode));
+        const isOpen = d.open !== false;
         return '<div class="wm-dist-row">' +
-          '<button type="button" class="wm-dist-chip" data-wm-fl="' + d.flowerId + '">' +
-          '<span>' + d.emoji + '</span><b>' + esc(d.countryCn) + ' · ' + esc(d.name) + '</b><small>' + d.isoCode + '</small><i></i></button>' +
-          (hasMap ? '<button type="button" class="wm-dist-enter" data-wm-enter-iso="' + d.isoCode + '">地区图</button>' : '') +
+          '<button type="button" class="wm-dist-chip' + (!isOpen ? ' is-locked' : '') + '" data-wm-fl="' + d.flowerId + '"' + (!isOpen ? ' disabled aria-disabled="true"' : '') + '>' +
+          '<span>' + d.emoji + '</span><b>' + esc(d.countryCn) + ' · ' + esc(d.name) + '</b>' +
+          (isOpen ? ('<small>' + d.isoCode + '</small><i></i>') : '<small class="wm-ip-locked-tag">暂未开放</small>') +
+          '</button>' +
         '</div>';
       }).join(''),
       '  </section>',
@@ -1540,16 +1562,11 @@
     picker.onclick = (e) => { if (e.target === picker) setPicker(false); };
     portalEl.querySelectorAll('[data-wm-fl]').forEach((btn) => {
       btn.onclick = () => {
+        if (btn.disabled || btn.classList.contains('is-locked')) return;
         if (state.viewLevel !== 'world') exitToWorld({ animate: false, refocus: false });
-        selectDistrict(btn.getAttribute('data-wm-fl'), { animate: true });
-        setPicker(false);
-      };
-    });
-    portalEl.querySelectorAll('[data-wm-enter-iso]').forEach((btn) => {
-      btn.onclick = () => {
-        const iso = btn.getAttribute('data-wm-enter-iso');
-        setPicker(false);
-        enterCountry(iso, { animate: true });
+        if (selectDistrict(btn.getAttribute('data-wm-fl'), { animate: true })) {
+          setPicker(false);
+        }
       };
     });
 

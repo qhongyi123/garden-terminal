@@ -200,177 +200,11 @@
   }
 
   function createSampleVideos() {
-    return [
-      {
-        id: 'sv-live-1', isSample: true, category: '探店直播',
-        author: '琥珀茶', handle: 'amber_tea', isLive: true, liveViewers: '3,240 在线',
-        title: '【现场直播】蜜露之馆晚间隐藏菜单试吃与巡防官点单实况',
-        duration: '直播中', views: 31700, likes: 2490, liked: false, time: '正在直播',
-        maskText: '直播画面已打码（彩花把镜头挡得严严实实）',
-        desc: '正在蜜露之馆一层试吃 6 道晚间隐藏甜品与恢复套餐，下班路过的姐妹报巡防编号可加双倍焦糖。',
-        superChats: [{ sender: '夜巡二队小队长', amount: 150, text: '先给我们留三份黑椒牛排！马上交班过来！' }],
-        comments: [{ author: '花萼层摸鱼怪', text: '别光顾着拍焦糖布丁，帮我看看窗口还有没有冰镇柠檬茶！', liked: false }]
-      },
-      {
-        id: 'sv-vlog-2', isSample: true, category: '执勤花絮',
-        author: '白昼灯', handle: 'daylight_arch', isLive: false,
-        title: '三号温室晨间巡检直拍｜附封面女孩公式照幕后花絮',
-        duration: '08:15', views: 24800, likes: 1960, liked: true, time: '1小时前',
-        maskText: '视频被彩花吃掉了',
-        desc: '档案馆影像室跟拍早班养护与摄影棚彩排，完整收录风铃草对着镜头比花苞笑场的名场面。',
-        superChats: [{ sender: '画报头号粉', amount: 300, text: '影像室鸡腿加满！直拍多来点！' }],
-        comments: [{ author: '风铃草', text: '喂！说好把那段笑场剪掉的怎么还留在正片里！', liked: true }]
-      }
-    ];
+    return [];
   }
 
   function createSamplePosts() {
-    return [
-      {
-        id: 'sp-graphic-img', isSample: true, isMine: false, pinned: false, following: true,
-        authorInfo: {
-          nickname: '风铃草',
-          account: 'FN-10428',
-          email: '@bellflower_03',
-          region: '雏菊',
-          affiliation: '花萼层·温室养护科'
-        },
-        postInfo: {
-          publishedAt: '12分钟前',
-          topics: ['#三号温室', '#晨间执勤'],
-          content: {
-            type: 'graphic',
-            text: '早班刚调完三号穹顶的雾化喷头，一抬头整片玻璃棚顶都在泛晨蓝微光，顺手拍了两张留档。另外在东门补给台留了刚烤好的蜂蜜小司康，下班路过的巡防官可以顺手拿走~',
-            photos: [
-              {
-                title: '三号穹顶晨雾泛蓝实拍',
-                description: '清晨六点半的玻璃穹顶下飘着细密水雾，折射出淡青与湖蓝交错的光晕；左下角能看见半截银色雾化喷头和挂在栏杆上的巡防官铭牌。',
-                maskText: '彩花吃掉了这张照片'
-              },
-              {
-                title: '东门补给台的蜂蜜小司康',
-                description: '浅木色托盘里码着六块刚出炉的微焦司康，旁边摆着一小罐琥珀色蜜露和一张手写便利贴：“辛苦啦，记得趁热吃”。',
-                maskText: '照片已打码（彩花正盯着托盘流口水）'
-              }
-            ],
-            poll: null,
-            videoId: null
-          }
-        },
-        likes: 642, reposts: 84, views: 8920, liked: false, repostedByMe: false, saved: false,
-        comments: [
-          { author: '糖霜小巡防', text: '居然还有热乎小司康！这就申请把巡逻路线绕去东门！', liked: true },
-          { author: '白昼灯', text: '替我留一块，整理完晨班影像日志马上到。', liked: false }
-        ]
-      },
-      {
-        id: 'sp-graphic-poll', isSample: true, isMine: false, pinned: false, following: false,
-        authorInfo: {
-          nickname: '蜜露前厅菌',
-          account: 'FN-20015',
-          email: '@miel_hall',
-          region: '雏菊',
-          affiliation: '蜜露之馆·一层前厅部'
-        },
-        postInfo: {
-          publishedAt: '35分钟前',
-          topics: ['#蜜露一层', '#晚间加餐投票'],
-          content: {
-            type: 'graphic',
-            text: '紧急民意调查！今晚一层大食堂加餐窗口只能加推一道硬菜，各位刚下班和准备夜巡的巡防官投给谁？半小时后按最高票直接起锅！',
-            photos: [],
-            poll: {
-              options: [
-                { label: '慢炖黑椒红烧肉（配溏心蛋）', votes: 842 },
-                { label: '焦糖海盐舒芙蕾（双倍蜜露）', votes: 615 },
-                { label: '冰镇蜂蜜柠檬猪排饭', votes: 309 }
-              ],
-              picked: -1
-            },
-            videoId: null
-          }
-        },
-        likes: 318, reposts: 52, views: 12400, liked: false, repostedByMe: false, saved: false,
-        comments: [
-          { author: '铁砧', text: '必须是红烧肉，夜巡外环不吃点扎实的根本扛不住。', liked: false }
-        ]
-      },
-      {
-        id: 'sp-video-live', isSample: true, isMine: false, pinned: false, following: true,
-        authorInfo: {
-          nickname: '琥珀茶',
-          account: 'FN-40219',
-          email: '@amber_tea',
-          region: '鸢尾花',
-          affiliation: '后勤补给科·茶水间'
-        },
-        postInfo: {
-          publishedAt: '25分钟前',
-          topics: ['#蜜露隐藏菜单', '#现场直播'],
-          content: {
-            type: 'video',
-            text: '正在蜜露之馆一层开启隐藏菜单试吃直播！想看今晚限定甜品和体力恢复套餐实测的巡防官直接戳下方链接进来蹲点~',
-            photos: [],
-            poll: null,
-            videoId: 'sv-live-1'
-          }
-        },
-        likes: 745, reposts: 96, views: 14600, liked: false, repostedByMe: false, saved: false,
-        comments: [
-          { author: '三叶', text: '虽然画面被彩花挡住了，但听声音就知道焦糖布丁超级脆！', liked: true }
-        ]
-      },
-      {
-        id: 'sp-graphic-text', isSample: true, isMine: false, pinned: false, following: true,
-        authorInfo: {
-          nickname: '花萼层摸鱼怪',
-          account: 'FN-30891',
-          email: '@calyx_slacker',
-          region: '玫瑰',
-          affiliation: '外勤局·东区巡防二队'
-        },
-        postInfo: {
-          publishedAt: '58分钟前',
-          topics: ['#执勤吐槽', '#终端使用须知'],
-          content: {
-            type: 'graphic',
-            text: '友情提醒各位新入职的巡防官：交外勤日志时千万别往备注栏塞猫猫表情包！刚才档案科姐姐复核的时候差点把三只猫猫头当成欲魔目击标记直接上报了，整间值班室憋笑憋到内伤……',
-            photos: [],
-            poll: null,
-            videoId: null
-          }
-        },
-        likes: 904, reposts: 211, views: 15800, liked: false, repostedByMe: false, saved: false,
-        comments: [
-          { author: '巡林客', text: '哈哈哈难道上周被退回重写的那份“疑似三花猫欲魔”就是你写的？', liked: true }
-        ]
-      },
-      {
-        id: 'sp-video-vlog', isSample: true, isMine: false, pinned: false, following: true,
-        authorInfo: {
-          nickname: '白昼灯',
-          account: 'FN-50107',
-          email: '@daylight_arch',
-          region: '雏菊',
-          affiliation: '中心档案馆·影像室'
-        },
-        postInfo: {
-          publishedAt: '1小时前',
-          topics: ['#封面女孩打榜', '#幕后花絮'],
-          content: {
-            type: 'video',
-            text: '本期封面女孩公式照拍摄幕后剪好了！风铃草对着镜头比花苞笑场那段我一帧都没舍得剪，大家自己点开听原声吧。',
-            photos: [],
-            poll: null,
-            videoId: 'sv-vlog-2'
-          }
-        },
-        likes: 516, reposts: 73, views: 6340, liked: true, repostedByMe: false, saved: true,
-        comments: [
-          { author: '后排应援菌', text: '影像室太懂大家想看什么了，花瓣已经投满！', liked: false }
-        ]
-      }
-    ];
+    return [];
   }
 
   function resolveSyncedUserAvatar(ctx) {
@@ -402,29 +236,15 @@
         settledCoins: 1400,
         avatar: syncedAvatar || makeAvatar(meName)
       },
-      stories: [
-        { id: 'st1', author: '风铃草', region: '雏菊', time: '18分钟前', caption: '银叶兰今天抽新芽啦，特意在玻璃穹顶下留了半壶花草茶。', maskText: '彩花偷吃掉了这条快拍画面', seen: false, likes: 312 },
-        { id: 'st2', author: '铁砧', region: '洋甘菊', time: '1小时前', caption: '刚换完夜班岗，西闸外环起雾了，巡逻队伍注意开示廓灯。', maskText: '快拍画面已打码', seen: false, likes: 245 },
-        { id: 'st3', author: '白昼灯', region: '雏菊', time: '2小时前', caption: '翻到五年前初代封面女孩专刊，当年的排版居然全是纯手工！', maskText: '彩花把快拍叼回窝里了', seen: true, likes: 189 },
-        { id: 'st4', author: '琥珀茶', region: '鸢尾花', time: '3小时前', caption: '蜂蜜柚子热饮第二杯半价，巡防官出示终端直接加双份珍珠。', maskText: '快拍画面触发风纪打码', seen: true, likes: 401 }
-      ],
-      posts: (window.LPFlowerNetBloggers ? window.LPFlowerNetBloggers.getBuiltinPosts() : []).concat(createSamplePosts()),
+      stories: [],
+      posts: (window.LPFlowerNetBloggers ? window.LPFlowerNetBloggers.getBuiltinPosts() : []),
       followedAuthors: (function () {
         const off = window.LPFlowerNetBloggers ? window.LPFlowerNetBloggers.getOfficialForRegion(region) : null;
         return off ? [off.nickname] : [];
       })(),
-      videos: createSampleVideos(),
-      candidates: [
-        { id: 'c1', name: '风铃草', title: '三号温室守望者', region: '雏菊', baseScore: 28400, quote: '让每朵夜开的花都顺利见到黎明。', bio: '温室养护科骨干，以治愈日常与温室记录稳居人气榜前列。' },
-        { id: 'c2', name: meName, title: '人气蹿升巡防官', region, baseScore: 24600, quote: '可可爱爱执勤，稳稳当当冲榜！', bio: '近一周凭借高产执勤动态人气飙升的黑马巡防官。', isMe: true },
-        { id: 'c3', name: '白昼灯', title: '深夜档案整理师', region: '雏菊', baseScore: 21900, quote: '每条旧通讯背后都有人记得。', bio: '中心档案馆影像室成员，擅长剪辑执勤幕后花絮。' },
-        { id: 'c4', name: '琥珀茶', title: '补给站治愈店长', region: '鸢尾花', baseScore: 18500, quote: '热茶一直温着，随时来歇脚。', bio: '总给夜班巡防员加料的补给站人气主播。' },
-        { id: 'c5', name: '铁砧', title: '西闸硬核门神', region: '洋甘菊', baseScore: 16200, quote: '少说话，多干活，顺手清完外环。', bio: '凭借反差萌夜巡记录入围封面候选榜的实力派前辈。' }
-      ],
-      tips: [
-        { id: 't1', sender: '三号穹顶铁粉', gift: '醒目打赏', source: '视频', amount: 300, playerShare: 210, hqShare: 90, time: '2小时前', note: '总部抽成 30% 用于维持生态穹顶照明' },
-        { id: 't2', sender: '应援团长', gift: '双倍鎏金花束', source: '图文动态', amount: 200, playerShare: 140, hqShare: 60, time: '3小时前', note: '执勤日常图文打赏分成（70% 到手）' }
-      ],
+      videos: [],
+      candidates: [],
+      tips: [],
       trends: (window.LPFlowerNetPrompts && window.LPFlowerNetPrompts.getDefaultTrends)
         ? window.LPFlowerNetPrompts.getDefaultTrends(region)
         : [
@@ -477,7 +297,10 @@
         merged.followedAuthors.unshift(off.nickname);
       }
     }
-    merged.posts = merged.posts.map(normalizePost).filter(Boolean);
+    merged.posts = merged.posts
+      .filter((p) => p && !(p.isSample && /^sp-/.test(String(p.id || ''))))
+      .map(normalizePost)
+      .filter(Boolean);
     return merged;
   }
 

@@ -13,6 +13,7 @@
     {
       flowerId: 'daisy',
       isoCode: 'JPN',
+      open: true,
       name: '雏菊',
       countryCn: '日本',
       hqName: '雏菊总部',
@@ -33,6 +34,7 @@
     {
       flowerId: 'rose',
       isoCode: 'USA',
+      open: true,
       name: '玫瑰',
       countryCn: '美国',
       hqName: '玫瑰总部',
@@ -51,6 +53,7 @@
     {
       flowerId: 'sunflower',
       isoCode: 'RUS',
+      open: false,
       name: '洋甘菊',
       countryCn: '俄罗斯',
       hqName: '洋甘菊总部',
@@ -69,6 +72,7 @@
     {
       flowerId: 'iris',
       isoCode: 'FRA',
+      open: false,
       name: '鸢尾花',
       countryCn: '法国',
       hqName: '鸢尾花总部',
@@ -87,6 +91,7 @@
     {
       flowerId: 'maple',
       isoCode: 'CAN',
+      open: false,
       name: '枫叶',
       countryCn: '加拿大',
       hqName: '枫叶总部',
@@ -124,6 +129,22 @@
 
   function isSelectableIso(iso) {
     return Boolean(getByIso(iso));
+  }
+
+  function isOpenDistrict(d) {
+    if (typeof d === 'string') {
+      const resolved = getByFlower(d) || getByIso(d);
+      return Boolean(resolved && resolved.open !== false);
+    }
+    return Boolean(d && d.open !== false);
+  }
+
+  function isOpenFlower(flowerId) {
+    return isOpenDistrict(getByFlower(flowerId));
+  }
+
+  function isOpenIso(iso) {
+    return isOpenDistrict(getByIso(iso));
   }
 
   function detectFromLocation(locText) {
@@ -327,6 +348,9 @@
     getByIso,
     getByFlower,
     isSelectableIso,
+    isOpenDistrict,
+    isOpenFlower,
+    isOpenIso,
     detectFromLocation,
     resolvePlayerPosition,
     buildRegionPayload

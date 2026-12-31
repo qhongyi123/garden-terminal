@@ -541,6 +541,26 @@
   background: var(--ef-accent);
   color: var(--ef-accent-ink);
 }
+.wm-world-locked {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px dashed rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(226, 238, 235, 0.62);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.wm-list-item.is-locked,
+.wm-list-item.is-locked:hover {
+  opacity: 0.52;
+  cursor: not-allowed;
+  border-color: rgba(255, 255, 255, 0.1);
+}
 
 .wm-list-item {
   width: 100%;
@@ -822,6 +842,25 @@
   border-color: #ff5882;
 }
 .wm-dist-chip.is-active i::before { content: '✓'; }
+.wm-dist-chip.is-locked {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.wm-ip-locked-tag {
+  margin-left: auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px dashed rgba(255, 255, 255, 0.22);
+  font-size: 10px !important;
+  font-weight: 700;
+  opacity: 0.85 !important;
+}
+.wm-portal.is-tourist .wm-ip-locked-tag {
+  background: rgba(22, 68, 89, 0.08);
+  border-color: rgba(22, 68, 89, 0.22);
+  color: #537485;
+}
 
 /* ==================== PORTRAIT / MOBILE RESPONSIVE LAYOUT ==================== */
 #wm-app-portal[data-orientation="portrait"] .wm-topbar {
