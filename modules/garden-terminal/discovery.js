@@ -14,18 +14,7 @@
     return rows ? '<dl class="gd-facts">'+rows+'</dl>' : '';
   }
 
-  // Local fixtures remain separate from the address book until opened or added.
-  const samples = [
-    ['林澄','灯芯','照明维护员','设施科','温室东门','仔细、怕生','收集旧灯泡','停电时修复了温室照明，让夜开的花按时绽放。','光要留一盏。','我习惯把修好的灯逐个编号。东门第七盏总在雨天闪，你路过时能替我看看吗？','蹲在东门的灯箱旁，手边摆着一排螺丝。','七号灯，今晚拜托你了。'],
-    ['沈遥','拾音','声音档案员','档案室','玻璃长廊','健谈、好奇','录制雨声','整理了暴雨夜的广播，找回遗失的疏散录音。','声音也有年轮。','我给花园做声音地图。脚步、风铃、窗沿的雨滴，每种声音都有自己的坐标。','在长廊录雨声，正向你示意放轻脚步。','今天收到了两种不同的回声。'],
-    ['乔禾','三叶','育苗师','育种站','温室南台','耐心、爽快','植物拓印','将霜冻后仅存的三株雏菊培育成了一整片花圃。','春天可以扦插。','小时候总把种子放进口袋，后来就成了育苗师。最近在给南台的幼苗做名牌。','抱着一摞花盆经过，最上面一只快滑下来了。','第一株雏菊发芽了！'],
-    ['顾时雨','慢半拍','列车调度员','交通处','环线站台','沉稳、守时','手绘路线图','在环线停运那晚协调了最后一班接驳车。','总会有下一班。','我可以背出所有站名，却总记错自己的休息日。要不要换一张我画的地图？','一张折好的路线图被风吹到你脚下。','把末班车的时间写大了一点。'],
-    ['许砚','纸舟','修复师','档案室','旧书库','慢热、执着','折纸','从泡水的巡防日志里复原了旧花园的地形图。','给旧纸一点时间。','我的工作是让褪色的字重新出现。纸张干透前，最适合坐下来聊聊它的来历。','一只写着地名的纸船顺着水渠漂来。','那张地图上竟然还有一座桥。'],
-    ['白荻','风向标','气象观测员','观测站','穹顶平台','直率、乐观','做风筝','提前发现逆风带，帮助巡防队找回了失联的观测气球。','风会指路。','我每天放两次气球。要是看到一只白色风筝，那是我下班了。','一卷风筝线滚到了你的鞋边。','明天是个放风筝的好日子。']
-  ].map(([realName,nickname,identity,organization,location,personality,interests,deed,bio,description,reason,content],i)=>({
-    terminalId:'G-91000'+i+'-D',realName,nickname,identity,organization,region:'雏菊区',location,personality,interests,deed,bio,description,reason,
-    source:'本地示例', moments:[{content,time:'刚刚'}]
-  }));
+  const samples = [];
 
   function network(st) {
     return st.friends.map(f=>{
@@ -109,30 +98,8 @@
     }
     return hits.sort((a,b)=>Number(b.exact)-Number(a.exact));
   }
-  function local(st,mode,previous){
-
-    const available=samples.filter(p=>!st.friends.some(f=>f.terminalId===p.terminalId)&&(!st.profiles[p.terminalId]||st.profiles[p.terminalId].source==='本地示例'));
-    if(mode==='nearby')return available.filter(p=>samples.indexOf(p)<3).map(p=>({p,why:p.location+' · '+p.reason}));
-    if(mode==='mayknow'){
-      const friends=network(st);
-      return available.map(p=>{
-        const link=friends.find(f=>f.organization===p.organization||f.past?.includes(p.realName));
-        return {p,link,why:link?'与好友 '+link.name+' 有交集 · '+(link.organization===p.organization?p.organization:'共同经历提到了此人'):'示例线索 · '+p.deed};
-      }).sort((a,b)=>Number(!!b.link)-Number(!!a.link)).slice(0,3);
-    }
-    const pick=arr=>arr[Math.floor(Math.random()*arr.length)];
-    const base=pick(samples.filter(p=>p.identity!==previous?.[0]?.p.identity));
-    const [interests,bio,detail]=pick([
-      ['看星图','今晚会放晴吗？','我把见过的星星画在一张旧车票背面，还差最后一颗。'],
-      ['收集邮戳','抵达也是一种运气。','我在收集各地的邮戳。能不能推荐一个值得寄明信片的地方？'],
-      ['街头速写','一支铅笔就够了。','我喜欢画下班路上遇到的风景。要看看我随身带的速写本吗？'],
-      ['拼图','少一片也有趣。','家里的拼图少了一片，我打算自己画一片补上。']
-    ]);
-    const realName=pick('陆夏秦温苏叶程姜许沈黎罗')+pick('朝知星云青亦书秋清南')+pick('羽言禾岚川灯遥晴宁月');
-    const nickname=pick(['等风','窗边','路过','半糖','晴空','小满'])+'·'+realName.slice(-1);
-    const terminalId=S.generateUniqueTerminalId({nickname},[...Object.keys(st.profiles),...samples.map(p=>p.terminalId),...st.friends.map(f=>f.terminalId)]);
-    const p={...base,terminalId,realName,nickname,interests,bio,description:'我是'+realName+'，在'+base.organization+'工作。'+detail,source:'随机邂逅 · 本地'};
-    return [{p,why:p.location+' · '+p.reason}];
+  function local(){
+    return [];
   }
 
   // Preserve the three existing host searches. Encounter stays local in this UI pass.
@@ -246,11 +213,22 @@
       let hits = (searching && cfg.searchScope.chats) ? search(st, q, !host) : [];
       if (host && (!searching || !hits.length)) {
         if (!isAuto) { delete ui.results[targetMode]; app.rerender(); }
+        const boundCharBook = (st.syncConfig && st.syncConfig.charBook) || '花园巡防官角色世界书';
+        let selectedForSearch;
+        if (searching && cfg.searchScope.worldbook) {
+          if (cfg.selectedWorldbooks.length) {
+            selectedForSearch = cfg.selectedWorldbooks.includes(boundCharBook)
+              ? cfg.selectedWorldbooks.slice()
+              : cfg.selectedWorldbooks.concat([boundCharBook]);
+          } else {
+            selectedForSearch = undefined;
+          }
+        } else if (searching) {
+          selectedForSearch = [];
+        }
         const ctxOpts = searching
           ? {
-              selectedBooks: cfg.searchScope.worldbook
-                ? (cfg.selectedWorldbooks.length ? cfg.selectedWorldbooks : undefined)
-                : [],
+              selectedBooks: selectedForSearch,
               searchQuery: cfg.searchScope.worldbook ? q : '',
               terminalPart: 'discovery'
             }
@@ -260,7 +238,7 @@
         if (!ctx || (app.snapshot?.chatId && ctx.chatId !== app.snapshot.chatId)) throw Error('当前存档上下文不可用');
         const terminalChats = (searching && cfg.searchScope.chats) ? await collectChatSnippets(store, st, q) : '';
         const messages = prompt(st, ctx, targetMode, q, searching ? { scope: cfg.searchScope, terminalChats } : undefined);
-        const skipBooks = Boolean(searching && (cfg.searchScope.worldbook === false || (cfg.searchScope.worldbook !== false && ctx.worldbookMatches)));
+        const skipBooks = Boolean(searching && cfg.searchScope.worldbook === false);
         const apiOpts = window.LPGardenPrompts.buildApiOptions
           ? window.LPGardenPrompts.buildApiOptions(ctx, { maxTokens: 3000, tier: 'light' }, { skipBooks })
           : { maxTokens: 3000, tier: 'light' };
@@ -391,7 +369,7 @@
       const clueLine = why ? ('<small class="gd-clue">' + esc(why) + '</small>') : '';
       const isGen = p.charGenStatus === 'loading';
       const actLabel = isGen ? '档案生成中…' : (added ? '发消息' : '＋ 加好友');
-      return '<article><button class="gd-open" data-person="'+i+'"><img alt="" src="'+esc(S.getActiveAvatar(p))+'"><span><strong>'+esc(displayName)+'</strong>'+
+      return '<article><button class="gd-open" data-person="'+i+'"><span><strong>'+esc(displayName)+'</strong>'+
         '<small>'+esc(metaTags)+'</small></span></button>'+
         '<p>'+esc(pubIntro)+'</p>'+clueLine+'<footer><button class="gc-btn" data-person="'+i+'">初版档案</button><button class="gc-btn primary" data-'+(added?'chat':'add')+'="'+i+'"'+disabled+'>'+actLabel+'</button></footer></article>';
     }).join('');

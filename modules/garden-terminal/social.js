@@ -11,11 +11,52 @@
     return String(raw || '').replace(/[\s·•・()（）【】[\]「」『』《》<>:：]/g, '').toLowerCase();
   }
 
+  function stripParenSuffix(raw) {
+    return String(raw || '').replace(/[（(][^）)]*[）)]/g, '').trim();
+  }
+
+  function collectNamesFromEntriesAndText(entries, text, outSet) {
+    const push = (val, minLen) => {
+      const s = String(val || '').trim();
+      if (!s || s.length < (minLen || 1) || s.length > 18) return;
+      if (s.startsWith('/') || s.includes('(?:') || s.includes('|') || s.includes('<---')) return;
+      if (/^(无|暂无|未公开|未知|未填写|玩家|主角|巡防官|止|人物|档案|角色|说明|指导|目录|总览|人物花名册)$/i.test(s)) return;
+      outSet.add(s);
+    };
+    const scanText = (body) => {
+      const t = String(body || '');
+      if (!t) return;
+      let m;
+      const coreRe = /<([^<>\n/]{1,18})_(?:核心|档案)>/g;
+      while ((m = coreRe.exec(t)) !== null) push(m[1], 1);
+      const rosterRe = /(?:^|\n)\s*-\s*([^\n｜|（(]+)(?:[（(]([^）)\n]{1,12})[）)])?\s*[｜|]/g;
+      while ((m = rosterRe.exec(t)) !== null) { push(m[1], 1); if (m[2]) push(m[2], 2); }
+      const nameRe = /(?:^|\n)\s*[-*•]?\s*(?:名称|姓名|实名)\s*[:：]\s*([^\n｜|（(]+)/g;
+      while ((m = nameRe.exec(t)) !== null) push(m[1], 1);
+    };
+    if (Array.isArray(entries)) {
+      for (const e of entries) {
+        if (!e || typeof e !== 'object') continue;
+        const c = String(e.comment || e.name || '').trim();
+        if (c && !c.startsWith('<---')) push(c.includes('-') ? c.split('-')[0].trim() : c, 1);
+        const ks = Array.isArray(e.key) ? e.key : (Array.isArray(e.keys) ? e.keys : []);
+        for (const k of ks) push(k, 1);
+        scanText(e.content);
+      }
+    }
+    if (text) scanText(text);
+  }
+
   function matchExistingCharacter(person, registry, snapshot) {
     const p = person || {};
-    const candidates = [p.realName, p.nickname, ...(Array.isArray(p.aliases) ? p.aliases : [])]
-      .map((x) => normLookupName(x))
-      .filter((x) => x && x !== '未公开' && x !== '未知');
+    const rawList = [
+      p.realName, stripParenSuffix(p.realName),
+      p.nickname, stripParenSuffix(p.nickname),
+      ...(Array.isArray(p.aliases) ? p.aliases : [])
+    ];
+    const candidates = Array.from(new Set(
+      rawList.map((x) => normLookupName(x)).filter((x) => x && x !== '未公开' && x !== '未知')
+    ));
     if (!candidates.length) return { matched: false, source: '', archiveText: '' };
 
     const reg = registry && typeof registry === 'object' ? registry : {};
@@ -76,8 +117,36 @@
       });
       if (!isCurrent()) return { ok: false, stale: true };
 
-      // 第一校验：角色世界书 + 世界书人物变量条目 已有角色屏蔽（不重复生成档案）
-      const hit = matchExistingCharacter(prof, gCtx && gCtx.existingCharacters, app.snapshot);
+      // 第一校验：角色世界书 + 世界书人物变量条目 已有角色屏蔽（带前端直读兜底，兼容未重导加载程序）
+      let registry = (gCtx && gCtx.existingCharacters && typeof gCtx.existingCharacters === 'object')
+        ? {
+            worldbookNames: Array.isArray(gCtx.existingCharacters.worldbookNames) ? gCtx.existingCharacters.worldbookNames.slice() : [],
+            variableNames: Array.isArray(gCtx.existingCharacters.variableNames) ? gCtx.existingCharacters.variableNames.slice() : [],
+            variableArchives: Object.assign({}, gCtx.existingCharacters.variableArchives || {})
+          }
+        : { worldbookNames: [], variableNames: [], variableArchives: {} };
+
+      if (!registry.worldbookNames.length) {
+        const extraWbNames = new Set();
+        collectNamesFromEntriesAndText(null, (gCtx && (gCtx.charBook || gCtx.combinedWorldBook)) || '', extraWbNames);
+        if (app.bridge && typeof app.bridge.request === 'function') {
+          const bookCandidates = Array.from(new Set([
+            st.syncConfig && st.syncConfig.charBook,
+            '花园巡防官角色世界书',
+            '花园巡防官角色世界书（扶她版 - 扶她改称伊菈）'
+          ].filter(Boolean)));
+          for (const bName of bookCandidates) {
+            try {
+              const r = await app.bridge.request('worldbook:getLorebookEntries', { bookName: bName });
+              const list = Array.isArray(r && r.entries) ? r.entries : (Array.isArray(r) ? r : []);
+              if (list.length) collectNamesFromEntriesAndText(list, '', extraWbNames);
+            } catch (_) {}
+          }
+        }
+        registry.worldbookNames = Array.from(extraWbNames);
+      }
+
+      const hit = matchExistingCharacter(prof, registry, app.snapshot);
       if (hit.matched && !force) {
         prof.isExistingLoreChar = true;
         prof.existingLoreSource = hit.source;
@@ -196,7 +265,6 @@
 
     el.innerHTML = '<div class="gt-dossier-card">' +
       '<div class="gt-dossier-head">' +
-        '<img class="gt-dossier-av" src="' + esc(curAv) + '" alt="">' +
         '<div class="gt-dossier-main">' +
           '<div class="gt-dossier-name"><span>' + esc(displayName) + ' 的朋友圈</span></div>' +
           '<div class="gt-dossier-meta">仅展示该人物的动态（共 ' + list.length + ' 条）</div>' +
@@ -282,7 +350,6 @@
 
     el.innerHTML = '<div class="gt-dossier-card" data-tag="DOSSIER">' +
       '<div class="gt-dossier-head">' +
-        '<img class="gt-dossier-av" src="' + esc(curAv) + '" alt="">' +
         '<div class="gt-dossier-main">' +
           '<div class="gt-dossier-name"><span>' + esc(noteText ? (noteText + '（' + displayName + '）') : displayName) + '</span>' +
           '<button type="button" class="gt-note-btn" id="gp-note-btn" title="设置好友备注">备注</button></div>' +
@@ -310,22 +377,12 @@
           '<div class="gt-dox-hdr"><strong>完整人物档案（已开盒）</strong>' +
           '<span class="gt-dox-tags">' + esc([archiveStatusLabel, ...fullMetaParts].filter(Boolean).join(' · ')) + '</span></div>' +
           (p.characterProfile ? '<div class="gt-char-archive-box"><div class="gt-char-archive-hd">独立人物档案</div><div class="gt-char-archive-body">' + esc(p.characterProfile) + '</div></div>' : '') +
-          '<div style="margin-top:8px">' + window.GardenDiscovery.details(Object.assign({}, p, { activeHours: activeHours || '全天活跃（可下方自定义）' })) + '</div>' +
-          '<div class="gt-avatar-strip"><span>头像差分</span>' +
-          avs.map((src, i) => '<img class="gt-av-opt' + (src === curAv ? ' is-cur' : '') + '" src="' + esc(src) + '" data-gp-av="' + i + '" alt="">').join('') +
-          '<button type="button" class="gt-mini-btn" id="gp-add-av">+ 新增</button></div>' +
-          '<div class="gt-field-grid"><div class="gt-field-box">别名（空格分隔，便于搜索）<input id="gp-aliases" value="' + esc((p.aliases || []).join(' ')) + '" placeholder="如: 小风 温室组长"></div>' +
-          '<div class="gt-field-box">生日 / 纪念日<input id="gp-bday" value="' + esc(p.birthday || '') + '" placeholder="如: 05/12"></div></div>' +
-          '<div class="gt-dossier-actions">' +
-          '<button type="button" class="gt-mini-btn" id="gp-save-meta">保存档案</button>' +
-          '<button type="button" class="gt-mini-btn" id="gp-ref" ' + (app.busy ? 'disabled' : '') + '>' + (app.busy ? '补全中…' : 'AI 补全档案') + '</button>' +
-          (added ? '<button type="button" class="gt-mini-btn is-danger is-spacer" id="gp-rm">删除好友</button>' : '') + '</div>' +
+          '<div style="margin-top:8px">' + window.GardenDiscovery.details(Object.assign({}, p, { activeHours: activeHours || '全天活跃' })) + '</div>' +
+          (added ? '<div class="gt-dossier-actions"><button type="button" class="gt-mini-btn is-danger is-spacer" id="gp-rm">删除好友</button></div>' : '') +
           (related.length ? '<div class="gt-related-box"><span>其他可互动人物</span><div class="gt-btn-row">' + related.map((r) => '<button type="button" class="gt-mini-btn" data-gp-jump="' + esc(r.terminalId) + '">' + esc(r.nickname || r.realName || '好友') + '</button>').join('') + '</div></div>' : '') +
         '</div>' +
-        '<div id="gp-rel-slot"></div>' +
       '</div>';
 
-    window.GardenContacts.bindProfile(el, app, tid, p);
     const noteBtn = el.querySelector('#gp-note-btn');
     if (noteBtn) {
       noteBtn.onclick = () => {
@@ -370,58 +427,7 @@
     if (rmB) rmB.onclick = async () => { st.friends = st.friends.filter((f) => f.terminalId !== tid); await app.store.saveAll(); app.showToast('已移除好友'); app.rerender(); };
     const chatB = el.querySelector('#gp-chat');
     if (chatB) chatB.onclick = () => { app.openTab('contacts'); app.openSubView('chat:' + tid); };
-    el.querySelector('#gp-save-meta').onclick = async () => {
-      p.aliases = el.querySelector('#gp-aliases').value.trim().split(/[\s,，]+/).filter(Boolean);
-      p.birthday = el.querySelector('#gp-bday').value.trim();
-      await app.store.saveAll();
-      app.showToast('备注与别名已保存');
-      app.rerender();
-    };
-    el.querySelectorAll('[data-gp-av]').forEach((img) => {
-      img.onclick = async () => {
-        S().setContactAvatarIndex(p, Number(img.getAttribute('data-gp-av')));
-        const fr = st.friends.find((f) => f.terminalId === tid);
-        if (fr) fr.avatar = p.avatar;
-        await app.store.saveAll();
-        app.rerender();
-      };
-    });
-    el.querySelector('#gp-add-av').onclick = async () => {
-      try {
-        const src = await M().pickLocalImage({ maxSize: 192 });
-        if (!src) return;
-        p.avatars = S().getContactAvatars(p);
-        p.avatars.push(src);
-        S().setContactAvatarIndex(p, p.avatars.length - 1);
-        const fr = st.friends.find((f) => f.terminalId === tid);
-        if (fr) fr.avatar = p.avatar;
-        await app.store.saveAll();
-        app.showToast('已新增差分头像');
-        app.rerender();
-      } catch (err) { app.showToast(err.message || '头像读取失败'); }
-    };
     el.querySelectorAll('[data-gp-jump]').forEach((b) => { b.onclick = () => app.openSubView('profile:' + b.getAttribute('data-gp-jump')); });
-    el.querySelector('#gp-ref').onclick = async () => {
-      if (app.busy) return;
-      app.busy = true;
-      app.rerender();
-      try {
-        const gCtx = await app.ensureGardenContext(true, { terminalPart: 'discovery' });
-        const pOpts = P().buildApiOptions ? P().buildApiOptions(gCtx, { maxTokens: 2048 }) : { maxTokens: 2048 };
-        const res = await app.bridge.request('api:call', { messages: P().buildProfilePrompt(gCtx, tid, p.nickname || p.realName), options: pOpts });
-        const parsed = P().parseAIResponse(res && res.text);
-        if (parsed) {
-          st.profiles[tid] = Object.assign({}, p, parsed, { terminalId: tid, avatar: p.avatar || S().generateAvatar(parsed.nickname || tid) });
-          await app.store.saveAll();
-          app.showToast('档案已更新');
-        }
-      } catch (err) {
-        app.showToast((err && err.message) || '档案刷新失败');
-      } finally {
-        app.busy = false;
-        app.rerender();
-      }
-    };
   }
 
   function renderMomentsView(el, app, view) {

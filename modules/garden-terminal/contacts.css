@@ -23,7 +23,7 @@
 .gc-row.current { background:var(--green-soft, #dcf0e3); border-color:rgba(50,148,91,0.22); }
 .gc-av-wrap { position:relative; width:42px; height:42px; display:block; flex-shrink:0; }
 .gc-av-wrap img { width:42px; height:42px; border-radius:13px; object-fit:cover; display:block; border:1px solid var(--border-soft, rgba(30,102,61,0.12)); }
-.gc-av-dot { position:absolute; right:-2px; bottom:-2px; width:10px; height:10px; border-radius:50%; background:#a4afa9; border:2px solid #ffffff; }
+.gc-av-dot { display:inline-block; vertical-align:middle; margin-right:6px; width:8px; height:8px; border-radius:50%; background:#a4afa9; }
 .gc-av-dot[data-status="在线"] { background:#2fae66; }
 .gc-av-dot[data-status="忙碌"] { background:#e2684d; }
 .gc-av-dot[data-status="休息中"] { background:#e0a83a; }

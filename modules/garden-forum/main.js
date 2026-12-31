@@ -22,7 +22,7 @@
       userPostsMode: false,
       todayRecommend: '',
       todayRecommendDate: '',
-      showSamplePosts: true,
+      showSamplePosts: false,
       forumExpanded: false,
       collapsedSections: { ann: false, tasks: false },
       sendEditEnabled: { country: false, tagGuide: false, prompt: false }
@@ -175,93 +175,17 @@
       return fi.ipRegion + '(' + city + ')';
     },
     isSamplePostsEnabled() {
-      if (app.data && app.data.showSamplePosts === false) return false;
-      if (window.LPFlowerNet && typeof window.LPFlowerNet.getShowSamplePosts === 'function') {
-        return window.LPFlowerNet.getShowSamplePosts() !== false;
-      }
-      return true;
+      return false;
     },
     getSampleBundle() {
-      const flowers = window.LPGardenForumData.FLOWERS;
-      const fi = flowers[app.data.currentFlower] || flowers.daisy;
-      const hq = fi.hqName || ((fi.name || '') + '总部');
-      const ip0 = app.getPostFallbackIp(0);
-      const ip1 = app.getPostFallbackIp(1);
-      const ip2 = app.getPostFallbackIp(2);
-      return {
-        announcements: [
-          {
-            isSample: true, tag: '维护',
-            title: hq + '例行圣杯密封圈与采集仪检修通告',
-            content: '各位巡防官请注意：\n\n为确保本季度外勤采集与次领域压制装置运行稳定，' + hq + '装备后勤处将于本周四凌晨 02:00 至 04:00 在花萼层二号检修台开放免预约快检窗口。\n1. 所有服役满 90 天的圣杯密封圈均可免费更换新批次耐压件；\n2. 采集仪读数漂移超过 3% 的小队请一并携带主机校准；\n3. 检修期间夜班外勤小队请按分组错峰前往，以免影响外环西闸轮岗。'
-          },
-          {
-            isSample: true, tag: '通知',
-            title: '蜜露之馆一层晚间巡防补贴窗口延长开放',
-            content: '后勤生活科联合蜜露之馆发布最新执勤福利调整：\n\n自本日起，蜜露之馆一层巡防官专属补贴窗口的晚间供餐时间由 22:00 延长至 23:30。各位执勤结束或准备接替夜班的巡防官，只需在取餐口出示当日终端打卡记录，即可享受热食主菜与蜜露恢复饮品八折补贴，每人每晚限领两份。'
-          }
-        ],
-        tasks: [
-          {
-            isSample: true,
-            title: '外环三号次领域常规巡查与异常读数复核',
-            难度: 'C',
-            目标: '沿外环西侧通道排查近两日波动偏高的微弱次领域信号，记录波形并清理零星低阶欲魔残留。',
-            期限: '2115/04/17 20:00',
-            报酬: '480 花园币 + 20 工作积分',
-            状态: '未接取'
-          },
-          {
-            isSample: true,
-            title: '花萼层备用储能节点例行护送',
-            难度: 'B',
-            目标: '协助后勤科将两箱封装好的 LSP 能量制品安全转运至东区中转站，全程保持通讯静默与警戒。',
-            期限: '2115/04/14 23:00',
-            报酬: '820 花园币 + 45 工作积分',
-            状态: '未接取'
-          }
-        ],
-        posts: [
-          {
-            isSample: true, author: '圣杯密封圈又坏了', ip: ip0, time: '9分钟前',
-            title: '救命，刚领的新批次抑制剂怎么是薄荷柠檬味的？？',
-            tags: ['#装备后勤', '#闲聊日常'],
-            content: '刚才下早班去后勤窗口补领抑制剂，拆开一闻差点以为自己拿错了蜜露之馆的薄荷汽水……问了发药的学姐，她说这批是新改的清爽配方，顺便压一压外勤回来一身的冷风味。有没有同批领到的姐妹说说效果稳不稳啊？',
-            comments: [
-              { author: '花萼层摸鱼怪', ip: ip1, content: '我昨天就领到了！刚入口凉得天灵盖起飞，但稳得很，夜巡跑完两条街都没犯困。' },
-              { author: '夜班咖啡续命', ip: ip2, content: '比上个月那批苦瓜味强一万倍好吗，快知足吧你！' }
-            ]
-          },
-          {
-            isSample: true, author: '东区巡逻不想加班', ip: ip1, time: '28分钟前',
-            title: '实名表扬今天外环西闸顶班的蓝发前辈，出手太利落了',
-            tags: ['#作战讨伐', '#采集巡防'],
-            content: '下午换防前西闸口突然刷了两只爱钻通风管道的骚扰型欲魔，我们新人小队卡在拐角差点被绕后，结果前辈路过顺手两下压制阵直接控死，顺带把警戒线重新拉齐才走。连名字都没来得及问，这里有没有认识她的同僚？想请她喝蜜露一层双倍焦糖茶！',
-            comments: [
-              { author: '档案室透明人', ip: ip0, content: '蓝发+反手压制阵+不爱留名，八成是机动二队那位老前辈，她每天七点准时去一层抢黑椒牛排。' },
-              { author: '热心吃瓜巡防官', ip: ip2, content: '直接去蜜露一层守株待兔比发帖管用，记得别买太甜，她只喝半糖去冰。' }
-            ]
-          },
-          {
-            isSample: true, author: '下班直奔蜜露一层', ip: ip2, time: '51分钟前',
-            title: '【避雷/种草】新出的蜂蜜小司康和焦糖布丁到底该抢哪个',
-            tags: ['#闲聊日常', '#蜜露之馆'],
-            content: '刚结束三小时拉练回来饿得能吞下一整头史莱姆，窗口阿姨说今晚布丁只剩最后四份、司康刚出炉还冒热气。纠结五分钟的功夫前面两个小队已经快排完了，在线等一个懂行的帮我做决定！',
-            comments: [
-              { author: '风铃草', ip: ip0, content: '小孩子才做选择，先抢布丁，东门补给台那边我多烤了一盘司康留给巡防官们~' },
-              { author: '铁砧', ip: ip1, content: '别听楼上两个甜党忽悠，夜巡前不吃肉两小时就腿软，直接冲红烧肉窗口。' }
-            ]
-          }
-        ]
-      };
+      return { announcements: [], tasks: [], posts: [] };
     },
     getVisibleLists() {
-      const allowSample = app.isSamplePostsEnabled();
-      const samples = allowSample ? app.getSampleBundle() : { announcements: [], tasks: [], posts: [] };
-      const anns = (app.data.announcements && app.data.announcements.length) ? app.data.announcements : samples.announcements;
-      const tasks = (app.data.tasks && app.data.tasks.length) ? app.data.tasks : samples.tasks;
-      const posts = (app.data.posts && app.data.posts.length) ? app.data.posts : samples.posts;
-      return { announcements: anns, tasks, posts };
+      return {
+        announcements: Array.isArray(app.data.announcements) ? app.data.announcements : [],
+        tasks: Array.isArray(app.data.tasks) ? app.data.tasks : [],
+        posts: Array.isArray(app.data.posts) ? app.data.posts : []
+      };
     },
     async save() {
       if (!currentHudCtx || !currentHudCtx.bridge) return;

@@ -65,6 +65,7 @@
       ? o.categories
       : (isHall ? CHANNEL_CATEGORIES.hall : CHANNEL_CATEGORIES.home);
     const pickedCat = (o.category && o.category !== '全部' && cats.includes(o.category)) ? o.category : '';
+    const focusKeyword = String(o.focusKeyword || '').trim();
     const videoCount = Math.max(1, Math.min(15, Math.round(Number(o.videoCount) || 6)));
     const linkedWorldBook = attachBaojuGuide(o.worldBook, o.baojuGuide);
 
@@ -100,6 +101,9 @@
     } else {
       userLines.push('本次未限定单一分类，请参考`<爆菊网指导>`均匀覆盖本影厅的各类题材（' + cats.join('、') + '）。');
     }
+    if (focusKeyword) {
+      userLines.push('用户要求内容必须和“' + focusKeyword + '”强相关。');
+    }
 
     return {
       messages: [{ role: 'system', content: sys }, { role: 'user', content: userLines.join('\n') }],
@@ -114,6 +118,7 @@
     const channelName = isHall ? '会员制影厅（VIP）' : '普通影厅';
     const cats = isHall ? CHANNEL_CATEGORIES.hall : CHANNEL_CATEGORIES.home;
     const pickedCat = (v.category && v.category !== '全部' && v.category !== '综合' && cats.includes(v.category)) ? v.category : '';
+    const focusKeyword = String(o.focusKeyword || v.focusKeyword || '').trim();
     const wordMin = Math.max(500, Math.min(8000, Math.round(Number(o.wordMin) || 2000)));
     const wordMax = Math.max(wordMin + 200, Math.min(10000, Math.round(Number(o.wordMax) || 3000)));
     const linkedWorldBook = attachBaojuGuide(o.worldBook, o.baojuGuide);
@@ -159,6 +164,9 @@
     ].filter(Boolean);
     if (pickedCat) {
       userLines.push('请着重参考`<爆菊网指导>`中「' + pickedCat + '」这一类别的题材特点与描写要求来展开本片正片与弹幕。');
+    }
+    if (focusKeyword) {
+      userLines.push('用户要求内容必须和“' + focusKeyword + '”强相关。');
     }
 
     return {

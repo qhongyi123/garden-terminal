@@ -41,43 +41,8 @@
     return true;
   }
 
-  function bindProfile(el,app,id,person) {
-    const p=pref(app,'chat:'+id), desk=app.store.getState().desk;
-    const fields={note:'好友备注',label:'联系人分组',relation:'当前关系',met:'初识日期',area:'花区',org:'所属组织',location:'IP',activeHours:'活跃时间',past:'共同经历',plans:'未完成约定'};
-    const defaults={area:S.inferFlowerName((person.region||'')+' '+(person.location||'')),org:person.organization,relation:person.relationship,location:String(person.location||person.region||'').replace(/[·•]+/g,''),activeHours:person.activeHours||''};
-    const form=document.createElement('section');
-    form.className='gc-file';
-    const age=()=> {
-      const today=day(app), met=form.querySelector('[name=met]').value;
-      return today && met && today>=met ? Math.floor((Date.parse(today)-Date.parse(met))/86400000)+' 天' : '待补充游戏日期';
-    };
-    form.innerHTML='<div class="gc-line"><strong>关系档案</strong><span data-days></span></div>'+
-      '<div class="gc-fields">'+Object.entries(fields).map(([k,title])=>{
-        const v=e(p[k]??defaults[k]??'');
-        const long=['plans','past'].includes(k);
-        const ph = k==='label' ? '输入或选择分组' : (k==='activeHours' ? '如 08:00-23:00（留空全天活跃）' : (k==='area' ? '如 雏菊 / 玫瑰' : (k==='location' ? '如 日本东京' : '')));
-        return '<label '+(long?'class="gc-wide"':'')+'>'+title+(long?'<textarea rows="2" name="'+k+'">'+v+'</textarea>':
-          '<input name="'+k+'" type="'+(k==='met'?'date':'text')+'" value="'+v+'" '+(k==='label'?'list="gc-labels" ':'')+(ph?'placeholder="'+ph+'"':'')+'>')+'</label>';
-      }).join('')+'</div>'+
-      '<datalist id="gc-labels">'+desk.labels.map(x=>'<option value="'+e(x)+'"></option>').join('')+'</datalist>'+
-      '<p data-last>最后联系 · 暂无记录</p>'+button('save','保存关系档案','primary');
-    const relSlot = el.querySelector('#gp-rel-slot');
-    if (relSlot) relSlot.appendChild(form);
-    else el.querySelector('[data-tag="DOSSIER"]').after(form);
-    const updateAge=()=>form.querySelector('[data-days]').textContent='相识 '+age();
-    form.querySelector('[name=met]').onchange=updateAge;
-    updateAge();
-    app.store.loadChat(id).then(list=>{
-      const m=list.at(-1);
-      if(m) form.querySelector('[data-last]').textContent='最后联系 · '+(m.gameTime?.text || (m.at?new Date(m.at).toLocaleString('zh-CN'):m.time));
-    });
-    form.querySelector('[data-do=save]').onclick=async ()=>{
-      form.querySelectorAll('[name]').forEach(n=>p[n.name]=n.value.trim());
-      if(p.label&&!desk.labels.includes(p.label))desk.labels.push(p.label);
-      await save(app);
-      app.rerender();
-      app.showToast('关系档案已保存');
-    };
+  function bindProfile() {
+    // 过时的多字段填空关系档案已移除，保留空实现以兼容旧调用方
   }
 
   function clearDraft(app,key){ delete pref(app,key).draft; save(app); }
@@ -150,17 +115,12 @@
       '<label class="gc-line">允许陌生人来信<input type="checkbox" '+(d.allowRequests?'checked':'')+'></label>'+
       '<p>接收后可以私聊，只有选择加好友才会进入好友列表。</p>'+
       d.requests.map((x,i)=>'<article class="gc-request" data-i="'+i+'"><b>'+e(x.name)+'</b> · '+e(x.id)+'<p>'+e(x.text)+'</p><div class="gc-tools">'+button('accept','接收消息','primary')+button('friend','加好友')+button('ignore','忽略')+'</div></article>').join('')+
-      (d.requests.length?'':'<div class="gc-blank">'+art+'<strong>暂无新来信</strong></div>')+
-      (d.allowRequests?button('sample','模拟一封来信'):'')+'</section>';
+      (d.requests.length?'':'<div class="gc-blank">'+art+'<strong>暂无新来信</strong></div>')+'</section>';
     el.querySelector('input').onchange=async ev=>{d.allowRequests=ev.target.checked;await save(app);app.rerender();};
     el.onclick=async ev=>{
       const k=ev.target.dataset.do;
       if(!k)return;
       if(k==='back')return app.openSubView(null);
-      if(k==='sample'){
-        const terminalId=S.generateUniqueTerminalId({},[...Object.keys(st.profiles),...d.requests.map(r=>r.id)]);
-        return receive(app,{chatId:app.snapshot.chatId,terminalId,nickname:'雨铃 · 示例',text:'你好，我在温室门口捡到一枚叶片形的胸针，是你落下的吗？'});
-      }
       const card=ev.target.closest('[data-i]');
       if(!card||card.inert)return;
       card.inert=true;
@@ -256,8 +216,8 @@
         const sub=ui.tab==='friends'?(r.group?('群聊 · '+r.group.members.length+' 位成员'):[r.p.label||'未分组',r.p.relation||'好友'].join(' · ')):r.hint;
         const badge=r.p.unread&&!r.p.muted?'<em>'+r.p.unread+'</em>':'';
         const dot=r.group?'':'<i class="gc-av-dot" data-status="'+e(r.status)+'" title="'+e(r.status)+'"></i>';
-        return '<button class="gc-row '+(view===route?'current':'')+'" data-route="'+e(route)+'"><span class="gc-av-wrap"><img src="'+e(r.avatar)+'" alt="">'+dot+'</span>'+
-          '<span><b>'+ (r.p.star?'<span class="gc-star-ico">★</span> ':'')+e(r.name)+'</b><small>'+e(sub)+'</small></span><span class="gc-tail">'+
+        return '<button class="gc-row '+(view===route?'current':'')+'" data-route="'+e(route)+'">'+
+          '<span><b>'+ (r.p.star?'<span class="gc-star-ico">★</span> ':'')+dot+e(r.name)+'</b><small>'+e(sub)+'</small></span><span class="gc-tail">'+
           '<small>'+e(r.p.muted?'静音':r.pinned?'置顶':r.clock||(r.group?'群聊':''))+badge+'</small></span></button>';
       }).join('');
       list.innerHTML = strangerFold + (rowsHtml || '<div class="gc-none">'+(query?'没有匹配结果':ui.tab==='archive'?'暂无归档会话':ui.filter?'该筛选下暂无联络人':'还没有联络人')+'<br>'+button('discover','前往发现 →')+'</div>');

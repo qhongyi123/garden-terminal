@@ -54,13 +54,13 @@
       const msgs = await app.store.loadChat(f.terminalId);
       const lastMsg = msgs.length ? msgs[msgs.length - 1] : null;
       const last = lastMsg ? (M().isImageContent(lastMsg.content) ? '[图片/贴图]' : lastMsg.content) : (prof.bio || prof.excerpt || prof.identity || f.terminalId);
-      const avs = S().getContactAvatars(prof);
+      const avs = [];
       const src = prof.source || f.source || (prof.fromWorldBook ? 'story+wb' : 'manual');
       const aliases = Array.isArray(prof.aliases) ? prof.aliases.join(' ') : '';
       items.push({
         kind: 'contact', id: f.terminalId,
         name: prof.nickname || prof.realName || f.terminalId,
-        avatar: S().getActiveAvatar(prof), avatars: avs,
+        avatar: '', avatars: avs,
         sub: last, pinned: pinnedSet.has(f.terminalId),
         tag: prof.identity || 'NODE', source: src,
         vitalStatus: prof.vitalStatus || f.vitalStatus || 'alive',
@@ -112,10 +112,6 @@
       const deadBadge = isDead ? '<span class="gt-badge is-dead" title="' + esc(it.vitalReason || '已故/失联') + '">† 已故/失联</span>' : '';
       return '<div class="gt-card gt-row-wrap' + (isDead ? ' is-deceased' : '') + '" data-tag="' + (it.kind === 'group' ? 'GRP-' : 'COM-') + String(idx + 1).padStart(2, '0') + '">' +
         '<div class="gt-row" data-kind="' + it.kind + '" data-id="' + esc(it.id) + '">' +
-        '<div class="gt-av-box" data-avpick="' + (it.kind === 'contact' ? esc(it.id) : '') + '" title="点击切换/添加差分头像">' +
-        '<img class="gt-av" src="' + esc(it.avatar) + '" alt="">' +
-        (it.kind === 'contact' ? '<span class="gt-av-plus">' + (it.avatars.length > 1 ? '+' : '⋯') + '</span>' : '') +
-        '</div>' +
         '<div class="gt-row-main"><div class="gt-row-title">' + esc(it.name) +
         (it.pinned ? '<span class="gt-badge is-pin">置顶</span>' : '') +
         deadBadge + srcBadge + '<span class="gt-badge">' + esc(it.tag) + '</span></div>' +
@@ -341,13 +337,11 @@
       '<button type="button" class="mt-act" data-keep="' + idx + '" title="收藏消息">☆</button>' +
       (!isImg ? '<button type="button" class="mt-act" data-cm-edit="' + idx + '" title="编辑消息">✎</button>' : '') +
       '<button type="button" class="mt-act is-del" data-cm-del="' + idx + '" title="删除消息">×</button></span></div>';
-    const avSrc = isUser ? (userAv || S().generateAvatar('我')) : (peerAv || S().generateAvatar(m.senderLabel || m.sender || 'G'));
-    const avHtml = '<img class="gt-msg-av" src="' + esc(avSrc) + '" alt="">';
     const colHtml = '<div class="gt-msg-col">' +
       (isGroup && !isUser ? '<div class="gt-msg-who">' + esc(m.senderLabel || m.sender) + '</div>' : '') +
       bubbleHtml + '</div>';
     return '<div class="gt-msg ' + (isUser ? 'is-user' : 'is-peer') + '"><div class="gt-msg-row">' +
-      (isUser ? (colHtml + avHtml) : (avHtml + colHtml)) +
+      colHtml +
       '</div></div>';
   }
 
@@ -521,7 +515,7 @@
 
     el.innerHTML = '<div class="gt-chat-wrap">' +
       '<div class="gt-chat-hdr"><div class="gc-hdr-who"><button type="button" class="gt-mini-btn gc-back-btn" id="pc-back" aria-label="返回联络">' + CHAT_SVG.back + '</button>' +
-      '<img class="gc-hdr-av" src="' + esc(cav) + '" alt=""><div style="min-width:0">' +
+      '<div style="min-width:0">' +
       '<div class="gt-chat-hdr-name">' + esc(cname) + '</div>' +
       '<div class="gt-chat-hdr-sub">' + esc(S().formatIpAndFlower(prof, prefForHdr)) + '</div></div></div>' +
       '<div class="gt-btn-row">' +
@@ -546,8 +540,7 @@
       '<div class="gt-typing" id="pc-typing">● ' + esc(cname) + ' 正在输入…</div>' +
       renderErrorBarHtml(chatKey) +
       renderPhotoDraftHtml() +
-      renderChatStickerPop(st) +
-      '<div class="gt-composer"><button type="button" class="gt-mini-btn" id="pc-stk" title="发送贴图"' + (isCharGenMasked ? ' disabled' : '') + '>' + CHAT_SVG.smile + '</button><button type="button" class="gt-mini-btn" id="pc-img" title="发送图片"' + (isCharGenMasked ? ' disabled' : '') + '>' + CHAT_SVG.image + '</button>' +
+      '<div class="gt-composer"><button type="button" class="gt-mini-btn" id="pc-img" title="发送图片"' + (isCharGenMasked ? ' disabled' : '') + '>' + CHAT_SVG.image + '</button>' +
       '<input id="pc-in" placeholder="发消息…" ' + (app.busy || isCharGenMasked ? 'disabled' : '') + '>' +
       '<button type="button" class="ef-act-btn" id="pc-send" ' + (app.busy || isCharGenMasked ? 'disabled' : '') + '>' + (app.busy ? '发送中' : '发送') + '</button></div>' +
       charGenMaskHtml +
@@ -617,7 +610,8 @@
       app.showToast('已清空聊天记录');
       app.rerender();
     };
-    el.querySelector('#pc-stk').onclick = () => { chatUi.chatStickerOpen = !chatUi.chatStickerOpen; chatUi.packEditor = null; app.rerender(); };
+    const pcStk = el.querySelector('#pc-stk');
+    if (pcStk) pcStk.onclick = () => { chatUi.chatStickerOpen = !chatUi.chatStickerOpen; chatUi.packEditor = null; app.rerender(); };
     const stkClose = el.querySelector('#chat-stk-close');
     if (stkClose) stkClose.onclick = () => { chatUi.chatStickerOpen = false; chatUi.packEditor = null; app.rerender(); };
     el.querySelector('#pc-img').onclick = async () => {
@@ -783,7 +777,7 @@
 
     el.innerHTML = '<div class="gt-chat-wrap">' +
       '<div class="gt-chat-hdr"><div class="gc-hdr-who"><button type="button" class="gt-mini-btn gc-back-btn" id="gc-back" aria-label="返回联络">' + CHAT_SVG.back + '</button>' +
-      '<img class="gc-hdr-av" src="' + esc(grp.avatar || S().generateAvatar(grp.groupName)) + '" alt=""><div style="min-width:0">' +
+      '<div style="min-width:0">' +
       '<div class="gt-chat-hdr-name">' + esc(grp.groupName) + '</div>' +
       '<div class="gt-chat-hdr-sub">' + grp.members.length + ' 位成员</div></div></div>' +
       '<div class="gt-btn-row">' +
@@ -810,8 +804,7 @@
       '<div class="gt-typing" id="gc-typing">● 群成员正在回复…</div>' +
       renderErrorBarHtml(chatKey) +
       renderPhotoDraftHtml() +
-      renderChatStickerPop(st) +
-      '<div class="gt-composer"><button type="button" class="gt-mini-btn" id="gc-stk" title="发送贴图">' + CHAT_SVG.smile + '</button><button type="button" class="gt-mini-btn" id="gc-img" title="发送图片">' + CHAT_SVG.image + '</button>' +
+      '<div class="gt-composer"><button type="button" class="gt-mini-btn" id="gc-img" title="发送图片">' + CHAT_SVG.image + '</button>' +
       '<input id="gc-in" placeholder="发送群消息…" ' + (app.busy ? 'disabled' : '') + '>' +
       '<button type="button" class="ef-act-btn" id="gc-send" ' + (app.busy ? 'disabled' : '') + '>' + (app.busy ? '发送中' : '发送') + '</button></div></div>';
 
@@ -867,7 +860,8 @@
       await M().exportTalksToPng(talks, { theme: (st.momoSettings && st.momoSettings.theme) || 'garden', title: grp.groupName + ' · 群聊' });
       app.showToast('已导出长图 PNG');
     };
-    el.querySelector('#gc-stk').onclick = () => { chatUi.chatStickerOpen = !chatUi.chatStickerOpen; chatUi.packEditor = null; app.rerender(); };
+    const gcStk = el.querySelector('#gc-stk');
+    if (gcStk) gcStk.onclick = () => { chatUi.chatStickerOpen = !chatUi.chatStickerOpen; chatUi.packEditor = null; app.rerender(); };
     const gcStkCl = el.querySelector('#chat-stk-close');
     if (gcStkCl) gcStkCl.onclick = () => { chatUi.chatStickerOpen = false; chatUi.packEditor = null; app.rerender(); };
     el.querySelector('#gc-img').onclick = async () => {

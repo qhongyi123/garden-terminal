@@ -57,7 +57,7 @@
     if(view!=='circle'&&view!=='compose'&&view!=='cover'){
       const latest=feed[0];
       const row=(key,art,label,tail)=>button(key,icon(art)+'<strong>'+label+'</strong><span>'+tail+'</span>'+icon('next'));
-      el.innerHTML='<section class="gm-menu"><h2>更多</h2><div>'+row('circle','circle','朋友圈',latest?'<img alt="" src="'+e(latest.mine?avatar:latest.avatar)+'">':'')+'</div><div>'+
+      el.innerHTML='<section class="gm-menu"><h2>更多</h2><div>'+row('circle','circle','朋友圈',latest?e(latest.mine?name:latest.name):'')+'</div><div>'+
         row('saved','star','消息收藏',st.desk.collections.length||'')+'</div></section>';
       el.querySelector('[data-gm=circle]').onclick=()=>nav('circle');
       el.querySelector('[data-gm=saved]').onclick=()=>{
@@ -66,7 +66,7 @@
       };
       return;
     }
-    const card=m=>'<article><img class="gm-avatar" src="'+e(m.mine?avatar:m.avatar)+'" alt=""><div><b>'+e(m.mine?name:m.name)+'</b>'+
+    const card=m=>'<article><div><b>'+e(m.mine?name:m.name)+'</b>'+
       (m.content?'<p>'+S.formatRichText(m.content)+'</p>':'')+(m.mine&&m.image?'<img class="gm-photo" src="'+e(m.image)+'" alt="动态配图">':'')+
       '<small>'+e(m.time||'刚刚')+'</small></div></article>';
     const cover='<img class="gm-bg" src="'+e(profile.momentsCover||defaultCover)+'" alt="朋友圈封面">';

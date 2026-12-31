@@ -97,7 +97,7 @@
       desk: { prefs: {}, collections: [], requests: [], accepted: [], packs: [], labels: [], allowRequests: true },
       chatSettings: { shortMaxLen: 10, longMinLen: 50, shortDelay: 2, mediumDelayMin: 5, mediumDelayMax: 10, longDelay: 20 },
       groupChatSettings: { shortMaxLen: 10, longMinLen: 50, shortDelay: 2, mediumDelayMin: 5, mediumDelayMax: 10, longDelay: 15 },
-      syncConfig: { instantSyncEnabled: true, worldViewBook: '花园巡防官', charBook: '花园巡防官角色世界书（扶她版 - 扶她改称伊菈）' },
+      syncConfig: { instantSyncEnabled: true, worldViewBook: '花园巡防官', charBook: '花园巡防官角色世界书' },
       discoveryConfig: {
         searchScope: { story: true, chats: true, worldbook: true },
         selectedWorldbooks: [],
@@ -317,6 +317,9 @@
       if (gs) Object.assign(state.groupChatSettings, gs);
       const sc = await readJson(makeKey(chatId, 'sync_cfg'), null);
       if (sc) Object.assign(state.syncConfig, sc);
+      if (!state.syncConfig.charBook || state.syncConfig.charBook === '花园巡防官角色世界书（扶她版 - 扶她改称伊菈）') {
+        state.syncConfig.charBook = '花园巡防官角色世界书';
+      }
       const dc = await readJson(makeKey(chatId, 'discovery_cfg'), null);
       if (dc && typeof dc === 'object') {
         if (dc.searchScope && typeof dc.searchScope === 'object') Object.assign(state.discoveryConfig.searchScope, dc.searchScope);

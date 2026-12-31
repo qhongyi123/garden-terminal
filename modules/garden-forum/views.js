@@ -251,17 +251,13 @@
     if (m.type === 'settings') {
       const e = app.data.sendEditEnabled || {};
       const allOn = Boolean(e.country && e.tagGuide && e.prompt);
-      const showSamples = app.isSamplePostsEnabled ? app.isSamplePostsEnabled() : (app.data.showSamplePosts !== false);
       el.innerHTML = '<div class="gf-modal-mask"><div class="gf-modal"><div class="gf-modal-hdr"><span>⚙️ 论坛设置</span><button type="button" class="gf-chip-btn" id="gf-m-x">关闭</button></div>' +
-        '<div class="gf-filter-row">' +
-        '<button type="button" class="gf-chip-btn' + (showSamples ? ' is-on' : '') + '" id="gf-sample-toggle">' + (showSamples ? '示例帖子：已开启' : '示例帖子：已关闭') + '</button></div>' +
         '<div class="gf-filter-row">' +
         '<button type="button" class="gf-chip-btn' + (allOn ? ' is-on' : '') + '" id="gf-se-all">全部开关</button>' +
         '<button type="button" class="gf-chip-btn' + (e.country ? ' is-on' : '') + '" data-se="country">国家特色</button>' +
         '<button type="button" class="gf-chip-btn' + (e.tagGuide ? ' is-on' : '') + '" data-se="tagGuide">tag指导</button>' +
         '<button type="button" class="gf-chip-btn' + (e.prompt ? ' is-on' : '') + '" data-se="prompt">构建提示词</button></div></div></div>';
       el.querySelector('#gf-m-x').onclick = () => { app.modal = null; app.rerender(); };
-      el.querySelector('#gf-sample-toggle').onclick = () => { app.data.showSamplePosts = !showSamples; app.save(); app.rerender(); };
       el.querySelector('#gf-se-all').onclick = () => { const nxt = !allOn; e.country = nxt; e.tagGuide = nxt; e.prompt = nxt; app.save(); app.rerender(); };
       el.querySelectorAll('[data-se]').forEach((b) => { b.onclick = () => { const k = b.getAttribute('data-se'); e[k] = !e[k]; app.save(); app.rerender(); }; });
       return;
