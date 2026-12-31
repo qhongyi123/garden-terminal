@@ -533,10 +533,8 @@
       btn.onclick = async () => {
         const id = btn.getAttribute('data-app');
         if (btn.getAttribute('data-glitch-flip') === '1') {
-          const devOn = Boolean(window.LPHudBehavior && typeof window.LPHudBehavior.isDeveloperModeEnabled === 'function' && window.LPHudBehavior.isDeveloperModeEnabled());
           const nextFlip = !btn.classList.contains('is-flipped');
           wheel.querySelectorAll('[data-app="' + id + '"]').forEach((el) => el.classList.toggle('is-flipped', nextFlip));
-          if (!devOn) return;
           openSection(id);
           return;
         }

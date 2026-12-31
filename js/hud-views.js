@@ -872,37 +872,37 @@
 
   const ORC_MODES = [
     { id: 'none', label: '无', enable: ['世界总览', '社会设定'] },
-    { id: 'slave', label: '兽人为奴', enable: ['世界总览-兽人', '社会设定-兽人为奴', '稀缺性-兽人俯身为奴', '民众共识-兽人俯身为奴', '链式反应-兽人俯身为奴', '学生共识-兽人俯身为奴', '引欲人共识-兽人相关', '日常生态-兽人俯身为奴', '<---兽人细节--->', '地点-兽人俯身为奴', '人物-兽人俯身为奴'] },
-    { id: 'equal', label: '种族平等', enable: ['世界总览-兽人', '社会设定-种族平等', '链式反应-兽人种族平等', '引欲人共识-兽人相关', '叙事偏好-兽人种族平等', '日常生态-兽人种族平等', '<---兽人细节--->'] },
-    { id: 'rule', label: '兽人主宰', enable: ['世界总览-兽人', '社会设定-兽人主宰', '稀缺性-兽人主宰', '民众共识-兽人主宰', '链式反应-兽人主宰', '学生共识-兽人主宰', '巡防官共识-兽人主宰', '引欲人共识-兽人相关', '日常生态-兽人主宰', '<---兽人细节--->', '地点-兽人主宰', '人物-兽人主宰'] }
+    { id: 'slave', label: '兽人为奴', enable: ['世界总览-兽人', '社会设定-兽人为奴', '民众共识-兽人俯身为奴', '学生共识-兽人俯身为奴', '引欲人共识-兽人相关', '动机推演-兽人俯身为奴', '日常生态-兽人俯身为奴', 'AI演绎指导-第一层-兽人俯身为奴', 'AI演绎指导-第二层-兽人俯身为奴', 'AI演绎指导-第三层-兽人俯身为奴'] },
+    { id: 'equal', label: '种族平等', enable: ['世界总览-兽人', '社会设定-种族平等', '引欲人共识-兽人相关', '动机推演-兽人种族平等', '叙事偏好-兽人种族平等', '日常生态-兽人种族平等', 'AI演绎指导-第一层-兽人种族平等', 'AI演绎指导-第二层-兽人种族平等', 'AI演绎指导-第三层-兽人种族平等'] },
+    { id: 'rule', label: '兽人主宰', enable: ['世界总览-兽人', '社会设定-兽人主宰', '民众共识-兽人主宰', '学生共识-兽人主宰', '巡防官共识-兽人主宰', '引欲人共识-兽人相关', '动机推演-兽人主宰', '日常生态-兽人主宰', 'AI演绎指导-第一层-兽人主宰', 'AI演绎指导-第二层-兽人主宰', 'AI演绎指导-第三层-兽人主宰'] }
   ];
 
   const STAGE_MODES = [
-    { id: 'garden', label: '花园主题', enable: ['花园标准模式（头）', '花园标准模式（尾）', '地点-花园标准', '第五步·事件（花园标准）'] },
-    { id: 'academy', label: '学院主题', enable: ['学院模式（头）', '学院模式（尾）', '地点-学院模式', '第五步·事件（学院模式）'] }
+    { id: 'garden', label: '花园主题', enable: ['花园标准模式-舞台'] },
+    { id: 'academy', label: '学院主题', enable: ['学院模式-舞台', '学院模式-身份边界'] }
   ];
 
   const STYLE_GROUPS = {
     garden: [
-      { id: '', label: '不限' },
-      { id: '花园风格-轻松日常', label: '轻松日常' },
-      { id: '花园风格-写实正剧', label: '写实正剧' },
-      { id: '花园风格-暗黑压抑', label: '暗黑压抑' },
-      { id: '花园风格-纯爱甜宠', label: '纯爱甜宠' },
-      { id: '花园风格-高涩纵欲', label: '高涩纵欲' }
+      { id: '', label: '不限', enable: [] },
+      { id: '花园风格-轻松日常', label: '轻松日常', enable: ['花园场景风格-轻松日常', '花园互动风格-轻松日常'] },
+      { id: '花园风格-写实正剧', label: '写实正剧', enable: ['花园场景风格-写实正剧', '花园互动风格-写实正剧'] },
+      { id: '花园风格-暗黑压抑', label: '暗黑压抑', enable: ['花园场景风格-暗黑压抑', '花园互动风格-暗黑压抑'] },
+      { id: '花园风格-纯爱甜宠', label: '纯爱甜宠', enable: ['花园场景风格-纯爱甜宠', '花园互动风格-纯爱甜宠'] },
+      { id: '花园风格-高涩纵欲', label: '高涩纵欲', enable: ['花园场景风格-高涩纵欲', '花园互动风格-高涩纵欲'] }
     ],
     academy: [
-      { id: '', label: '不限' },
-      { id: '学院风格-青春日常', label: '青春日常' },
-      { id: '学院风格-校园轻喜剧', label: '校园轻喜剧' },
-      { id: '学院风格-阶层暗流', label: '阶层暗流' },
-      { id: '学院风格-纯爱甜宠', label: '纯爱甜宠' },
-      { id: '学院风格-放纵校园', label: '放纵校园' }
+      { id: '', label: '不限', enable: [] },
+      { id: '学院风格-青春日常', label: '青春日常', enable: ['学院场景风格-青春日常', '学院互动风格-青春日常'] },
+      { id: '学院风格-校园轻喜剧', label: '校园轻喜剧', enable: ['学院场景风格-校园轻喜剧', '学院互动风格-校园轻喜剧'] },
+      { id: '学院风格-阶层暗流', label: '阶层暗流', enable: ['学院场景风格-阶层暗流', '学院互动风格-阶层暗流'] },
+      { id: '学院风格-纯爱甜宠', label: '纯爱甜宠', enable: ['学院场景风格-纯爱甜宠', '学院互动风格-纯爱甜宠'] },
+      { id: '学院风格-放纵校园', label: '放纵校园', enable: ['学院场景风格-放纵校园', '学院互动风格-放纵校园'] }
     ]
   };
 
   const VAR_MODES = [
-    { id: 'on', label: '开启变量', enable: ['变量模式联动', '输出格式（变量版）', '变量更新规则', '日志变量更新规则', '经济变量更新规则', '变量输出格式', '[initvar]', '<---变量输出要求--->', '指导-变量指导', '<---剧情日志区--->', '<---当前状态参考--->', '参考-时间与地点', '参考-当前地点参考资料', '参考-用户基础档案', '参考-用户引欲体系', '参考-用户温和渴求体感', '参考-用户异常状态参考', '参考-用户资产与随身物品', '参考-人物关系与底色', '参考-在场角色存在感', '参考-既成事实', '<---任务体系--->', '参考-进行中普通任务', '动态任务线', '<---待处理事件--->', '驱动-当前首要事件', '驱动-预约及约定', '驱动-突发事件', '<---相关约束--->', '约束-当前地点约束', '约束-用户身份与能力权限', '约束-人物关系与好感约束', '约束-临场通用红线'] },
+    { id: 'on', label: '开启变量', enable: ['人物档案（变量部分）', '变量模式联动', '输出格式（变量版）', '变量更新规则', '日志变量更新规则', '经济变量更新规则', '变量输出格式', '<---变量输出要求--->', '指导-变量指导', '<---剧情日志区--->', '<---当前状态参考--->', '参考-时间与地点', '参考-当前地点参考资料', '参考-用户基础档案', '参考-用户引欲体系', '参考-用户温和渴求体感', '参考-用户异常状态参考', '参考-用户资产与随身物品', '参考-人物关系与底色', '参考-在场角色存在感', '参考-既成事实', '<---任务体系--->', '参考-进行中普通任务', '<---待处理事件--->', '驱动-当前首要事件', '驱动-预约及约定', '驱动-突发事件', '<---相关约束--->', '约束-当前地点约束', '约束-用户身份与能力权限', '约束-人物关系与好感约束', '约束-临场通用红线'] },
     { id: 'off', label: '关闭变量', enable: ['输出格式'] }
   ];
 
@@ -926,7 +926,7 @@
     ORC_MODES.forEach((m) => m.enable.forEach((n) => allManaged.add(n)));
     STAGE_MODES.forEach((m) => m.enable.forEach((n) => allManaged.add(n)));
     VAR_MODES.forEach((m) => m.enable.forEach((n) => allManaged.add(n)));
-    Object.values(STYLE_GROUPS).forEach((arr) => arr.forEach((s) => { if (s.id) allManaged.add(s.id); }));
+    Object.values(STYLE_GROUPS).forEach((arr) => arr.forEach((s) => (s.enable || []).forEach((n) => allManaged.add(n))));
 
     const enableSet = new Set();
     const orc = ORC_MODES.find((m) => m.id === st.orcMode) || ORC_MODES[0];
@@ -935,7 +935,11 @@
     orc.enable.forEach((n) => enableSet.add(n));
     stage.enable.forEach((n) => enableSet.add(n));
     vMode.enable.forEach((n) => enableSet.add(n));
-    if (st.styleEntry && allManaged.has(st.styleEntry)) enableSet.add(st.styleEntry);
+    const stageStyles = STYLE_GROUPS[stage.id] || [];
+    const activeStyle = stageStyles.find((s) => s.id === st.styleEntry);
+    if (activeStyle && Array.isArray(activeStyle.enable)) {
+      activeStyle.enable.forEach((n) => enableSet.add(n));
+    }
 
     const disableNames = Array.from(allManaged).filter((n) => !enableSet.has(n));
     return { enableNames: Array.from(enableSet), disableNames };
@@ -1089,11 +1093,8 @@
     return cur.developerMode;
   }
 
-  function isAppAllowedInCurrentMode(modId, route) {
-    if (isDeveloperModeEnabled()) return true;
-    const id = String(modId || '').trim();
-    const r = String(route || '').trim();
-    return id === 'enter-garden' || r.indexOf('eg:') === 0;
+  function isAppAllowedInCurrentMode() {
+    return true;
   }
 
   let activeWipCloser = null;
