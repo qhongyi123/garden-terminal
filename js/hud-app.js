@@ -348,6 +348,7 @@
     if (enterTimer) { clearTimeout(enterTimer); enterTimer = null; }
     isTransitioningClose = false;
     document.body.classList.remove('is-closed-preview', 'is-closing', 'is-entering');
+    tour?.resume();
     if (prefersReducedMotion()) return;
     void document.body.offsetWidth;
     document.body.classList.add('is-entering');
@@ -360,6 +361,7 @@
 
   function closeHud(fromHostEvent) {
     if (isTransitioningClose) return;
+    tour?.pause();
     if (enterTimer) { clearTimeout(enterTimer); enterTimer = null; }
     document.body.classList.remove('is-entering');
     const inHostFrame = bridge.isFramed();
@@ -386,6 +388,8 @@
       }
     }, 240);
   }
+
+  const tour = window.LPHudTour?.create({ bridge, openSection, showToast, getSection: () => activeSection });
 
   const LEFT_NAV = [
     { id: 'mode', lbl: 'Mode', icon: 'mode', kicker: 'GHUD / MODE', title: 'MODE', code: 'MOD-01' },
@@ -622,6 +626,7 @@
       setParallaxLocked,
       setSlant,
       openSection,
+      replayTour: () => tour?.replay(),
       syncHudMeta,
       openPromptInspector,
       getPromptReturnTarget,
@@ -654,6 +659,7 @@
     }
 
     activeSection = sec;
+    tour?.onSection(sec);
     activeModuleId = nextMod ? nextMod.id : null;
     if (routeState) routeState.recordRoute(sec);
     if (switcherLib) {
@@ -877,6 +883,7 @@
         syncHudMeta();
         renderRightWheel();
         openSection(activeSection);
+        tour?.check(snapshot);
         if (window.LPHudSaveManager && typeof window.LPHudSaveManager.checkOpeningChange === 'function') {
           window.LPHudSaveManager.checkOpeningChange(buildCtx());
         }
@@ -950,7 +957,7 @@
 
     const isTouchDevice = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     window.addEventListener('mousemove', (e) => {
-      if (isTouchDevice || !uiPrefs.parallax || parallaxLocked || prefersReducedMotion() || getEffectiveLayout() === 'portrait') return;
+      if (isTouchDevice || !uiPrefs.parallax || parallaxLocked || tour?.isActive() || prefersReducedMotion() || getEffectiveLayout() === 'portrait') return;
       pxTarget.x = Math.max(-1, Math.min(1, (e.clientX / window.innerWidth - 0.5) * 2));
       pxTarget.y = Math.max(-1, Math.min(1, (e.clientY / window.innerHeight - 0.5) * 2));
       scheduleParallax();

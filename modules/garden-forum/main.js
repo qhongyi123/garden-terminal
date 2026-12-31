@@ -23,11 +23,13 @@
       todayRecommend: '',
       todayRecommendDate: '',
       showSamplePosts: true,
+      forumExpanded: false,
+      collapsedSections: { ann: false, tasks: false },
       sendEditEnabled: { country: false, tagGuide: false, prompt: false }
     };
   }
 
-  let loadedChatId = null;
+  let forumLoad = null;
   let currentBody = null;
   let embeddedHost = null;
   let embeddedMode = false;
@@ -151,7 +153,6 @@
     tagPath: [],
     data: createDefaultData(),
     busy: false,
-    embedExpand: null,
     tagFilterOpen: false,
     tagExpanded: {},
     lastTreeScroll: 0,
@@ -499,11 +500,6 @@
     ];
     const hqAnnTitle = (fi.hqName || ((fi.name || '') + '总部')) + '公告';
     const forumTitle = fi.forumName || ((fi.name || '') + '交流板');
-    const eo = app.embedOpen || { ann: false, tasks: false, posts: false };
-    const vis = app.getVisibleLists();
-    const annCnt = vis.announcements.length;
-    const taskCnt = vis.tasks.length;
-    const postCnt = vis.posts.length;
     const curTabObj = tabs.find((t) => t.id === app.currentTab) || tabs[0];
     const ipMeta = app.getIpMeta();
     const hasMap = Boolean(window.LPHudModules && window.LPHudModules.get('world-map'));
@@ -537,30 +533,28 @@
         f.emoji + ' ' + esc(f.name) + '</button>';
     }).join('');
 
-    const rightExp = app.embedExpand === 'right';
     const refDis = app.busy ? ' disabled' : '';
+    function sideSection(key, bodyId, title, refreshLabel) {
+      return '<section class="gf-embed-sec">' +
+        '<div class="gf-embed-sec-hdr is-static">' +
+          '<h2 class="gf-section-title"><button type="button" class="gf-embed-fold-btn" data-embed-fold="' + key + '" aria-controls="' + bodyId + '">' +
+            '<span class="gf-embed-chev" aria-hidden="true"></span>' + esc(title) +
+          '</button></h2>' +
+          '<button type="button" class="gf-hdr-ref-btn" data-gf-ref="1"' + refDis + '>' + (app.busy ? '加载中...' : refreshLabel) + '</button>' +
+        '</div>' +
+        '<div class="gf-embed-sec-body is-flush" id="' + bodyId + '"></div>' +
+      '</section>';
+    }
     const embedBodyHtml =
-      '<div class="gf-lay-a' + (rightExp ? ' is-expand-right' : '') + '">' +
+      '<div class="gf-lay-a">' +
         '<aside class="gf-lay-a-left">' +
-          '<section class="gf-embed-sec">' +
-            '<div class="gf-embed-sec-hdr is-static">' +
-              '<h2 class="gf-section-title">📢 ' + esc(hqAnnTitle) + '</h2>' +
-              '<button type="button" class="gf-hdr-ref-btn" data-gf-ref="1"' + refDis + '>' + (app.busy ? '加载中...' : '获取最新公告') + '</button>' +
-            '</div>' +
-            '<div class="gf-embed-sec-body is-flush" id="gf-ann-body"></div>' +
-          '</section>' +
-          '<section class="gf-embed-sec">' +
-            '<div class="gf-embed-sec-hdr is-static">' +
-              '<h2 class="gf-section-title">📋 任务大厅</h2>' +
-              '<button type="button" class="gf-hdr-ref-btn" data-gf-ref="1"' + refDis + '>' + (app.busy ? '加载中...' : '获取最新任务') + '</button>' +
-            '</div>' +
-            '<div class="gf-embed-sec-body is-flush" id="gf-task-body"></div>' +
-          '</section>' +
+          sideSection('ann', 'gf-ann-body', '📢 ' + hqAnnTitle, '获取最新公告') +
+          sideSection('tasks', 'gf-task-body', '📋 任务大厅', '获取最新任务') +
         '</aside>' +
         '<section class="gf-lay-a-right">' +
           '<div class="gf-embed-sec-hdr is-static">' +
             '<h2 class="gf-section-title">💬 ' + esc(forumTitle) + '</h2>' +
-            '<button type="button" class="gf-embed-exp-btn' + (rightExp ? ' is-expanded' : '') + '" data-embed-expand="right" aria-expanded="' + (rightExp ? 'true' : 'false') + '" title="' + (rightExp ? '收回并恢复双栏' : '展开并占满界面') + '">' + (rightExp ? '收回' : '展开') + '</button>' +
+            '<button type="button" class="gf-embed-exp-btn" data-embed-expand="right"></button>' +
           '</div>' +
           '<div class="gf-embed-sec-body gf-lay-a-feed" id="gf-tab-body"></div>' +
         '</section>' +
@@ -694,21 +688,40 @@
         }
       };
     });
+    // 只更新布局，保留两侧的滚动位置、焦点和未发送的输入。
     host.querySelectorAll('[data-embed-fold]').forEach((btn) => {
+      const key = btn.dataset.embedFold;
+      const section = btn.closest('.gf-embed-sec');
+      function syncFold() {
+        const folded = !!app.data.collapsedSections[key];
+        section.classList.toggle('is-folded', folded);
+        btn.setAttribute('aria-expanded', String(!folded));
+        btn.title = folded ? '展开' : '折叠';
+      }
+      syncFold();
       btn.onclick = () => {
-        const k = btn.getAttribute('data-embed-fold');
-        if (!app.embedOpen) app.embedOpen = { ann: false, tasks: false, posts: false };
-        app.embedOpen[k] = !app.embedOpen[k];
-        paint();
+        app.data.collapsedSections[key] = !app.data.collapsedSections[key];
+        syncFold();
+        app.save();
       };
     });
-    host.querySelectorAll('[data-embed-expand]').forEach((btn) => {
-      btn.onclick = () => {
-        const side = btn.getAttribute('data-embed-expand');
-        app.embedExpand = app.embedExpand === side ? null : side;
-        paint();
+    const expandBtn = host.querySelector('[data-embed-expand="right"]');
+    if (expandBtn) {
+      function syncExpand() {
+        const expanded = !!app.data.forumExpanded;
+        expandBtn.closest('.gf-lay-a').classList.toggle('is-expand-right', expanded);
+        expandBtn.classList.toggle('is-expanded', expanded);
+        expandBtn.setAttribute('aria-expanded', String(expanded));
+        expandBtn.title = expanded ? '收回并恢复双栏' : '展开并占满界面';
+        expandBtn.textContent = expanded ? '收回' : '展开';
+      }
+      syncExpand();
+      expandBtn.onclick = () => {
+        app.data.forumExpanded = !app.data.forumExpanded;
+        syncExpand();
+        app.save();
       };
-    });
+    }
 
     const views = window.LPGardenForumViews;
     views.renderModal(host.querySelector('#gf-modal-slot'), app);
@@ -750,28 +763,39 @@
     return false;
   }
 
+  // 快速重进或重复挂载时共用同一次读取，避免加载完成前把默认布局写回存档。
+  function loadForumData(ctx) {
+    const cid = sanitizeCid(ctx?.snapshot?.chatId);
+    if (forumLoad?.cid === cid) return forumLoad.ready;
+    const load = { cid };
+    forumLoad = load;
+    app.chatId = cid;
+    app.data = createDefaultData();
+    app.modal = null;
+    load.ready = (async () => {
+      if (!ctx?.bridge) return;
+      try {
+        const res = await ctx.bridge.request('storage:get', { key: 'garden_forum_' + cid + '_data' });
+        if (forumLoad !== load || !res?.value) return;
+        const saved = JSON.parse(res.value);
+        const defaults = createDefaultData();
+        app.data = Object.assign(defaults, saved, {
+          collapsedSections: { ...defaults.collapsedSections, ...saved?.collapsedSections }
+        });
+        const normalize = window.LPGardenForumData?.normalizeSelectedTags;
+        if (normalize) app.data.selectedTags = normalize(app.data.selectedTags);
+      } catch (_) {}
+    })();
+    return load.ready;
+  }
+
   async function render(bodyEl, hudCtx) {
     embeddedMode = false;
     embeddedHost = null;
     currentBody = bodyEl;
     currentHudCtx = hudCtx;
     isForumOpen = true;
-    const cid = sanitizeCid((hudCtx.snapshot && hudCtx.snapshot.chatId) || 'default');
-    if (loadedChatId !== cid) {
-      loadedChatId = cid;
-      app.chatId = cid;
-      app.data = createDefaultData();
-      app.modal = null;
-      try {
-        const res = await hudCtx.bridge.request('storage:get', { key: 'garden_forum_' + cid + '_data' });
-        if (res && res.value) {
-          app.data = Object.assign(createDefaultData(), JSON.parse(res.value));
-          if (window.LPGardenForumData && typeof window.LPGardenForumData.normalizeSelectedTags === 'function') {
-            app.data.selectedTags = window.LPGardenForumData.normalizeSelectedTags(app.data.selectedTags);
-          }
-        }
-      } catch (_) {}
-    }
+    await loadForumData(hudCtx);
     if (!isForumOpen || currentBody !== bodyEl) return;
     syncRegionFromSharedOrClock(hudCtx, null);
     paint();
@@ -789,24 +813,7 @@
     } else if (!['posts', 'tasks', 'fortune'].includes(app.currentTab)) {
       app.currentTab = 'posts';
     }
-    const cid = sanitizeCid((currentHudCtx && currentHudCtx.snapshot && currentHudCtx.snapshot.chatId) || 'default');
-    if (loadedChatId !== cid) {
-      loadedChatId = cid;
-      app.chatId = cid;
-      app.data = createDefaultData();
-      app.modal = null;
-      if (currentHudCtx && currentHudCtx.bridge) {
-        try {
-          const res = await currentHudCtx.bridge.request('storage:get', { key: 'garden_forum_' + cid + '_data' });
-          if (res && res.value) {
-            app.data = Object.assign(createDefaultData(), JSON.parse(res.value));
-            if (window.LPGardenForumData && typeof window.LPGardenForumData.normalizeSelectedTags === 'function') {
-              app.data.selectedTags = window.LPGardenForumData.normalizeSelectedTags(app.data.selectedTags);
-            }
-          }
-        } catch (_) {}
-      }
-    }
+    await loadForumData(currentHudCtx);
     if (!isForumOpen || embeddedHost !== containerEl) return;
     syncRegionFromSharedOrClock(currentHudCtx, null);
     paint();
@@ -817,7 +824,6 @@
     embeddedHost = null;
     isForumOpen = false;
     flowerMenuOpen = false;
-    app.embedExpand = null;
   }
 
   function getActiveTheme(hudCtx) {
@@ -879,7 +885,7 @@
   }
 
   function onChatChanged() {
-    loadedChatId = null;
+    forumLoad = null;
     app.forumCtx = null;
     app.modal = null;
   }

@@ -57,15 +57,13 @@
     if(view!=='circle'&&view!=='compose'&&view!=='cover'){
       const latest=feed[0];
       const row=(key,art,label,tail)=>button(key,icon(art)+'<strong>'+label+'</strong><span>'+tail+'</span>'+icon('next'));
-      const stars=app.globals?.get('theatre.v1',{})?.items?.filter(x=>x.star).length||0;
       el.innerHTML='<section class="gm-menu"><h2>更多</h2><div>'+row('circle','circle','朋友圈',latest?'<img alt="" src="'+e(latest.mine?avatar:latest.avatar)+'">':'')+'</div><div>'+
-        row('saved','star','消息收藏',st.desk.collections.length||'')+row('plays','film','剧场收藏',stars||'')+'</div></section>';
+        row('saved','star','消息收藏',st.desk.collections.length||'')+'</div></section>';
       el.querySelector('[data-gm=circle]').onclick=()=>nav('circle');
       el.querySelector('[data-gm=saved]').onclick=()=>{
         app.contactUI={tab:'saved',q:'',filter:'',last:null};
         app.openTab('contacts');
       };
-      el.querySelector('[data-gm=plays]').onclick=()=>app.openTab('studio',{favorites:true});
       return;
     }
     const card=m=>'<article><img class="gm-avatar" src="'+e(m.mine?avatar:m.avatar)+'" alt=""><div><b>'+e(m.mine?name:m.name)+'</b>'+

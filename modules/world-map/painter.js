@@ -14,6 +14,8 @@
   const PALETTE = {
     sea0: '#c3ecfc',
     sea1: '#9ad5f2',
+    nearbyLand: '#d7e4d6',
+    ugNearbyLand: '#242e49',
     coastHalo: 'rgba(255, 255, 255, 0.54)',
     coastShadow: 'rgba(28, 114, 154, 0.16)',
     landTones: ['#eff7e3', '#e5f2d6', '#f4f9ea'],
@@ -90,9 +92,8 @@
   // Simplified Path2D cache strictly for the 5 Garden Flower Countries on L1
   const gardenVectorCache = new Map();
 
-  // Smooth Path2D caches for L2 & L3
-  const regionPathCache = new Map();
-  const detailPathCache = new Map();
+  // The L2/L3 geometry is immutable and shared by surface and underground views.
+  const mapPathCache = new WeakMap();
 
   // Offscreen static base-layer cache (for zero-cost idle pulse ticks across all levels)
   let baseCanvas = null;
@@ -404,58 +405,105 @@
     return worldStateCanvas;
   }
 
-  // Quadratic midpoint curve smoothing for L2 & L3 (Refined Style D)
-  function appendSmoothRings(path, rings) {
-    if (!path || !rings) return;
-    for (let r = 0; r < rings.length; r++) {
-      const ring = rings[r];
-      let n = ring.length >> 1;
-      if (n >= 4 &&
-          Math.abs(ring[0] - ring[(n - 1) * 2]) < 1e-4 &&
-          Math.abs(ring[1] - ring[(n - 1) * 2 + 1]) < 1e-4) {
-        n -= 1;
+  // Administrative boundaries are already noded on the same grid in both
+  // neighbouring rings. Keep every corner, including three- and four-way joins.
+  function mapPaths(map) {
+    if (typeof Path2D === 'undefined') return null;
+    if (mapPathCache.has(map)) return mapPathCache.get(map);
+
+    const byId = new Map();
+    const land = new Path2D();
+    const edges = new Map();
+    for (const unit of map.units) {
+      const path = new Path2D();
+      for (const ring of unit.rings) {
+        if (ring.length < 6) continue;
+        path.moveTo(ring[0], ring[1]);
+        for (let i = 0; i < ring.length; i += 2) {
+          const j = (i + 2) % ring.length;
+          const x = ring[i], y = ring[i + 1], nx = ring[j], ny = ring[j + 1];
+          if (i) path.lineTo(x, y);
+          if (x === nx && y === ny) continue;
+          const a = x + ',' + y, b = nx + ',' + ny;
+          const key = a < b ? a + '|' + b : b + '|' + a;
+          const edge = edges.get(key);
+          if (edge) edge.shared = true;
+          else edges.set(key, { x, y, nx, ny, zone: unit.zoneType, shared: false });
+        }
+        path.closePath();
       }
-      if (n < 3) continue;
-      const lx = ring[(n - 1) * 2];
-      const ly = ring[(n - 1) * 2 + 1];
-      path.moveTo((lx + ring[0]) * 0.5, (ly + ring[1]) * 0.5);
-      for (let i = 0; i < n; i++) {
-        const x = ring[i * 2];
-        const y = ring[i * 2 + 1];
-        const ni = (i + 1) % n;
-        const nx = ring[ni * 2];
-        const ny = ring[ni * 2 + 1];
-        path.quadraticCurveTo(x, y, (x + nx) * 0.5, (y + ny) * 0.5);
+      byId.set(unit.id, path);
+      // NYC and Hudson Valley occupy their own cells in the state mesh.
+      land.addPath(path);
+    }
+
+    const coast = new Path2D();
+    const borders = new Map();
+    for (const edge of edges.values()) {
+      const { x, y, nx, ny, zone, shared } = edge;
+      if (!shared) {
+        coast.moveTo(x, y);
+        coast.lineTo(nx, ny);
       }
+      const color = DETAIL_ZONE_STYLE[zone]?.stroke || PALETTE.landBorder;
+      if (!borders.has(color)) borders.set(color, new Path2D());
+      const stroke = borders.get(color);
+      stroke.moveTo(x, y);
+      stroke.lineTo(nx, ny);
+    }
+    const nearbyLand = map.parentIso ? nearbyLandPath(map) : null;
+    const bundle = { byId, land, coast, borders, nearbyLand };
+    mapPathCache.set(map, bundle);
+    return bundle;
+  }
+
+  // 与当前地点共用投影和视口，只参与底图填色，不参与区域命中、边界或标注。
+  function nearbyLandPath(detail) {
+    const rings = window.LPWorldMapRegions?.[detail.parentIso]?.load()?.detailLand;
+    if (!rings) return null;
+    const path = new Path2D();
+    for (const ring of rings) {
+      const points = [];
+      for (let i = 0; i < ring.length; i += 2) {
+        points.push(detail.lonLatToLocal(ring[i], ring[i + 1]));
+      }
+      // 只柔化远景中被简化的海岸折角，主图行政区仍逐点沿用原始共边。
+      points.forEach(({ px, py }, i) => {
+        const prev = points[(i + points.length - 1) % points.length];
+        const next = points[(i + 1) % points.length];
+        const dx = prev.px - px, dy = prev.py - py;
+        const nx = next.px - px, ny = next.py - py;
+        const a = Math.min(0.32, 24 / Math.hypot(dx, dy));
+        const b = Math.min(0.32, 24 / Math.hypot(nx, ny));
+        if (i === 0) path.moveTo(px + a * dx, py + a * dy);
+        else path.lineTo(px + a * dx, py + a * dy);
+        path.quadraticCurveTo(px, py, px + b * nx, py + b * ny);
+      });
       path.closePath();
     }
+    return path;
   }
 
-  function buildSmoothPath(rings) {
-    const p = new Path2D();
-    appendSmoothRings(p, rings);
-    return p;
+  function drawLand(ctx, paths, inv) {
+    ctx.save();
+    ctx.translate(1.2 * inv, 2.8 * inv);
+    ctx.fillStyle = PALETTE.coastShadow;
+    ctx.fill(paths.land, 'evenodd');
+    ctx.restore();
+    ctx.strokeStyle = PALETTE.coastHalo;
+    ctx.lineWidth = 2.1 * inv;
+    ctx.stroke(paths.coast);
+    // A continuous underpaint prevents ocean pixels at antialiased edges.
+    ctx.fillStyle = PALETTE.landTones[0];
+    ctx.fill(paths.land, 'evenodd');
   }
 
-  function traceSmoothPolyline(ctx, pts, originX, originY, factor) {
-    if (!pts || pts.length < 2) return;
-    ctx.beginPath();
-    const x0 = originX + pts[0][0] * factor;
-    const y0 = originY + pts[0][1] * factor;
-    ctx.moveTo(x0, y0);
-    if (pts.length === 2) {
-      ctx.lineTo(originX + pts[1][0] * factor, originY + pts[1][1] * factor);
-      return;
+  function drawBorders(ctx, paths, inv, underground) {
+    ctx.lineWidth = (underground ? 0.9 : 1) * inv;
+    for (const [color, path] of paths.borders) {
+      ctx.strokeStyle = underground ? PALETTE.ugLandStroke : color;
+      ctx.stroke(path);
     }
-    for (let i = 1; i < pts.length - 1; i++) {
-      const cx = originX + pts[i][0] * factor;
-      const cy = originY + pts[i][1] * factor;
-      const nx = originX + pts[i + 1][0] * factor;
-      const ny = originY + pts[i + 1][1] * factor;
-      ctx.quadraticCurveTo(cx, cy, (cx + nx) * 0.5, (cy + ny) * 0.5);
-    }
-    const last = pts[pts.length - 1];
-    ctx.lineTo(originX + last[0] * factor, originY + last[1] * factor);
   }
 
   function roundedRectPath(ctx, x, y, w, h, r) {
@@ -488,22 +536,64 @@
     ctx.fillRect(0, 0, viewW, viewH);
   }
 
-  // Zero-shadowBlur crisp capsule pill (uses ultra-fast 1px offset tint instead of expensive Gaussian blur)
-  function drawCapsulePill(ctx, text, x, y, opts) {
-    const o = opts || {};
-    const font = o.font || '700 10px "Microsoft YaHei", "PingFang SC", sans-serif';
-    ctx.font = font;
-    const tw = ctx.measureText(text).width;
-    const padX = o.padX != null ? o.padX : 7;
-    const ph = o.height != null ? o.height : 18;
-    const pw = tw + padX * 2;
+  function beginMarker(ctx, pt, points) {
+    let distance = 14;
+    for (const p of points) {
+      if (p !== pt) distance = Math.min(distance, Math.hypot(p.x - pt.x, p.y - pt.y));
+    }
+    ctx.save();
+    if (distance < 14) {
+      const scale = Math.max(0.35, distance / 14);
+      ctx.translate(pt.x, pt.y);
+      ctx.scale(scale, scale);
+      ctx.translate(-pt.x, -pt.y);
+    }
+  }
+
+  // Keep markers anchored at their projected coordinates. Try the authored
+  // direction first and reserve the space occupied by every visible pin.
+  function drawPinLabels(ctx, labels, points, w, h) {
+    const occupied = points.map(({ x, y }) => [x - 7, y - 7, x + 7, y + 7]);
+    labels.sort((a, b) => b.priority - a.priority);
+    for (const label of labels) {
+      const { pt, tag, off, font, height, padX } = label;
+      ctx.font = font;
+      const width = ctx.measureText(tag).width + padX * 2;
+      const dirs = off.startsWith('b') ? ['br', 'bl', 'b', 'tr', 'tl', 't'] : ['tr', 'tl', 't', 'br', 'bl', 'b'];
+      let placed = false;
+      for (const extra of [0, 14, 27, 41]) {
+        for (const dir of [off, ...dirs]) {
+          const side = dir.length > 1;
+          const dx = side ? (dir[1] === 'r' ? 10 + extra : -width - 10 - extra) : -width / 2;
+          const dy = (dir[0] === 't' ? -1 : 1) * ((side ? 3 : 10) + extra);
+          const x = Math.max(8, Math.min(w - width - 8, pt.x + dx));
+          const y = Math.max(46, Math.min(h - height - 8, pt.y + dy - (dy < 0 ? height : 0)));
+          if (occupied.some(r => x < r[2] && x + width > r[0] && y < r[3] && y + height > r[1])) continue;
+          occupied.push([x - 3, y - 4, x + width + 3, y + height + 4]);
+          if (extra) {
+            const tx = Math.max(x + 6, Math.min(x + width - 6, pt.x));
+            const ty = Math.max(y + 4, Math.min(y + height - 4, pt.y));
+            const t = 7 / Math.hypot(tx - pt.x, ty - pt.y);
+            ctx.beginPath();
+            ctx.moveTo(pt.x + (tx - pt.x) * t, pt.y + (ty - pt.y) * t);
+            ctx.lineTo(tx, ty);
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = label.border;
+            ctx.stroke();
+          }
+          drawCapsulePill(ctx, tag, x, y, width, label);
+          placed = true;
+          break;
+        }
+        if (placed) break;
+      }
+    }
+  }
+
+  function drawCapsulePill(ctx, text, bx, by, pw, o) {
+    const ph = o.height;
     const rad = ph * 0.5;
-
-    let bx = x;
-    let by = y;
-    if (o.clampW) bx = Math.max(8, Math.min(o.clampW - pw - 8, bx));
-    if (o.clampH) by = Math.max(46, Math.min(o.clampH - ph - 8, by));
-
+    const padX = o.padX;
     roundedRectPath(ctx, bx, by + 1.5, pw, ph, rad);
     ctx.fillStyle = o.dropColor || 'rgba(18, 76, 108, 0.14)';
     ctx.fill();
@@ -765,6 +855,22 @@
 
   // ==================== LEVEL 2: COUNTRY MAPS (REFINED STYLE D) ====================
 
+  // Include offshore islands and the Alaska/Hawaii frames when opening or resetting.
+  function fitRegionViewport(map, w, h) {
+    const boxes = map.units.map(u => u.bounds).concat((map.insets || []).map(i => i.box));
+    if (!boxes.length) return map.defaultViewport;
+    const left = Math.min(...boxes.map(b => b[0]));
+    const top = Math.min(...boxes.map(b => b[1]));
+    const right = Math.max(...boxes.map(b => b[2]));
+    const bottom = Math.max(...boxes.map(b => b[3]));
+    const scale = Math.min(w / (right - left), h / (bottom - top));
+    return constrainRegionViewport({
+      centerX: (left + right) / (2 * map.mapW),
+      centerY: (top + bottom) / (2 * map.mapH),
+      zoom: scale * 0.95 * map.mapW / Math.min(w, h)
+    }, map, w, h);
+  }
+
   function constrainRegionViewport(vp, region, viewW, viewH) {
     const minZ = (region && region.minZoom) || 0.9;
     const maxZ = (region && region.maxZoom) || 12.0;
@@ -802,25 +908,8 @@
     };
   }
 
-  function ensureRegionPaths(region) {
-    if (!region || typeof Path2D === 'undefined') return null;
-    const key = region.isoCode || 'region';
-    if (regionPathCache.has(key)) return regionPathCache.get(key);
-    const byId = new Map();
-    const allBaseLand = new Path2D();
-    const units = region.units || [];
-    for (let i = 0; i < units.length; i++) {
-      const u = units[i];
-      byId.set(u.id, buildSmoothPath(u.rings));
-      if (!u.overlay) appendSmoothRings(allBaseLand, u.rings);
-    }
-    const entry = { byId, allBaseLand };
-    regionPathCache.set(key, entry);
-    return entry;
-  }
-
   function renderRegionBase(ctx, region, vp, viewW, viewH, state) {
-    const pBundle = ensureRegionPaths(region);
+    const pBundle = mapPaths(region);
     const mapW = region.mapW || 1024;
     const mapH = region.mapH || 1024;
     const base = Math.min(viewW, viewH);
@@ -856,83 +945,49 @@
         ctx.strokeStyle = 'rgba(46, 134, 174, 0.34)';
         ctx.lineWidth = 1.0;
         ctx.stroke();
-        if (ins.label && w >= 48) {
+        if (ins.label) {
           ctx.font = '700 9px "Microsoft YaHei", "PingFang SC", sans-serif';
           ctx.fillStyle = '#245d78';
-          ctx.fillText(ins.label, x1 + 7, y1 + 13);
+          const textWidth = ctx.measureText(ins.label).width;
+          if (w >= 130) ctx.fillText(ins.label, x1 + 7, y1 + 13);
+          else if (w >= textWidth && y1 + h + 13 < viewH) {
+            ctx.fillText(ins.label, x1 + (w - textWidth) / 2, y1 + h + 11);
+          }
         }
       }
       ctx.restore();
     }
 
     if (pBundle) {
-      const units = region.units || [];
-      const openList = [];
-      let selectedItem = null;
-
       ctx.save();
       ctx.translate(originX, originY);
       ctx.scale(factor, factor);
-
-      // 1. Ultra-fast coastal depth shadow (translate offset, zero shadowBlur!) + delicate ~1px coastal highlight
-      ctx.save();
-      ctx.translate(1.2 * inv, 2.8 * inv);
-      ctx.fillStyle = PALETTE.coastShadow;
-      ctx.fill(pBundle.allBaseLand, 'evenodd');
-      ctx.restore();
-
-      ctx.strokeStyle = PALETTE.coastHalo;
-      ctx.lineWidth = 2.1 * inv;
-      ctx.stroke(pBundle.allBaseLand);
-
-      // 2. Non-open prefectures/states with soft 3-tone shading & clear administrative borders
-      for (let i = 0; i < units.length; i++) {
-        const u = units[i];
+      drawLand(ctx, pBundle, inv);
+      const highlights = [];
+      region.units.forEach((u, i) => {
         const p = pBundle.byId.get(u.id);
-        if (!p) continue;
-        if (u.id === selectedId) {
-          selectedItem = { u, p, idx: i };
-          if (u.overlay) continue;
-        }
+        const selected = u.id === selectedId;
+        const active = selected || u.id === hoverId;
         if (u.open) {
-          if (u.id !== selectedId) openList.push({ u, p });
-          if (u.overlay) continue;
+          const town = u.meta?.kind === 'township';
+          ctx.fillStyle = town
+            ? (active ? PALETTE.townActiveFill : PALETTE.townFill)
+            : (active ? PALETTE.cityActiveFill : PALETTE.cityFill);
+        } else {
+          ctx.fillStyle = active ? PALETTE.landHoverFill : PALETTE.landTones[toneIndex(u.id, i)];
         }
-        const isHov = u.id === hoverId && !u.open;
-        ctx.fillStyle = isHov ? PALETTE.landHoverFill : PALETTE.landTones[toneIndex(u.id, i)];
         ctx.fill(p, 'evenodd');
-        ctx.strokeStyle = isHov ? PALETTE.landHoverStroke : PALETTE.landBorder;
-        ctx.lineWidth = (isHov ? 1.35 : 1.0) * inv;
+        if (u.open || active) {
+          const width = selected ? 1.9 : (u.open ? (active ? 1.75 : 1.45) : 1.35);
+          highlights.push({ p, width, stroke: u.open ? PALETTE.cityStroke : PALETTE.landHoverStroke });
+        }
+      });
+      drawBorders(ctx, pBundle, inv, false);
+      for (const { p, width, stroke } of highlights.sort((a, b) => a.width - b.width)) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = width * inv;
         ctx.stroke(p);
       }
-
-      // 3. Open regions (coral-pink cities & sunflower-gold townships)
-      for (let i = 0; i < openList.length; i++) {
-        const { u, p } = openList[i];
-        const isTown = Boolean(u.meta && u.meta.kind === 'township');
-        const isHov = u.id === hoverId;
-        ctx.fillStyle = isTown
-          ? (isHov ? PALETTE.townActiveFill : PALETTE.townFill)
-          : (isHov ? PALETTE.cityActiveFill : PALETTE.cityFill);
-        ctx.fill(p, 'evenodd');
-        ctx.strokeStyle = isTown ? PALETTE.townStroke : PALETTE.cityStroke;
-        ctx.lineWidth = (isHov ? 1.75 : 1.45) * inv;
-        ctx.stroke(p);
-      }
-
-      // 4. Selected unit on top
-      if (selectedItem) {
-        const { u, p } = selectedItem;
-        const isTown = Boolean(u.meta && u.meta.kind === 'township');
-        ctx.fillStyle = u.open
-          ? (isTown ? PALETTE.townActiveFill : PALETTE.cityActiveFill)
-          : PALETTE.landHoverFill;
-        ctx.fill(p, 'evenodd');
-        ctx.strokeStyle = u.open ? '#ffffff' : PALETTE.landHoverStroke;
-        ctx.lineWidth = 1.9 * inv;
-        ctx.stroke(p);
-      }
-
       ctx.restore();
     }
   }
@@ -985,15 +1040,18 @@
     ctx.lineCap = 'round';
 
     const pins = region.pins || [];
+    const labels = [];
+    const points = pins.map(pin => regionToScreen(pin.x, pin.y, vp, region, viewW, viewH));
     for (let i = 0; i < pins.length; i++) {
       const pin = pins[i];
-      const pt = regionToScreen(pin.x, pin.y, vp, region, viewW, viewH);
+      const pt = points[i];
       if (pt.x < -30 || pt.x > viewW + 30 || pt.y < -30 || pt.y > viewH + 30) continue;
 
       const isTown = pin.kind === 'township';
       const isSel = pin.regionId === selectedId;
       const col = pin.open ? (isTown ? PALETTE.pinTown : PALETTE.pinCity) : PALETTE.pinBranch;
 
+      beginMarker(ctx, pt, points);
       if (pin.open) {
         const rPulse = 6 + pulse * 12;
         ctx.beginPath();
@@ -1031,36 +1089,26 @@
         ctx.stroke();
       }
 
+      ctx.restore();
       const showLabel = pin.open || vp.zoom >= 1.0;
       if (showLabel) {
         const font = (pin.open ? '700 10px' : '600 9px') + ' "Microsoft YaHei", "PingFang SC", sans-serif';
-        ctx.font = font;
         const tag = pin.labelTag || (pin.open ? (pin.shortLabel + (isTown ? ' · 乡镇' : ' · 总部')) : (pin.shortLabel + '（待开放）'));
-        const tw = ctx.measureText(tag).width;
-        const pw = tw + 14;
         const off = pin.labelOffset || (isTown ? 'bl' : (pin.open ? 'tr' : 'b'));
-        let bx = pt.x + 9;
-        let by = pt.y - 19;
-        if (off === 'tl') { bx = pt.x - pw - 9; by = pt.y - 19; }
-        else if (off === 'br') { bx = pt.x + 9; by = pt.y + 4; }
-        else if (off === 'bl') { bx = pt.x - pw - 9; by = pt.y + 4; }
-        else if (off === 't') { bx = pt.x - pw * 0.5; by = pt.y - 24; }
-        else if (off === 'b') { bx = pt.x - pw * 0.5; by = pt.y + 8; }
-
-        drawCapsulePill(ctx, tag, bx, by, {
+        labels.push({
+          pt, tag, off, priority: isSel ? 3 : (pin.open ? 2 : 0),
           font,
           bg: pin.open ? PALETTE.pillBg : 'rgba(255, 255, 255, 0.84)',
           border: pin.open ? (isTown ? PALETTE.pillTownBorder : PALETTE.pillActiveBorder) : PALETTE.pillBorder,
           borderWidth: isSel ? 1.4 : 1.0,
           color: pin.open ? (isTown ? PALETTE.pillTownText : PALETTE.pillCityText) : PALETTE.pillMutedText,
           height: pin.open ? 19 : 17,
-          padX: 7,
-          clampW: viewW,
-          clampH: viewH
+          padX: 7
         });
       }
     }
 
+    drawPinLabels(ctx, labels, points, viewW, viewH);
     const playerPos = state.playerPos;
     if (playerPos && playerPos.isoCode === region.isoCode && typeof region.lonLatToLocal === 'function') {
       const lp = region.lonLatToLocal(playerPos.lon, playerPos.lat);
@@ -1115,25 +1163,8 @@
 
   // ==================== LEVEL 3: DETAIL MAPS (REFINED STYLE D + NIGHT UNDERGROUND) ====================
 
-  function ensureDetailPaths(detail) {
-    if (!detail || typeof Path2D === 'undefined') return null;
-    const key = detail.id || 'detail';
-    if (detailPathCache.has(key)) return detailPathCache.get(key);
-    const byId = new Map();
-    const allLand = new Path2D();
-    const units = detail.units || [];
-    for (let i = 0; i < units.length; i++) {
-      const u = units[i];
-      byId.set(u.id, buildSmoothPath(u.rings));
-      appendSmoothRings(allLand, u.rings);
-    }
-    const entry = { byId, allLand };
-    detailPathCache.set(key, entry);
-    return entry;
-  }
-
   function renderDetailBase(ctx, detail, vp, viewW, viewH, state) {
-    const pBundle = ensureDetailPaths(detail);
+    const pBundle = mapPaths(detail);
     const mapW = detail.mapW || 1024;
     const mapH = detail.mapH || 1024;
     const base = Math.min(viewW, viewH);
@@ -1152,70 +1183,39 @@
     drawSeaBackdrop(ctx, viewW, viewH, isUg);
 
     if (pBundle) {
-      const units = detail.units || [];
-      let selectedItem = null;
-
       ctx.save();
       ctx.translate(originX, originY);
       ctx.scale(factor, factor);
-
-      if (!isUg) {
-        // Ultra-fast coastal depth shadow (zero shadowBlur!) + delicate ~1px highlight edge
-        ctx.save();
-        ctx.translate(1.2 * inv, 2.8 * inv);
-        ctx.fillStyle = PALETTE.coastShadow;
-        ctx.fill(pBundle.allLand, 'evenodd');
-        ctx.restore();
-
-        ctx.strokeStyle = PALETTE.coastHalo;
-        ctx.lineWidth = 2.1 * inv;
-        ctx.stroke(pBundle.allLand);
+      if (pBundle.nearbyLand) {
+        ctx.fillStyle = isUg ? PALETTE.ugNearbyLand : PALETTE.nearbyLand;
+        ctx.fill(pBundle.nearbyLand, 'evenodd');
+        if (isUg) ctx.fill(pBundle.land, 'evenodd');
       }
+      if (!isUg) drawLand(ctx, pBundle, inv);
 
-      for (let i = 0; i < units.length; i++) {
-        const u = units[i];
-        const p = pBundle.byId.get(u.id);
-        if (!p) continue;
-        if (u.id === selectedUnitId) {
-          selectedItem = { u, p, idx: i };
-          continue;
-        }
-        const isHov = u.id === hoverUnitId;
+      detail.units.forEach((u, i) => {
+        const selected = u.id === selectedUnitId;
+        const hovered = u.id === hoverUnitId;
         if (isUg) {
-          ctx.fillStyle = isHov ? PALETTE.ugLandHover : PALETTE.ugLandFill;
-          ctx.fill(p, 'evenodd');
-          ctx.strokeStyle = isHov ? 'rgba(165, 200, 245, 0.55)' : PALETTE.ugLandStroke;
-          ctx.lineWidth = (isHov ? 1.25 : 0.9) * inv;
-          ctx.stroke(p);
+          ctx.fillStyle = selected ? PALETTE.ugLandSel : (hovered ? PALETTE.ugLandHover : PALETTE.ugLandFill);
         } else {
           const zs = DETAIL_ZONE_STYLE[u.zoneType] || DETAIL_ZONE_STYLE.residential;
           const baseFill = u.zoneType === 'residential' ? PALETTE.landTones[toneIndex(u.id, i)] : zs.fill;
-          ctx.fillStyle = isHov ? zs.hover : baseFill;
-          ctx.fill(p, 'evenodd');
-          ctx.strokeStyle = isHov ? '#4e9670' : zs.stroke;
-          ctx.lineWidth = (isHov ? 1.45 : 1.05) * inv;
-          ctx.stroke(p);
+          ctx.fillStyle = selected ? zs.sel : (hovered ? zs.hover : baseFill);
         }
+        ctx.fill(pBundle.byId.get(u.id), 'evenodd');
+      });
+      drawBorders(ctx, pBundle, inv, isUg);
+      if (hoverUnitId !== selectedUnitId && pBundle.byId.has(hoverUnitId)) {
+        ctx.strokeStyle = isUg ? 'rgba(165, 200, 245, 0.55)' : '#4e9670';
+        ctx.lineWidth = (isUg ? 1.25 : 1.45) * inv;
+        ctx.stroke(pBundle.byId.get(hoverUnitId));
       }
-
-      if (selectedItem) {
-        const { u, p } = selectedItem;
-        if (isUg) {
-          ctx.fillStyle = PALETTE.ugLandSel;
-          ctx.fill(p, 'evenodd');
-          ctx.strokeStyle = PALETTE.ugLandSelStroke;
-          ctx.lineWidth = 1.6 * inv;
-          ctx.stroke(p);
-        } else {
-          const zs = DETAIL_ZONE_STYLE[u.zoneType] || DETAIL_ZONE_STYLE.residential;
-          ctx.fillStyle = zs.sel;
-          ctx.fill(p, 'evenodd');
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 1.85 * inv;
-          ctx.stroke(p);
-        }
+      if (pBundle.byId.has(selectedUnitId)) {
+        ctx.strokeStyle = isUg ? PALETTE.ugLandSelStroke : '#ffffff';
+        ctx.lineWidth = (isUg ? 1.6 : 1.85) * inv;
+        ctx.stroke(pBundle.byId.get(selectedUnitId));
       }
-
       ctx.restore();
     }
 
@@ -1225,7 +1225,11 @@
       for (let i = 0; i < waterways.length; i++) {
         const pts = waterways[i].pts;
         if (!pts || pts.length < 2) continue;
-        traceSmoothPolyline(ctx, pts, originX, originY, factor);
+        ctx.beginPath();
+        ctx.moveTo(originX + pts[0][0] * factor, originY + pts[0][1] * factor);
+        for (let j = 1; j < pts.length; j++) {
+          ctx.lineTo(originX + pts[j][0] * factor, originY + pts[j][1] * factor);
+        }
         const wInner = Math.max(2.6, 5.0 * vp.zoom * 0.52);
         if (!isUg) {
           ctx.strokeStyle = PALETTE.waterOuter;
@@ -1320,15 +1324,18 @@
     ctx.lineCap = 'round';
 
     const pins = isUg ? (detail.undergroundPins || []) : (detail.surfacePins || []);
+    const labels = [];
+    const points = pins.map(pin => regionToScreen(pin.x, pin.y, vp, detail, viewW, viewH));
     for (let i = 0; i < pins.length; i++) {
       const pin = pins[i];
-      const pt = regionToScreen(pin.x, pin.y, vp, detail, viewW, viewH);
+      const pt = points[i];
       if (pt.x < -30 || pt.x > viewW + 30 || pt.y < -30 || pt.y > viewH + 30) continue;
 
       const col = DETAIL_PIN_COLORS[pin.kind] || PALETTE.pinCity;
       const isSel = pin.id === selectedPinId;
       const isHov = pin.id === hoverPinId;
 
+      beginMarker(ctx, pt, points);
       if (isSel || isHov || pin.kind === 'garden' || pin.kind === 'base' || pin.kind === 'shadow' || pin.kind === 'township') {
         const rPulse = 5.5 + pulse * (isSel ? 14 : 10);
         ctx.beginPath();
@@ -1367,21 +1374,12 @@
         ctx.stroke();
       }
 
+      ctx.restore();
       const font = (isSel ? '700 10.5px' : '600 9.5px') + ' "Microsoft YaHei", "PingFang SC", sans-serif';
-      ctx.font = font;
       const tag = pin.shortLabel || pin.label;
-      const tw = ctx.measureText(tag).width;
-      const pw = tw + 14;
       const off = pin.labelOffset || 'tr';
-      let bx = pt.x + 9;
-      let by = pt.y - 19;
-      if (off === 'tl') { bx = pt.x - pw - 9; by = pt.y - 19; }
-      else if (off === 'br') { bx = pt.x + 9; by = pt.y + 4; }
-      else if (off === 'bl') { bx = pt.x - pw - 9; by = pt.y + 4; }
-      else if (off === 't') { bx = pt.x - pw * 0.5; by = pt.y - 24; }
-      else if (off === 'b') { bx = pt.x - pw * 0.5; by = pt.y + 8; }
-
-      drawCapsulePill(ctx, tag, bx, by, {
+      labels.push({
+        pt, tag, off, priority: isSel ? 3 : (isHov ? 2 : (pin.kind === 'garden' || pin.kind === 'base' ? 1 : 0)),
         font,
         bg: isUg ? PALETTE.ugPillBg : PALETTE.pillBg,
         border: isSel ? col : (isUg ? hexToRgba(col, 0.58) : hexToRgba(col, 0.45)),
@@ -1389,12 +1387,11 @@
         color: isUg ? '#eef4ff' : (isSel ? col : PALETTE.pillText),
         dropColor: isUg ? 'rgba(4, 6, 16, 0.42)' : 'rgba(18, 76, 108, 0.14)',
         height: isSel ? 20 : 18,
-        padX: 7,
-        clampW: viewW,
-        clampH: viewH
+        padX: 7
       });
     }
 
+    drawPinLabels(ctx, labels, points, viewW, viewH);
     const playerPos = state.playerPos;
     if (playerPos && playerPos.isoCode === detail.parentIso && typeof detail.lonLatToLocal === 'function') {
       const lp = detail.lonLatToLocal(playerPos.lon, playerPos.lat);
@@ -1458,6 +1455,7 @@
     hitTestCountry,
     hitTestGardenCountry,
     constrainRegionViewport,
+    fitRegionViewport,
     screenToRegion,
     regionToScreen,
     paintRegion,

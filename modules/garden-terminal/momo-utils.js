@@ -594,7 +594,7 @@
     preview.forEach((ln, idx) => ctx.fillText(ln, 30, 106 + idx * 24));
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
     ctx.font = '11px monospace';
-    ctx.fillText('导入此 PNG 至花园终端剧场即可动画回放', 30, 194);
+    ctx.fillText('花园终端 · 聊天记录', 30, 194);
 
     const blob = await new Promise((resolve) => cv.toBlob(resolve, 'image/png'));
     const buf = await blob.arrayBuffer();

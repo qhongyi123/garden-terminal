@@ -136,8 +136,10 @@
     if (!win) return;
     const stageEl = win.querySelector('.fn-stage');
     const prevScroll = stageEl ? stageEl.scrollTop : 0;
-    const prevFeedScroll = win.querySelector('.fn-feed-col')?.scrollTop || 0;
-    const prevSideScroll = win.querySelector('.fn-side-col')?.scrollTop || 0;
+    const feed = win.querySelector('.fn-feed-col');
+    const prevFeedScroll = feed?.dataset.fnAuthor === (ui.viewingAuthor || '') ? feed.scrollTop : 0;
+    const prevNamesScroll = win.querySelector('.fn-follow-names')?.scrollTop || 0;
+    const prevTrendsScroll = win.querySelector('.fn-trend-list')?.scrollTop || 0;
     const region = currentRegion();
     const esc = D().esc, ico = D().ico;
     const FORUM_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
@@ -203,8 +205,10 @@
     if (nextStage && prevScroll && !isForumTab) nextStage.scrollTop = prevScroll;
     const nextFeed = win.querySelector('.fn-feed-col');
     if (nextFeed && prevFeedScroll) nextFeed.scrollTop = prevFeedScroll;
-    const nextSide = win.querySelector('.fn-side-col');
-    if (nextSide && prevSideScroll) nextSide.scrollTop = prevSideScroll;
+    const nextNames = win.querySelector('.fn-follow-names');
+    if (nextNames) nextNames.scrollTop = prevNamesScroll;
+    const nextTrends = win.querySelector('.fn-trend-list');
+    if (nextTrends) nextTrends.scrollTop = prevTrendsScroll;
     const backBtn = win.querySelector('#fn-back');
     if (backBtn) backBtn.onclick = closeBack;
   }
@@ -590,7 +594,10 @@
         if (!ui.authorTabs.includes(targetName)) ui.authorTabs.push(targetName);
         ui.viewingAuthor = targetName;
         ui.catMenuOpen = false; ui.openPhotoKey = null;
-        paint(); return;
+        paint();
+        const feed = portalEl?.querySelector('.fn-feed-col');
+        if (feed) feed.scrollTop = 0;
+        return;
       }
     }
     if (cmd === 'feed' && a === 'refresh') {

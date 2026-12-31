@@ -456,14 +456,14 @@
     };
   }
 
+  function getFollowedAuthorNames(state, region) {
+    const official = ensureOfficialFollowed(state, region);
+    const names = new Set([official, ...(state?.followedAuthors || [])]);
+    return [...names].filter(Boolean);
+  }
+
   function getFollowedAuthorProfiles(state, region) {
-    const offName = ensureOfficialFollowed(state, region);
-    const names = [];
-    if (offName) names.push(offName);
-    (state?.followedAuthors || []).forEach((nm) => {
-      if (nm && !names.includes(nm)) names.push(nm);
-    });
-    return names.map((nm) => getAuthorProfile(state, nm, region));
+    return getFollowedAuthorNames(state, region).map((nm) => getAuthorProfile(state, nm, region));
   }
 
   function isBlogger(state, nickname) {
@@ -529,7 +529,7 @@
     KEY, esc, ico, pickMaskText, resolvePhotoItem, normalizePost, formatEmail, formatRegionName,
     makeAvatar, makeSceneArt, makeVideoMaskArt, createSamplePosts, createSampleVideos,
     createDefaultState, loadState, saveState, getRanking, recordTip, generateFanReplies, pickImage,
-    ensureOfficialFollowed, isAuthorFollowed, toggleFollowAuthor, getAuthorProfile, getFollowedAuthorProfiles, isBlogger,
+    ensureOfficialFollowed, isAuthorFollowed, toggleFollowAuthor, getAuthorProfile, getFollowedAuthorNames, getFollowedAuthorProfiles, isBlogger,
     resolveRegionKey, getTrendsForRegion, setTrendsForRegion
   };
 })();

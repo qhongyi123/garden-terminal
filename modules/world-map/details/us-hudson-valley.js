@@ -10,7 +10,19 @@
   const UNDERGROUND_PINS = [{"id": "hv-tunnel", "label": "冷泉北麓废弃穿山隧道", "shortLabel": "废弃旧隧道", "kind": "tunnel", "lon": -73.968, "lat": 41.462, "labelOffset": "tl", "locationPath": "美国-哈德逊河谷镇区-废弃铁路隧道", "summary": "战前重型货运穿山旧隧道，入口隐蔽于河岸荒坡草木间，常作为隐秘接头与潜行通道。"}, {"id": "hv-depot", "label": "西岸废弃码头地下暗仓", "shortLabel": "河岸走私暗仓", "kind": "shadow", "lon": -74.012, "lat": 41.505, "labelOffset": "bl", "locationPath": "美国-哈德逊河谷镇区-旧码头地下暗仓", "summary": "隐藏于老旧河运栈桥废墟下的秘密地下仓库，经哈德逊水道与纽约影都保持灰色物资往来。"}];
   const UNDERGROUND_ZONES = [{"id": "uz-hv-tunnel", "kind": "tunnel", "label": "穿山废弃隧道群", "lon": -73.968, "lat": 41.462, "radiusPx": 20}, {"id": "uz-hv-depot", "kind": "shadow", "label": "河岸地下暗仓", "lon": -74.012, "lat": 41.505, "radiusPx": 22}];
   const ROUTES = [{"id": "hv-east-rail", "label": "哈德逊东岸高速轨交（直达纽约）", "layer": "surface", "kind": "rail", "pts": [[-73.9, 40.91], [-73.86, 41.09], [-73.92, 41.28], [-73.955, 41.42], [-73.93, 41.51], [-73.93, 41.7], [-73.88, 42.02], [-73.79, 42.25]]}, {"id": "hv-west-rail", "label": "西岸农产产业支线", "layer": "surface", "kind": "rail", "pts": [[-74.02, 41.125], [-74.16, 41.36], [-74.01, 41.505], [-74.0, 41.92]]}, {"id": "hv-ug-route", "label": "废弃隧道—河岸暗仓水陆暗线", "layer": "underground", "kind": "tunnel", "pts": [[-73.968, 41.462], [-74.012, 41.505], [-74.01, 41.28]]}];
-  const WATERWAYS = [{"id": "hudson-river", "label": "哈德逊河", "layer": "surface", "kind": "river", "pts": [[-73.78, 42.45], [-73.81, 42.25], [-73.93, 42.02], [-73.95, 41.8], [-73.94, 41.68], [-73.98, 41.5], [-73.96, 41.41], [-73.95, 41.25], [-73.91, 41.1], [-73.91, 40.9]]}];
+  // Use the shared district edges in map pixels, including the southern outlet.
+  const WATERWAYS = [{
+    id: 'hudson-river', label: '哈德逊河', layer: 'surface', kind: 'river',
+    pts: [
+      [623.9375, 80.1875], [621.6875, 184.1875], [574.3125, 258.3125], [570.0625, 267.4375],
+      [566.875, 283.875], [554.125, 377.4375], [562.4375, 464.0], [560.25, 483.1875],
+      [561.875, 491.1875], [559.9375, 499.875], [557.625, 540.4375], [540.3125, 594.125],
+      [539.3125, 610.125], [546.625, 619.375], [546.625, 678.875], [546.1875, 680.4375],
+      [559.75, 731.75], [566.1875, 741.125], [574.875, 762.25], [580.3125, 767.625],
+      [583.5, 778.5], [580.5, 804.8125], [580.5625, 811.25], [582.625, 828.0625],
+      [580.8125, 849.0], [571.5, 890.1875]
+    ]
+  }];
 
   function mercY(lat) {
     const rad = Math.max(-85, Math.min(85, Number(lat) || 0)) * Math.PI / 180;
@@ -102,7 +114,6 @@
       pts: r.pts.map((ll) => { const pt = lonLatToLocal(ll[0], ll[1]); return [pt.px, pt.py]; })
     });
     const routes = ROUTES.map(mapLine);
-    const waterways = WATERWAYS.map(mapLine);
     const dc = lonLatToLocal(-73.98, 41.64);
     cached = {
       id: "us-hudson-valley",
@@ -124,7 +135,7 @@
       undergroundPins,
       undergroundZones,
       routes,
-      waterways,
+      waterways: WATERWAYS,
       lonLatToLocal
     };
     return cached;

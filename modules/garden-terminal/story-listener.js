@@ -114,7 +114,7 @@
       });
       addedFriend = true;
     }
-    if (cfg.addToStudio) {
+    if (window.LPMomoStudio && cfg.addToStudio) {
       addedStudio = ensureInSelectList(st, tid, prof);
     }
     return { tid, prof, addedFriend, addedStudio };

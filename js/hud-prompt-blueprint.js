@@ -88,7 +88,7 @@
           },
           {
             id: 'usr-hist', role: 'user', title: '近期私聊记录', enabled: true,
-            text: '【近期聊天记录（最近 12~20 条）】\n<按时间顺序注入双方对话记录>'
+            text: '【本会话聊天记录及最近三条话题记忆】\n<按时间顺序注入双方对话记录>'
           },
           {
             id: 'usr-media', role: 'user', title: '表情/图片内容与含义格式', enabled: true,
@@ -96,7 +96,7 @@
           },
           {
             id: 'usr-task', role: 'user', title: '回复触发指令', required: true, enabled: true,
-            text: '请承接玩家最新发来的消息，以目标角色本人口吻自然回复。'
+            text: '用 JSON 的 replies 数组回复。用户明确切换话题时，在 memory 字段总结刚结束的话题。'
           }
         ]
       },
@@ -106,7 +106,7 @@
         parts: [
           {
             id: 'sys-core', role: 'system', title: '群聊系统指令与 JSON 约束', required: true, enabled: true,
-            text: '你正在模拟"花园终端"APP中的多人好友群聊。\n请根据群成员档案、性格与群聊氛围，安排 1~3 位合适的群成员接龙发言，禁止替玩家发言。\n严格输出 JSON 数组：[{"sender":"角色昵称","text":"发言内容"}]。'
+            text: '你正在模拟"花园终端"APP中的多人好友群聊。\n请根据群成员档案、性格与群聊氛围，安排 1~3 位合适的群成员接龙发言，禁止替玩家发言。\n输出 JSON 对象，replies 数组内每条为「角色名: 内容」，换话题时附 memory。'
           },
           {
             id: 'sys-members', role: 'system', title: '群成员档案汇总', enabled: true,
@@ -118,7 +118,7 @@
           },
           {
             id: 'usr-hist', role: 'user', title: '近期群聊记录与触发指令', required: true, enabled: true,
-            text: '【群名称 + 近期群聊记录】\n请结合玩家刚发出的消息，生成下一轮群成员互动发言 JSON。'
+            text: '【群名称 + 本群聊天记录 + 最近三条话题记忆】\n请结合玩家刚发出的消息，生成下一轮群成员互动发言 JSON。'
           }
         ]
       },

@@ -8,7 +8,6 @@
 
   function renderQuoteBox(q, state, ui, postId) {
     if (!q) return '';
-    const refAv = D().makeAvatar(q.author || '花');
     const kindLbl = q.type === 'video' ? '视频/直播' : q.type === 'rank' ? '封面打榜' : '动态';
     const isVid = q.type === 'video';
     const vidKey = isVid ? ('quote:' + (postId || '') + ':' + (q.refId || '')) : '';
@@ -18,7 +17,7 @@
     const maskMsg = (vidObj && vidObj.maskText) || D().pickMaskText('video', q.refId || q.title);
     return '<div class="fn-quote-wrap">' +
       '<div class="fn-quote-box" data-fn="' + act + '">' +
-        '<div class="fn-quote-hdr"><img class="fn-av" style="width:18px;height:18px" src="' + esc(refAv) + '" alt=""><span>' + esc(q.author) + '</span><span class="fn-badge' + (isVid ? ' is-pink' : '') + '">' + kindLbl + '</span></div>' +
+        '<div class="fn-quote-hdr"><span>' + esc(q.author) + '</span><span class="fn-badge' + (isVid ? ' is-pink' : '') + '">' + kindLbl + '</span></div>' +
         (q.title ? '<div class="fn-quote-link">' + (isVid ? ico('play') : '') + '<span>' + esc(q.title) + '</span></div>' : '') +
         '<div class="fn-quote-txt">' + esc(q.excerpt || '') + '</div>' +
       '</div>' +
@@ -124,7 +123,6 @@
     const pi = p.postInfo;
     const content = pi.content;
     const isVideo = content.type === 'video';
-    const av = p.isMine && state.profile.avatar ? state.profile.avatar : D().makeAvatar(au.nickname);
     const poll = !isVideo ? content.poll : null;
     const totalVotes = poll ? poll.options.reduce((s, o) => s + (o.votes || 0), 0) : 0;
     const vid = isVideo && content.videoId ? state.videos.find((x) => x.id === content.videoId) : null;
@@ -144,7 +142,6 @@
     return '<article class="fn-card fn-post">' +
       (p.repostedByMe ? '<div class="fn-repost-lbl">' + ico('repost') + '<span>你转发了这条动态</span></div>' : '') +
       '<div class="fn-post-hdr">' +
-        '<button type="button" class="fn-av-btn" data-fn="' + (p.isMine ? 'noop' : ('author:open:' + esc(au.nickname))) + '" title="查看作者主页"><img class="fn-av" src="' + esc(av) + '" alt=""></button>' +
         '<div class="fn-post-meta">' +
           '<div class="fn-post-name"><button type="button" class="fn-author-btn" data-fn="' + (p.isMine ? 'noop' : ('author:open:' + esc(au.nickname))) + '">' + esc(au.nickname) + '</button>' +
             (au.affiliation ? '<span class="fn-badge">' + esc(au.affiliation) + '</span>' : '') +
@@ -195,10 +192,8 @@
   function renderAuthorProfile(state, ui, region) {
     const prof = D().getAuthorProfile(state, ui.viewingAuthor, region);
     const isFollowed = D().isAuthorFollowed(state, prof.nickname, region);
-    const av = D().makeAvatar(prof.nickname);
     const headerCard = '<section class="fn-card fn-author-card">' +
       '<div class="fn-author-head">' +
-        '<img class="fn-av" style="width:52px;height:52px" src="' + esc(av) + '" alt="">' +
         '<div style="flex:1;min-width:0">' +
           '<div class="fn-post-name" style="font-size:16px"><span>' + esc(prof.nickname) + '</span>' +
             (prof.affiliation ? '<span class="fn-badge">' + esc(prof.affiliation) + '</span>' : '') +
@@ -238,18 +233,14 @@
   }
 
   function renderHome(state, ui, region) {
-    const followedList = D().getFollowedAuthorProfiles(state, region);
-    const storiesHtml = '<section class="fn-card fn-stories" aria-label="已关注作者">' +
-      '<div class="fn-stories-scroll">' +
-        followedList.map((au) => {
-          const active = ui.viewingAuthor === au.nickname;
-          return '<button type="button" class="fn-story-item' + (active ? ' is-active' : '') + '" data-fn="author:open:' + esc(au.nickname) + '" title="查看 ' + esc(au.nickname) + ' 的个人主页">' +
-            '<span class="fn-story-ring' + (active ? '' : ' is-seen') + '"><img src="' + esc(D().makeAvatar(au.nickname)) + '" alt="">' +
-              (au.isOfficial ? '<em class="fn-off-dot">官</em>' : '') +
-            '</span>' +
-            '<span>' + esc(au.nickname) + '</span>' +
-          '</button>';
-        }).join('') +
+    const followedList = D().getFollowedAuthorNames(state, region);
+    const followsHtml = '<section class="fn-card fn-follow-list" aria-label="关注列表">' +
+      '<div class="fn-side-title">关注列表</div>' +
+      '<div class="fn-follow-names">' +
+        (followedList.map((nickname) => {
+          const active = ui.viewingAuthor === nickname;
+          return '<button type="button" class="fn-follow-name" data-fn="author:open:' + esc(nickname) + '" aria-current="' + (active ? 'page' : 'false') + '">' + esc(nickname) + '</button>';
+        }).join('') || '<small>还没有关注的角色</small>') +
       '</div>' +
     '</section>';
 
@@ -276,9 +267,10 @@
       ? (tMeta.lastWorldDate ? (tMeta.lastWorldDate + ' 更新') : '已同步热搜')
       : (regionName + '区 · 实时');
     const sideHtml = '<aside class="fn-side-col">' +
-      '<section class="fn-card"><div class="fn-side-title"><span>花园实时热搜</span><small class="fn-trend-meta">' + esc(trendSub) + '</small></div>' +
-        activeTrends.map((t) => '<div class="fn-trend-item is-static"><div><strong>' + esc(t.tag) + '</strong><small>' + esc(t.count) + '</small></div>' + (t.hot ? '<span class="fn-badge is-pink">热</span>' : '') + '</div>').join('') +
-      '</section>' +
+      '<section class="fn-card fn-trends-card"><div class="fn-side-title"><span>花园实时热搜</span><small class="fn-trend-meta">' + esc(trendSub) + '</small></div>' +
+        '<div class="fn-trend-list">' + activeTrends.map((t) => '<div class="fn-trend-item is-static"><div><strong>' + esc(t.tag) + '</strong><small>' + esc(t.count) + '</small></div>' + (t.hot ? '<span class="fn-badge is-pink">热</span>' : '') + '</div>').join('') +
+        '</div>' +
+      '</section>' + followsHtml +
     '</aside>';
 
     const catPopHtml = ui.catMenuOpen
@@ -306,7 +298,7 @@
         '</div>' +
         (filtered.length ? filtered.map((p) => renderPostCard(p, state, null, ui, region)).join('') : '<div class="fn-card" style="text-align:center;color:var(--fn-soft);padding:28px">当前筛选下还没有动态，试试切换筛选或点击「刷新动态」获取新内容吧~</div>'));
 
-    return '<div class="fn-home-grid"><div class="fn-feed-col">' + storiesHtml + renderAuthorTabBar(ui) + mainColHtml + '</div>' + sideHtml + '</div>';
+    return '<div class="fn-home-grid"><div class="fn-feed-col" data-fn-author="' + esc(ui.viewingAuthor || '') + '">' + renderAuthorTabBar(ui) + mainColHtml + '</div>' + sideHtml + '</div>';
   }
 
   function renderOverlay() {

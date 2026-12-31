@@ -93,7 +93,7 @@
       target: 'worldbook:[花园终端]* + storage:garden_terminal_*',
       rpc: 'worldbook:syncGardenChat / storage:set',
       triggers: [
-        '私聊/群聊新增消息：防抖串行队列同步至当前聊天世界书 [花园终端] 条目',
+        '私聊/群聊新增消息：按存档和会话同步至关闭的聊天记录总库，切换话题时另存上一话题摘要至聊天记忆库',
         '联系人/草稿/表情/朋友圈按 chatId 隔离保存在 storage:garden_terminal_*'
       ]
     },

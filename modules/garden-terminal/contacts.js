@@ -31,6 +31,7 @@
       if (statuses.includes(status)) p.status=status;
       await app.store.appendChat(id,'contact',text,app.snapshot?.worldTime);
       if (app.store.getState()!==st) return false;
+      app.store.scheduleSync(id, st.profiles[id]?.nickname || nickname || id, app.store.getRawChatId());
       if (!app.isViewing(key,app.store.getChatId())) p.unread=(p.unread||0)+1;
       if (!p.muted && !p.archived) app.showToast((p.note || nickname || id)+' 发来了新消息');
     }
@@ -165,6 +166,7 @@
       d.accepted.push(x.id);
       await app.store.appendChat(x.id,'contact',x.text,app.snapshot.worldTime);
       if(st!==app.store.getState())return;
+      app.store.scheduleSync(x.id,x.name,app.store.getRawChatId());
       if(k==='friend')await befriend(app,x.id);else await app.store.saveAll();
       app.contactUI.tab='messages';
       app.openSubView('chat:'+x.id);

@@ -242,9 +242,8 @@
 .pd-chargen-banner { display: flex; align-items: center; gap: 7px; padding: 7px 12px; background: var(--pd-rose-soft); color: var(--pd-rose-deep); border-bottom: 1px solid var(--pd-line); font-size: 12px; font-weight: 600; flex-shrink: 0; }
 .pd-chargen-banner svg { width: 14px; height: 14px; flex-shrink: 0; animation: pdSpin .9s linear infinite; }
 .pd-archive-box { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: #fdf7f9; border: 1px solid var(--pd-line); }
-.pd-archive-hd { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.pd-archive-hd strong { font-size: 12.5px; color: var(--pd-rose-deep); }
-.pd-archive-hd small { font-size: 11px; color: var(--pd-soft); }
+.pd-name-mask { display: inline-block; width: 3.5em; height: 1em; vertical-align: -0.12em; background: #000; border-radius: 2px; }
+.pd-archive-hint { font-size: 11px; color: var(--pd-soft); }
 .pd-archive-body { white-space: pre-wrap; font-size: 12px; line-height: 1.62; color: var(--pd-ink); }
 .pd-iv-addr-box { display: flex; flex-direction: column; gap: 8px; padding: 10px 11px; border-radius: 12px; background: #fdf7f9; border: 1px solid var(--pd-line); }
 .pd-iv-preview { font-size: 12px; color: var(--pd-mid); display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap; }

@@ -5,7 +5,6 @@
   const P = () => window.LPGardenPrompts;
   const M = () => window.LPMomoUtils;
   const L = () => window.LPGardenStoryListener;
-  const STU = () => window.LPMomoStudio;
 
   const chatUi = {
     showFilter: false,
@@ -126,7 +125,7 @@
             (isDead ? '<button type="button" class="gt-mini-btn is-accent" data-revive="' + esc(it.name) + '">确认存活</button>' : '') +
             '<button type="button" class="gt-mini-btn" data-pin="' + it.kind + ':' + esc(it.id) + '">' + (it.pinned ? '取消置顶' : '置顶') + '</button>' +
             '<button type="button" class="gt-mini-btn is-danger" data-del="' + it.kind + ':' + esc(it.id) + '">删除</button></div>'
-          : (it.kind === 'contact' ? '<button type="button" class="gt-mini-btn" data-to-stu="' + esc(it.id) + '" title="加入 Garden 剧场候选栏">▶ 剧场</button>' : '')) +
+          : '') +
         '</div>' +
         (showAvStrip ? ('<div class="gt-avatar-strip">' +
           it.avatars.map((src, ai) => '<img class="gt-av-opt' + (src === it.avatar ? ' is-cur' : '') + '" src="' + esc(src) + '" data-setav="' + esc(it.id) + ':' + ai + '" alt="">').join('') +
@@ -207,18 +206,6 @@
         } catch (err) { app.showToast(err.message || '头像添加失败'); }
       };
     });
-    el.querySelectorAll('[data-to-stu]').forEach((b) => {
-      b.onclick = async (e) => {
-        e.stopPropagation();
-        const tid = b.getAttribute('data-to-stu');
-        L().addContactToStudio(app.store, tid);
-        const prof = st.profiles[tid] || st.friends.find((f) => f.terminalId === tid);
-        if (prof) STU().selectCandidate({ id: tid, name: prof.nickname || prof.realName || tid, avatar: S().getActiveAvatar(prof) });
-        await app.store.saveAll();
-        app.openTab('studio');
-      };
-    });
-
     el.querySelectorAll('.gt-row[data-id]').forEach((row) => {
       row.onclick = (e) => {
         if (app.editMode || e.target.closest('button') || e.target.closest('[data-avpick]')) return;
@@ -250,7 +237,7 @@
           st.pinnedGroups = st.pinnedGroups.filter((g) => g !== id);
           await app.store.removeGroupStorage(id);
           if (grp) {
-            try { await app.bridge.request('worldbook:deleteGardenChat', { contactName: grp.groupName, chatId: app.store.getRawChatId(), isGroup: true }); } catch (_) {}
+            try { await app.bridge.request('worldbook:deleteGardenChat', { terminalId: id, contactName: grp.groupName, chatId: app.store.getRawChatId(), isGroup: true }); } catch (_) {}
           }
         } else {
           const prof = st.profiles[id] || st.friends.find((f) => f.terminalId === id);
@@ -258,7 +245,7 @@
           st.friends = st.friends.filter((f) => f.terminalId !== id);
           st.pinnedContacts = st.pinnedContacts.filter((c) => c !== id);
           await app.store.removeChatStorage(id);
-          try { await app.bridge.request('worldbook:deleteGardenChat', { contactName: cname, chatId: app.store.getRawChatId() }); } catch (_) {}
+          try { await app.bridge.request('worldbook:deleteGardenChat', { terminalId: id, contactName: cname, chatId: app.store.getRawChatId() }); } catch (_) {}
         }
         await app.store.saveAll();
         app.showToast('已从联络列表移除');
@@ -271,7 +258,6 @@
     smile: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><line x1="9" y1="9.5" x2="9.01" y2="9.5"/><line x1="15" y1="9.5" x2="15.01" y2="9.5"/></svg>',
     image: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16l5-5 4 4 3.5-3.5L21 17"/><circle cx="9" cy="9" r="1.3"/></svg>',
     back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
-    theatre: '<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
     search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
     expand: '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>',
     compress: '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>',
@@ -535,7 +521,6 @@
       '<div class="gc-more-list">' +
       '<button type="button" class="gc-more-item" id="pc-prof">人物档案</button>' +
       '<button type="button" class="gc-more-item" id="pc-srch">搜索聊天记录</button>' +
-      '<button type="button" class="gc-more-item" id="pc-stu">载入 Garden 剧场</button>' +
       '<hr class="gc-more-sep">' +
       renderSyncMetaHtml(st, chatKey) +
       '<button type="button" class="gc-more-item" id="pc-regen">重生成最新回复</button>' +
@@ -578,13 +563,6 @@
       app.rerender();
     };
     el.querySelector('#pc-prof').onclick = () => app.openSubView('profile:' + tid);
-    el.querySelector('#pc-stu').onclick = () => {
-      const talks = msgs.map((m) => ({ type: m.sender === 'user' ? 1 : 0, Name: m.sender === 'user' ? '玩家' : cname, Avatar: m.sender === 'user' ? '' : cav, content: m.content }));
-      STU().importMessagesToStudio(app, talks, [{ id: tid, name: cname, avatar: cav }]);
-      STU().selectCandidate({ id: tid, name: cname, avatar: cav });
-      app.showToast('已将私聊载入 Garden 剧场');
-      app.openTab('studio');
-    };
     el.querySelector('#pc-png').onclick = async () => {
       if (!msgs.length) { app.showToast('没有可导出的记录'); return; }
       const talks = msgs.map((m) => ({ type: m.sender === 'user' ? 1 : 0, Name: m.sender === 'user' ? '玩家' : cname, Avatar: m.sender === 'user' ? '' : cav, flag: 2, content: m.content }));
@@ -605,7 +583,7 @@
     };
     el.querySelector('#pc-clr').onclick = async () => {
       await app.store.clearChat(tid);
-      try { await app.bridge.request('worldbook:deleteGardenChat', { contactName: cname, chatId: app.store.getRawChatId() }); } catch (_) {}
+      try { await app.bridge.request('worldbook:deleteGardenChat', { terminalId: tid, contactName: cname, chatId: app.store.getRawChatId() }); } catch (_) {}
       chatUi.lastError = null;
       app.showToast('已清空聊天记录');
       app.rerender();
@@ -667,22 +645,23 @@
           } catch (_) {}
         }
         const hist = await app.store.loadChat(tid, originCid);
+        const anchor = hist.at(-1);
         const pref = st.desk && st.desk.prefs ? st.desk.prefs[chatKey] : null;
         const cOpts = P().buildApiOptions ? P().buildApiOptions(gCtx, { maxTokens: 800, temperature: 0.85, tier: 'light' }) : { maxTokens: 800, temperature: 0.85, tier: 'light' };
         const res = await app.bridge.request('api:call', { messages: P().buildChatPrompt(gCtx, fullProf, hist, promptMsgText, pref), options: cOpts });
-        const lines = String((res && res.text) || '').trim().split('\n').map((l) => l.trim()).filter((l) => l && !/^[-—─━=*~_]{2,}$/.test(l));
-        const replies = lines.length ? lines : ['（对方沉默了一会儿）'];
-        for (const line of replies) {
+        const turn = P().parseChatTurn(res?.text, hist);
+        const boundary = { anchor, memory: turn.memory };
+        for (const line of turn.lines) {
           const typ = document.getElementById('pc-typing');
           if (typ) typ.classList.add('is-show');
           await S().sleep(app.store.getDelayMs(line, false));
-          await app.store.appendChat(tid, 'contact', line, gCtx && gCtx.worldTime, originCid);
+          await app.store.appendChat(tid, 'contact', line, gCtx && gCtx.worldTime, originCid, null, boundary);
           if (app.isViewing(chatKey, originCid)) app.rerender();
         }
-        app.store.scheduleSync(tid, cname, originRawCid);
       } catch (err) {
         chatUi.lastError = { key: chatKey, message: '回复失败：' + ((err && err.message) || '接口错误'), retryText: promptMsgText };
       } finally {
+        app.store.scheduleSync(tid, cname, originRawCid);
         app.busy = false;
         if (app.isViewing(chatKey, originCid)) app.rerender();
       }
@@ -707,9 +686,9 @@
       const gCtx = await app.ensureGardenContext(true);
       try {
         await app.store.appendChat(tid, 'user', src, gCtx && gCtx.worldTime, originCid, media);
+        app.store.scheduleSync(tid, cname, originRawCid);
       } catch (err) { app.showToast(err.message || '图片保存失败'); return; }
       if (!shouldReplyByActiveHours(gCtx)) {
-        app.store.scheduleSync(tid, cname, originRawCid);
         app.rerender();
         return;
       }
@@ -748,10 +727,10 @@
       const gCtx = await app.ensureGardenContext(true);
       try {
         await app.store.appendChat(tid, 'user', text, gCtx && gCtx.worldTime, originCid);
+        app.store.scheduleSync(tid, cname, originRawCid);
       } catch (err) { app.showToast(err.message || '消息保存失败'); return; }
       if (app.store.getState() === st) window.GardenContacts.clearDraft(app, chatKey);
       if (!shouldReplyByActiveHours(gCtx)) {
-        app.store.scheduleSync(tid, cname, originRawCid);
         app.rerender();
         return;
       }
@@ -785,7 +764,6 @@
       '<div class="gc-more-list">' +
       '<button type="button" class="gc-more-item" id="gc-cfg">群聊设置</button>' +
       '<button type="button" class="gc-more-item" id="gc-srch">搜索群聊记录</button>' +
-      '<button type="button" class="gc-more-item" id="gc-stu">载入 Garden 剧场</button>' +
       '<hr class="gc-more-sep">' +
       renderSyncMetaHtml(st, chatKey) +
       '<button type="button" class="gc-more-item" id="gc-regen">重生成最新回复</button>' +
@@ -835,15 +813,6 @@
         content: m.content
       };
     });
-    el.querySelector('#gc-stu').onclick = () => {
-      const cands = grp.members.map((mid) => {
-        const mp = st.profiles[mid] || st.friends.find((f) => f.terminalId === mid) || { terminalId: mid, nickname: mid };
-        return { id: mid, name: mp.nickname || mp.realName || mid, avatar: S().getActiveAvatar(mp) };
-      });
-      STU().importMessagesToStudio(app, buildGroupTalks(), cands);
-      app.showToast('已将群聊载入 Garden 剧场');
-      app.openTab('studio');
-    };
     el.querySelector('#gc-sync').onclick = async () => {
       try {
         const r = await app.store.syncChatToWorldbook(gid, grp.groupName, app.store.getRawChatId(), true);
@@ -857,7 +826,7 @@
     };
     el.querySelector('#gc-clr').onclick = async () => {
       await app.store.clearGroupChat(gid);
-      try { await app.bridge.request('worldbook:deleteGardenChat', { contactName: grp.groupName, chatId: app.store.getRawChatId(), isGroup: true }); } catch (_) {}
+      try { await app.bridge.request('worldbook:deleteGardenChat', { terminalId: gid, contactName: grp.groupName, chatId: app.store.getRawChatId(), isGroup: true }); } catch (_) {}
       chatUi.lastError = null;
       app.showToast('已清空群聊记录');
       app.rerender();
@@ -917,22 +886,24 @@
         const gCtx = await app.ensureGardenContext(true, { terminalPart: 'group' });
         const members = grp.members.map((id) => st.profiles[id] || st.friends.find((f) => f.terminalId === id) || { terminalId: id, nickname: id });
         const hist = await app.store.loadGroupChat(gid, originCid);
+        const anchor = hist.at(-1);
         const gOpts = P().buildApiOptions ? P().buildApiOptions(gCtx, { maxTokens: 1200, temperature: 0.85, tier: 'light' }) : { maxTokens: 1200, temperature: 0.85, tier: 'light' };
         const res = await app.bridge.request('api:call', { messages: P().buildGroupChatPrompt(gCtx, grp, members, hist, promptMsgText), options: gOpts });
-        const rawLines = String((res && res.text) || '').trim().split('\n').filter((l) => l.trim());
-        for (const rl of rawLines) {
-          const parsed = P().parseGroupReplyLine(rl, members);
-          if (!parsed) continue;
+        const turn = P().parseChatTurn(res?.text, hist);
+        const boundary = { anchor, memory: turn.memory };
+        const replies = turn.lines.map(line => P().parseGroupReplyLine(line, members)).filter(Boolean);
+        if (!replies.length) throw Error('没有有效的群成员回复');
+        for (const parsed of replies) {
           const typ = document.getElementById('gc-typing');
           if (typ) typ.classList.add('is-show');
           await S().sleep(app.store.getDelayMs(parsed.content, true));
-          await app.store.appendGroupChat(gid, parsed.sender, parsed.content, parsed.senderLabel, gCtx && gCtx.worldTime, originCid);
+          await app.store.appendGroupChat(gid, parsed.sender, parsed.content, parsed.senderLabel, gCtx && gCtx.worldTime, originCid, null, boundary);
           if (app.isViewing(chatKey, originCid)) app.rerender();
         }
-        app.store.scheduleGroupSync(gid, grp.groupName, originRawCid);
       } catch (err) {
         chatUi.lastError = { key: chatKey, message: '群消息回复失败：' + ((err && err.message) || '接口错误'), retryText: promptMsgText };
       } finally {
+        app.store.scheduleGroupSync(gid, grp.groupName, originRawCid);
         app.busy = false;
         if (app.isViewing(chatKey, originCid)) app.rerender();
       }
@@ -945,6 +916,7 @@
       const gCtx = await app.ensureGardenContext(true);
       try {
         await app.store.appendGroupChat(gid, 'user', src, '我', gCtx && gCtx.worldTime, originCid, media);
+        app.store.scheduleGroupSync(gid, grp.groupName, originRawCid);
       } catch (err) { app.showToast(err.message || '图片保存失败'); return; }
       const desc = S().formatMediaText({ content: src, media });
       await requestGroupReply(desc, originCid, originRawCid);
@@ -981,6 +953,7 @@
       const gCtx = await app.ensureGardenContext(true);
       try {
         await app.store.appendGroupChat(gid, 'user', text, '我', gCtx && gCtx.worldTime, originCid);
+        app.store.scheduleGroupSync(gid, grp.groupName, originRawCid);
       } catch (err) { app.showToast(err.message || '群消息保存失败'); return; }
       if (app.store.getState() === st) window.GardenContacts.clearDraft(app, chatKey);
       await requestGroupReply(text, originCid, originRawCid);
@@ -1027,7 +1000,7 @@
       st.groups = st.groups.filter((g) => g.groupId !== gid);
       st.pinnedGroups = st.pinnedGroups.filter((g) => g !== gid);
       await app.store.removeGroupStorage(gid);
-      try { await app.bridge.request('worldbook:deleteGardenChat', { contactName: grp.groupName, chatId: app.store.getRawChatId(), isGroup: true }); } catch (_) {}
+      try { await app.bridge.request('worldbook:deleteGardenChat', { terminalId: gid, contactName: grp.groupName, chatId: app.store.getRawChatId(), isGroup: true }); } catch (_) {}
       await app.store.saveAll();
       app.showToast('群聊已删除');
       app.openSubView(null);

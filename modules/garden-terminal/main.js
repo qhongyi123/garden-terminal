@@ -159,10 +159,9 @@
       activeSubView = viewKey;
       app.rerender();
     },
-    openTab(tabId, options) {
-      if (['contacts', 'studio', 'discover', 'moments', 'me'].includes(tabId)) {
+    openTab(tabId) {
+      if (['contacts', 'discover', 'moments', 'me'].includes(tabId)) {
         activeSubTab = tabId;
-        if (tabId === 'studio') app.theatre = options?.favorites ? {tab:'library',star:true,id:null} : {tab:'editor'};
         activeSubView = null;
         app.rerender();
       }
@@ -183,13 +182,6 @@
       const box = currentBody.querySelector('#gt-contact-search');
       if (box) { e.preventDefault(); box.focus(); }
       return;
-    }
-    if (activeSubTab === 'studio' && app.theatre?.tab === 'editor' && !activeSubView && !isTyping && (e.ctrlKey || e.metaKey)) {
-      if (e.key === 'z' && !e.shiftKey) {
-        if (window.LPMomoStudio && window.LPMomoStudio.undo(app)) e.preventDefault();
-      } else if ((e.key === 'Z' && e.shiftKey) || (e.key === 'z' && e.shiftKey) || e.key === 'y') {
-        if (window.LPMomoStudio && window.LPMomoStudio.redo(app)) e.preventDefault();
-      }
     }
   }
 
@@ -222,7 +214,6 @@
 
   const NAV_ICONS = {
     contacts: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>',
-    studio: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 4v16M17 4v16M3 9h4m10 0h4M3 15h4m10 0h4M10 9.5l5 2.5-5 2.5z"/></svg>',
     discover: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5"/></svg>',
     moments: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c2 2.5 2 5.5 0 8-2-2.5-2-5.5 0-8Zm0 10c2 2.5 2 5.5 0 8-2-2.5-2-5.5 0-8ZM3 12c2.5-2 5.5-2 8 0-2.5 2-5.5 2-8 0Zm10 0c2.5-2 5.5-2 8 0-2.5 2-5.5 2-8 0Z"/><circle cx="12" cy="12" r="1.8"/></svg>',
     me: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5a7 7 0 0 1 14 0"/></svg>'
@@ -250,7 +241,6 @@
     const alertCount = getContactsAlertCount();
     const tabs = [
       { id: 'contacts', icon: NAV_ICONS.contacts, label: '联络', badge: alertCount },
-      { id: 'studio', icon: NAV_ICONS.studio, label: '剧场', badge: 0 },
       { id: 'discover', icon: NAV_ICONS.discover, label: '发现', badge: 0 },
       { id: 'moments', icon: NAV_ICONS.moments, label: '更多', badge: 0 },
       { id: 'me', icon: NAV_ICONS.me, label: '我的', badge: 0 }
@@ -282,7 +272,6 @@
     bindSpoilerDelegation(host);
     host.querySelectorAll('[data-gt-tab]').forEach((btn) => {
       btn.onclick = () => {
-        if (activeSubTab === 'studio') window.LPMomoStudio.stopPlayback(null);
         activeSubTab = btn.getAttribute('data-gt-tab');
         activeSubView = null;
         app.editMode = false;
@@ -308,8 +297,6 @@
       window.LPGardenChat.renderGroupSettings(viewEl, app, activeSubView.slice(10));
     } else if (activeSubView && activeSubView.startsWith('profile:')) {
       window.LPGardenSocial.renderProfileView(viewEl, app, activeSubView.slice(8));
-    } else if (activeSubTab === 'studio') {
-      window.GardenTheatre.render(viewEl, app);
     } else if (activeSubTab === 'discover') {
       window.LPGardenSocial.renderDiscoverView(viewEl, app);
     } else if (activeSubTab === 'moments') {
@@ -333,7 +320,6 @@
     const targetChatId = (hudCtx && hudCtx.snapshot && hudCtx.snapshot.chatId) || loadedChatId || 'default';
     if (loadedChatId !== targetChatId) {
       loadedChatId = targetChatId;
-      app.theatre = null;
       app.ready = false;
       store = window.LPGardenStore.createStore(app.bridge);
       app.store = store;
@@ -355,10 +341,8 @@
     currentBody = bodyEl;
     bindKeys();
     await ensureStoreLoaded(hudCtx);
-    if (initialSubTab && ['contacts', 'studio', 'discover', 'moments', 'me'].includes(initialSubTab)) {
-      if (activeSubTab === 'studio') window.LPMomoStudio.stopPlayback(null);
+    if (initialSubTab && ['contacts', 'discover', 'moments', 'me'].includes(initialSubTab)) {
       if (initialSubTab === 'contacts') app.contactUI = null;
-      if (initialSubTab === 'studio') app.theatre = null;
       activeSubTab = initialSubTab;
       activeSubView = null;
     }
@@ -413,7 +397,7 @@
       supportsExpand: true,
       wheel: { id: 'gt:open', name: '花园终端\nTerminal', icon: 'contacts', order: 40, highlight: true },
       getMeta(sub) {
-        const codes = { contacts: 'GTR-01', discover: 'GTR-02', moments: 'GTR-03', me: 'GTR-04', studio: 'GTR-05' };
+        const codes = { contacts: 'GTR-01', discover: 'GTR-02', moments: 'GTR-03', me: 'GTR-04' };
         return { kicker: 'GHUD / TERMINAL', title: 'GARDEN TERMINAL', code: codes[sub] || 'GTR-01' };
       },
       async init(ctx) {
@@ -423,7 +407,6 @@
       onLeave() {
         isOpen = false;
         unbindKeys();
-        if (window.LPMomoStudio) window.LPMomoStudio.stopPlayback(null);
         setExpanded(false);
         removePortal();
       },
@@ -431,7 +414,6 @@
       destroy() {
         isOpen = false;
         unbindKeys();
-        if (window.LPMomoStudio) window.LPMomoStudio.stopPlayback(null);
         setExpanded(false);
         removePortal();
       }

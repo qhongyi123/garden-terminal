@@ -43,13 +43,13 @@
     },
     {
       id: 'garden-terminal', group: '社交 APP', name: '花园终端', icon: '💬',
-      file: 'web-hud/modules/garden-terminal/chat.js + studio.js + social.js',
+      file: 'web-hud/modules/garden-terminal/chat.js + social.js',
       items: [
         { id: 'gt-quiet', kind: 'app', trigger: '目标角色当前不在活跃时段（70% 衰减触发）', title: 'APP 提示', text: '<角色名> 当前不在活跃时间（<活跃时段>），暂时未回复', via: 'ctx.showToast' },
         { id: 'gt-wb', kind: 'app', trigger: '私聊/群聊手动或自动归档至当前聊天世界书', title: 'APP 提示', text: '已归档至世界书 ｜ 群聊已归档至世界书 ｜ 暂无聊天记录可归档', via: 'ctx.showToast' },
         { id: 'gt-img', kind: 'app', trigger: '发送表情/图片未填内容与含义时拦截', title: 'APP 提示', text: '请同时填写「图片内容」与「图片含义」', via: 'ctx.showToast' },
         { id: 'gt-vital', kind: 'app', trigger: '确认正文人物存活并加入免误杀白名单 / 恢复存活', title: 'APP 提示', text: 'LISTENER // 已确认存活并加入免误杀白名单：<角色名> ｜ 已恢复存活状态：<角色名>', via: 'ctx.showToast' },
-        { id: 'gt-act', kind: 'app', trigger: '建群、移除联络、载入剧场、导出长图、AI 接续回复或报错', title: 'APP 提示 / 系统报错', text: '群聊已创建 ｜ 已导出长图 PNG ｜ <角色名> 已接续回复 ｜ AI 回复失败：<原因>', via: 'ctx.showToast' }
+        { id: 'gt-act', kind: 'app', trigger: '建群、移除联络、导出长图、AI 接续回复或报错', title: 'APP 提示 / 系统报错', text: '群聊已创建 ｜ 已导出长图 PNG ｜ <角色名> 已接续回复 ｜ AI 回复失败：<原因>', via: 'ctx.showToast' }
       ]
     },
     {

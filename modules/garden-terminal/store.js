@@ -396,27 +396,45 @@
       await writeJson(makeKey(chatId, 'story_listener'), state.storyListener);
     }
 
+    // A boundary belongs to the first user message of the next topic.
+    async function restoreConversation(id, cid, isGroup) {
+      if (cid !== chatId) return [];
+      try {
+        const data = await bridge.request('worldbook:readGardenChat', { terminalId: id, chatId: rawChatId, isGroup });
+        if (!Array.isArray(data?.messages)) return [];
+        for (const { end, summary } of data.memories || []) {
+          if (data.messages[end]?.sender === 'user') data.messages[end].topicMemory = summary;
+        }
+        return data.messages;
+      } catch (_) { return []; }
+    }
+
     async function loadChat(tid, cidOverride) {
       const cid = sanitizeChatId(cidOverride || chatId);
       const ck = cid + '::' + tid;
       if (chatCache[ck]) return chatCache[ck];
-      const list = await readJson(makeKey(cid, 'chat_' + tid), []);
-      chatCache[ck] = Array.isArray(list) ? list : [];
+      const list = await readJson(makeKey(cid, 'chat_' + tid), null) ?? await restoreConversation(tid, cid, false);
+      chatCache[ck] ??= Array.isArray(list) ? list : [];
       return chatCache[ck];
     }
 
-    async function appendChat(tid, sender, content, gameTime, cidOverride, media) {
+    async function appendChat(tid, sender, content, gameTime, cidOverride, media, boundary) {
       const cid = sanitizeChatId(cidOverride || chatId);
       const list = await loadChat(tid, cid);
       const item = { at: Date.now(), sender, content: String(content || ''), time: new Date().toLocaleTimeString('zh-CN', { hour12: false }), gameTime: gameTime || null };
       if (media && typeof media === 'object') {
         item.media = { kind: media.kind || 'image', caption: String(media.caption || '').trim(), meaning: String(media.meaning || '').trim() };
       }
+      const anchor = list.at(-1);
+      if (boundary?.memory && anchor && anchor === boundary.anchor && anchor.sender === 'user' && !anchor.topicMemory) {
+        anchor.topicMemory = boundary.memory;
+      }
       list.push(item);
       try {
         await writeJson(makeKey(cid, 'chat_' + tid), list);
       } catch (err) {
         list.pop();
+        if (boundary?.memory && anchor === boundary.anchor) delete anchor.topicMemory;
         throw err;
       }
       return list;
@@ -430,6 +448,7 @@
 
     async function removeChatStorage(tid, cidOverride) {
       const cid = sanitizeChatId(cidOverride || chatId);
+      clearTimeout(syncTimers[cid + '::chat::' + tid]);
       delete chatCache[cid + '::' + tid];
       try { await bridge.request('storage:remove', { key: makeKey(cid, 'chat_' + tid) }); } catch (_) {}
     }
@@ -438,6 +457,7 @@
       const cid = sanitizeChatId(cidOverride || chatId);
       const list = await loadChat(tid, cid);
       if (idx >= 0 && idx < list.length) {
+        for (const m of list.slice(idx)) delete m.topicMemory;
         list[idx].content = String(newContent || '');
         await writeJson(makeKey(cid, 'chat_' + tid), list);
       }
@@ -448,6 +468,7 @@
       const cid = sanitizeChatId(cidOverride || chatId);
       const list = await loadChat(tid, cid);
       if (idx >= 0 && idx < list.length) {
+        for (const m of list.slice(idx)) delete m.topicMemory;
         list.splice(idx, 1);
         await writeJson(makeKey(cid, 'chat_' + tid), list);
       }
@@ -458,23 +479,28 @@
       const cid = sanitizeChatId(cidOverride || chatId);
       const ck = cid + '::' + gid;
       if (groupChatCache[ck]) return groupChatCache[ck];
-      const list = await readJson(makeKey(cid, 'group_' + gid), []);
-      groupChatCache[ck] = Array.isArray(list) ? list : [];
+      const list = await readJson(makeKey(cid, 'group_' + gid), null) ?? await restoreConversation(gid, cid, true);
+      groupChatCache[ck] ??= Array.isArray(list) ? list : [];
       return groupChatCache[ck];
     }
 
-    async function appendGroupChat(gid, sender, content, senderLabel, gameTime, cidOverride, media) {
+    async function appendGroupChat(gid, sender, content, senderLabel, gameTime, cidOverride, media, boundary) {
       const cid = sanitizeChatId(cidOverride || chatId);
       const list = await loadGroupChat(gid, cid);
       const item = { at: Date.now(), sender, senderLabel: senderLabel || sender, content: String(content || ''), time: new Date().toLocaleTimeString('zh-CN', { hour12: false }), gameTime: gameTime || null };
       if (media && typeof media === 'object') {
         item.media = { kind: media.kind || 'image', caption: String(media.caption || '').trim(), meaning: String(media.meaning || '').trim() };
       }
+      const anchor = list.at(-1);
+      if (boundary?.memory && anchor && anchor === boundary.anchor && anchor.sender === 'user' && !anchor.topicMemory) {
+        anchor.topicMemory = boundary.memory;
+      }
       list.push(item);
       try {
         await writeJson(makeKey(cid, 'group_' + gid), list);
       } catch (err) {
         list.pop();
+        if (boundary?.memory && anchor === boundary.anchor) delete anchor.topicMemory;
         throw err;
       }
       return list;
@@ -488,6 +514,7 @@
 
     async function removeGroupStorage(gid, cidOverride) {
       const cid = sanitizeChatId(cidOverride || chatId);
+      clearTimeout(syncTimers[cid + '::group::' + gid]);
       delete groupChatCache[cid + '::' + gid];
       try { await bridge.request('storage:remove', { key: makeKey(cid, 'group_' + gid) }); } catch (_) {}
     }
@@ -496,6 +523,7 @@
       const cid = sanitizeChatId(cidOverride || chatId);
       const list = await loadGroupChat(gid, cid);
       if (idx >= 0 && idx < list.length) {
+        for (const m of list.slice(idx)) delete m.topicMemory;
         list[idx].content = String(newContent || '');
         await writeJson(makeKey(cid, 'group_' + gid), list);
       }
@@ -506,6 +534,7 @@
       const cid = sanitizeChatId(cidOverride || chatId);
       const list = await loadGroupChat(gid, cid);
       if (idx >= 0 && idx < list.length) {
+        for (const m of list.slice(idx)) delete m.topicMemory;
         list.splice(idx, 1);
         await writeJson(makeKey(cid, 'group_' + gid), list);
       }
@@ -516,11 +545,11 @@
       const cid = sanitizeChatId(cidOverride || chatId);
       const hostCid = (!cidOverride || cid === chatId) ? rawChatId : cidOverride;
       const msgs = isGroup ? await loadGroupChat(tid, cid) : await loadChat(tid, cid);
-      if (!msgs.length) return { ok: false, empty: true };
+      if (!msgs.length) return bridge.request('worldbook:deleteGardenChat', { terminalId: tid, contactName, chatId: hostCid, isGroup });
       const res = await bridge.request('worldbook:syncGardenChat', {
         contactName,
         terminalId: tid,
-        messages: msgs,
+        messages: msgs.map(m => ({ ...m, content: formatMediaText(m), media: undefined })),
         chatId: hostCid,
         isGroup: Boolean(isGroup)
       });
@@ -539,7 +568,6 @@
     }
 
     function scheduleSync(tid, contactName, cidOverride) {
-      if (!state.syncConfig.instantSyncEnabled) return;
       const cid = sanitizeChatId(cidOverride || chatId);
       const tk = cid + '::chat::' + tid;
       clearTimeout(syncTimers[tk]);
@@ -550,7 +578,6 @@
     }
 
     function scheduleGroupSync(gid, groupName, cidOverride) {
-      if (!state.syncConfig.instantSyncEnabled) return;
       const cid = sanitizeChatId(cidOverride || chatId);
       const tk = cid + '::group::' + gid;
       clearTimeout(syncTimers[tk]);

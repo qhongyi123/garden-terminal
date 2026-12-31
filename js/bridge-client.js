@@ -754,6 +754,7 @@
           emit('chat-context-changed', { chatId: info.cid });
           return { ok: true, chatId: info.cid, removedCount: removed, summary: summarizeChat(info.cid) };
         }
+        if (method === 'worldbook:readGardenChat') return { ok: true, messages: [], memories: [] };
         if (method === 'worldbook:syncGardenChat' || method === 'worldbook:deleteGardenChat' || method === 'worldbook:clearGardenChats') {
           return { ok: true, worldbookName: '预览世界书(离线)' };
         }

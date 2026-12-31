@@ -1157,6 +1157,10 @@
       const devOn = isDeveloperModeEnabled();
       const isRemote = sourceState.mode !== 'local';
       body.innerHTML = [
+        '<div class="ef-bar-row" data-tag="SET-00">' +
+          '<span class="ef-bar-lbl">圣母小助手</span>' +
+          '<button type="button" class="ef-act-btn" id="v-replay-tour">重看新手引导</button>' +
+        '</div>',
         '<div class="ef-bar-row" data-tag="SET-01">' +
           '<span class="ef-bar-lbl">点按空白退出</span>' +
           '<div class="ef-toggle">' +
@@ -1205,6 +1209,7 @@
         '</div>'
       ].join('');
 
+      document.getElementById('v-replay-tour').onclick = () => ctx.replayTour?.();
       const onBtn = document.getElementById('v-bg-exit-on');
       const offBtn = document.getElementById('v-bg-exit-off');
       if (onBtn) {

@@ -358,21 +358,28 @@
         const inShort = state.shortlistIds.includes(p.id);
         const bPhotos = Array.isArray(p.bodyPhotos) ? p.bodyPhotos : [];
         const isRev = Boolean(p.revealed || (chat && chat.revealed));
-        let archivePreview = String(p.characterProfile || '').trim();
-        if (archivePreview && !isRev && p.realName && p.realName !== (p.nickname || p.alias)) {
-          archivePreview = archivePreview.split(p.realName).join('未透真名');
-        }
+        const archive = String(p.characterProfile || '').trim();
+        const names = [p.realName, p.characterMeta?.realName,
+          archive.match(/<([^<>\r\n]+)_档案>/)?.[1],
+          archive.match(/(?:姓名|真名|实名)[：:]\s*([^｜|，,；;\r\n]+)/)?.[1]]
+          .map(name => String(name || '').trim()).filter(Boolean)
+          .sort((a, b) => b.length - a.length);
+        const detailText = value => isRev ? esc(value) : names.reduce(
+          (parts, name) => parts.flatMap(part => part.split(name)), [String(value ?? '')]
+        ).map(esc).join('<span class="pd-name-mask" role="img" aria-label="真名已隐藏"></span>');
+        const archivePreview = detailText(archive);
+        const avatarName = !isRev && names.some(name => nm?.includes(name)) ? '花' : nm;
         return '<div class="pd-modal-bg" data-pd="modal:close"><div class="pd-modal" data-pd="noop">' +
           '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><strong style="font-size:15px;color:var(--pd-rose-deep)">人物档案详情</strong><button type="button" class="pd-pill-btn" data-pd="modal:close">关闭</button></div>' +
-          '<div class="pd-sensory-hdr"><img class="pd-av" src="' + esc(D().makeAvatar(nm)) + '" alt=""><div class="pd-sensory-id"><div class="pd-sensory-name"><strong>' + esc(nm) + '</strong><span class="pd-badge ' + typeCls(sexType) + '">' + esc(sexType) + '</span></div>' + (isRev && p.realName ? '<div class="pd-sensory-sub">实名：' + esc(p.realName) + '</div>' : '') + '</div></div>' +
-          '<div class="pd-sensory-box"><div class="pd-sensory-kv"><span>外形</span><p>' + esc(p.appearance || '暂无外形描述') + '</p></div></div>' +
+          '<div class="pd-sensory-hdr"><img class="pd-av" src="' + esc(D().makeAvatar(avatarName)) + '" alt=""><div class="pd-sensory-id"><div class="pd-sensory-name"><strong>' + detailText(nm) + '</strong><span class="pd-badge ' + typeCls(sexType) + '">' + esc(sexType) + '</span></div>' + (isRev && p.realName ? '<div class="pd-sensory-sub">实名：' + esc(p.realName) + '</div>' : '') + '</div></div>' +
+          '<div class="pd-sensory-box"><div class="pd-sensory-kv"><span>外形</span><p>' + detailText(p.appearance || '暂无外形描述') + '</p></div></div>' +
           (bPhotos.length
-            ? '<div class="pd-bphoto-list">' + bPhotos.map((bp) => '<div class="pd-bphoto-item"><span>' + esc(bp.part) + '</span><p>' + esc(bp.description) + '</p></div>').join('') + '</div>'
+            ? '<div class="pd-bphoto-list">' + bPhotos.map((bp) => '<div class="pd-bphoto-item"><span>' + detailText(bp.part) + '</span><p>' + detailText(bp.description) + '</p></div>').join('') + '</div>'
             : '') +
-          '<p style="font-size:13px;line-height:1.6;color:var(--pd-ink)">“' + esc(p.personalRequest || p.quote || '') + '”</p>' +
-          ((p.tags && p.tags.length) ? '<div class="pd-tag-row">' + p.tags.map((t) => '<span class="pd-badge">' + esc(t) + '</span>').join('') + '</div>' : '') +
+          '<p style="font-size:13px;line-height:1.6;color:var(--pd-ink)">“' + detailText(p.personalRequest || p.quote || '') + '”</p>' +
+          ((p.tags && p.tags.length) ? '<div class="pd-tag-row">' + p.tags.map((t) => '<span class="pd-badge">' + detailText(t) + '</span>').join('') + '</div>' : '') +
           (archivePreview
-            ? '<div class="pd-archive-box"><div class="pd-archive-hd"><strong>独立人物档案</strong>' + (!isRev ? '<small>互透真名后解锁实名</small>' : '') + '</div><div class="pd-archive-body">' + esc(archivePreview) + '</div></div>'
+            ? '<div class="pd-archive-box">' + (!isRev ? '<small class="pd-archive-hint">互透真名后解锁实名</small>' : '') + '<div class="pd-archive-body">' + archivePreview + '</div></div>'
             : '') +
           '<div style="display:flex;justify-content:flex-end;gap:7px;flex-wrap:wrap">' +
             '<button type="button" class="pd-pill-btn' + (inShort ? ' is-on' : '') + '" data-pd="' + (inShort ? 'shortlist:rm:' : 'shortlist:add:') + esc(p.id) + '">' + ico('heart') + '<span>' + (inShort ? '已在备选栏' : '收入备选栏') + '</span></button>' +

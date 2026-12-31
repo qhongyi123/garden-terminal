@@ -32,7 +32,7 @@
     const el=document.createElement('section');
     el.className='eg-quick-menu';
     const items=app.id==='garden-terminal'
-      ? [['open','打开 APP'],['contacts','联络'],['studio','剧场']]
+      ? [['open','打开 APP'],['contacts','联络']]
       : [['open','打开 APP'],['pin','置顶打开'],['fold','折叠打开']];
     el.innerHTML='<strong>'+esc(app.fullName)+'</strong>'+items.map(([id,text],i)=>
       '<button type="button" data-quick="'+id+'"><span>'+text+'</span><small>'+(i?'0'+i:'↗')+'</small></button>').join('');
@@ -50,7 +50,7 @@
       const action=ev.target.closest('[data-quick]')?.dataset.quick;
       if(!action)return;
       dismissMenu();
-      const sub=action==='contacts'||action==='studio'?action:null;
+      const sub=action==='contacts'?action:null;
       const previous=openWindows.get(app.id);
       if(!previous)toggleFloatApp(sub?{...app,route:'gt:'+sub}:app,host,currentCtx);
       const rec=openWindows.get(app.id);

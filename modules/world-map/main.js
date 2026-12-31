@@ -234,6 +234,12 @@
     focusWorldPoint(d.worldCenter.x, d.worldCenter.y, z, animate);
   }
 
+  function overview(map) {
+    const w = canvasEl?.clientWidth || 960;
+    const h = canvasEl?.clientHeight || 600;
+    return getPainterApi().fitRegionViewport(map, w, h);
+  }
+
   function focusRegionPoint(rx, ry, zoom, animate) {
     const reg = getActiveRegion();
     const P = getPainterApi();
@@ -294,7 +300,7 @@
     state.regionCardOpen = false;
     state.hoverText = '';
     state.hoverPos = null;
-    const def = reg.defaultViewport || { centerX: 0.5, centerY: 0.5, zoom: 1.45 };
+    const def = overview(reg);
     state.regionViewport = { centerX: def.centerX, centerY: def.centerY, zoom: Math.max(0.95, def.zoom * 0.8) };
     if (isMounted) {
       focusRegionPoint(def.centerX, def.centerY, def.zoom, o.animate !== false);
@@ -382,7 +388,7 @@
       state.activeCountryIso = det.parentIso;
       const regEntry = getRegionEntry(det.parentIso);
       const reg = regEntry && regEntry.load();
-      if (reg && !state.regionViewport) state.regionViewport = Object.assign({}, reg.defaultViewport);
+      if (reg && !state.regionViewport) state.regionViewport = overview(reg);
     }
     state.viewLevel = 'detail';
     state.activeDetailId = det.id;
@@ -395,7 +401,7 @@
     state.detailCardOpen = false;
     state.hoverText = '';
     state.hoverPos = null;
-    const def = det.defaultViewport || { centerX: 0.5, centerY: 0.5, zoom: 1.2 };
+    const def = overview(det);
     state.detailViewport = { centerX: def.centerX, centerY: def.centerY, zoom: Math.max(0.9, def.zoom * 0.84) };
     if (isMounted) {
       focusDetailPoint(def.centerX, def.centerY, def.zoom, o.animate !== false);
@@ -425,7 +431,7 @@
     if (det && det.parentUnitId) state.selectedUnitId = det.parentUnitId;
     state.regionCardOpen = false;
     const reg = getActiveRegion();
-    if (reg && !state.regionViewport) state.regionViewport = Object.assign({}, reg.defaultViewport);
+    if (reg && !state.regionViewport) state.regionViewport = overview(reg);
     if (isMounted) {
       redraw();
       updateChrome();
@@ -1488,11 +1494,13 @@
         state.selectedDetailPinId = '';
         state.selectedDetailUnitId = '';
         state.detailCardOpen = false;
-        focusDetailPoint(det.defaultViewport.centerX, det.defaultViewport.centerY, det.defaultViewport.zoom, true);
+        const def = overview(det);
+        focusDetailPoint(def.centerX, def.centerY, def.zoom, true);
       } else if (state.viewLevel === 'country' && reg) {
         state.selectedUnitId = '';
         state.regionCardOpen = false;
-        focusRegionPoint(reg.defaultViewport.centerX, reg.defaultViewport.centerY, reg.defaultViewport.zoom, true);
+        const def = overview(reg);
+        focusRegionPoint(def.centerX, def.centerY, def.zoom, true);
       } else {
         state.viewport = P.constrainViewport({ centerX: 0.56, centerY: 0.34, zoom: 1.25 }, vw, vh);
         redraw();
@@ -1536,7 +1544,8 @@
       } else {
         publishRegion(ctx);
         if (state.viewLevel === 'country' && reg) {
-          focusRegionPoint(reg.defaultViewport.centerX, reg.defaultViewport.centerY, reg.defaultViewport.zoom, true);
+          const def = overview(reg);
+          focusRegionPoint(def.centerX, def.centerY, def.zoom, true);
         } else {
           focusDistrict(getActiveDistrict(), true);
         }

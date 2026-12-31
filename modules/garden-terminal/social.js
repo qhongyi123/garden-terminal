@@ -5,7 +5,6 @@
   const P = () => window.LPGardenPrompts;
   const M = () => window.LPMomoUtils;
   const L = () => window.LPGardenStoryListener;
-  const STU = () => window.LPMomoStudio;
 
 
   function isFriend(st, tid) {
@@ -166,7 +165,6 @@
           '<div class="gt-field-grid"><div class="gt-field-box">别名（空格分隔，便于搜索）<input id="gp-aliases" value="' + esc((p.aliases || []).join(' ')) + '" placeholder="如: 小风 温室组长"></div>' +
           '<div class="gt-field-box">生日 / 纪念日<input id="gp-bday" value="' + esc(p.birthday || '') + '" placeholder="如: 05/12"></div></div>' +
           '<div class="gt-dossier-actions">' +
-          '<button type="button" class="gt-mini-btn is-accent" id="gp-studio">加入剧场</button>' +
           '<button type="button" class="gt-mini-btn" id="gp-save-meta">保存档案</button>' +
           '<button type="button" class="gt-mini-btn" id="gp-ref" ' + (app.busy ? 'disabled' : '') + '>' + (app.busy ? '补全中…' : 'AI 补全档案') + '</button>' +
           (added ? '<button type="button" class="gt-mini-btn is-danger is-spacer" id="gp-rm">删除好友</button>' : '') + '</div>' +
@@ -220,12 +218,6 @@
     if (rmB) rmB.onclick = async () => { st.friends = st.friends.filter((f) => f.terminalId !== tid); await app.store.saveAll(); app.showToast('已移除好友'); app.rerender(); };
     const chatB = el.querySelector('#gp-chat');
     if (chatB) chatB.onclick = () => { app.openTab('contacts'); app.openSubView('chat:' + tid); };
-    el.querySelector('#gp-studio').onclick = async () => {
-      L().addContactToStudio(app.store, tid);
-      STU().selectCandidate({ id: tid, name: p.nickname || p.realName || tid, avatar: S().getActiveAvatar(p) });
-      await app.store.saveAll();
-      app.openTab('studio');
-    };
     el.querySelector('#gp-save-meta').onclick = async () => {
       p.aliases = el.querySelector('#gp-aliases').value.trim().split(/[\s,，]+/).filter(Boolean);
       p.birthday = el.querySelector('#gp-bday').value.trim();
@@ -318,37 +310,27 @@
   function renderMeView(el, app) {
     const st = app.store.getState();
     const esc = S().esc;
-    const cs = st.chatSettings;
-    const sc = st.syncConfig;
-    const wbName = (app.gardenCtx && app.gardenCtx.worldbookName) || '自动绑定当前世界书';
     const myName = st.userProfile.nickname || app.snapshot?.userName || '巡防官';
-    const myAv = st.userProfile.avatarUrl || S().generateAvatar(myName);
+    const myAv = st.userProfile.avatarUrl || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" fill="#def3e5"/>' +
+      '<path d="M40 67Q22 66 20 51Q36 52 40 64Q45 51 60 51Q58 66 40 67" fill="#50a87a"/>' +
+      [0,72,144,216,288].map(angle => '<ellipse cx="40" cy="21" rx="11" ry="15" transform="rotate(' + angle + ' 40 35)" fill="#fffdf6"/>').join('') +
+      '<circle cx="40" cy="35" r="10" fill="#ffbf51"/></svg>'
+    );
 
     el.innerHTML = '<div class="gt-me-wrap">' +
       '<section class="gt-me-card">' +
         '<div class="gt-card-head"><h3>我的花园身份</h3><span class="gt-badge is-src">同步至终端名片</span></div>' +
-        '<div class="gt-me-hero"><img id="me-av-img" src="' + esc(myAv) + '" alt="" title="点击上传本地头像" style="cursor:pointer"><div><strong>' + esc(myName) + '</strong><span>' + esc(st.userProfile.bio || '尚未填写个性签名') + '</span>' +
+        '<div class="gt-me-hero"><img id="me-av-img" src="' + esc(myAv) + '" alt="" title="点击上传本地头像" style="cursor:pointer"><div><strong>' + esc(myName) + '</strong>' +
           '<div class="gt-me-av-acts"><button type="button" class="gt-mini-btn is-accent" id="me-av-pick">上传本地头像</button><button type="button" class="gt-mini-btn" id="me-av-rst">恢复默认</button></div></div></div>' +
         '<div class="gt-field-grid">' +
-          '<div class="gt-field-box">昵称<input id="me-nick" value="' + esc(st.userProfile.nickname || '') + '" placeholder="默认使用酒馆用户名"></div>' +
-          '<div class="gt-field-box">个性签名<input id="me-bio" value="' + esc(st.userProfile.bio || '') + '" placeholder="写一句今日心情"></div>' +
-          '<div class="gt-field-box is-wide">头像链接（或点击上方「上传本地头像」）<input id="me-av" value="' + esc(st.userProfile.avatarUrl && !st.userProfile.avatarUrl.startsWith('data:') ? st.userProfile.avatarUrl : '') + '" placeholder="粘贴图片 URL，留空则使用已上传或默认头像"></div>' +
+          '<div class="gt-field-box is-wide">昵称<input id="me-nick" value="' + esc(st.userProfile.nickname || '') + '" placeholder="默认使用酒馆用户名"></div>' +
         '</div>' +
         '<div class="gt-me-foot"><button type="button" class="ef-act-btn" id="me-save-p">保存身份</button></div>' +
       '</section>' +
       '<section class="gt-me-card">' +
-        '<div class="gt-card-head"><h3>世界书与消息同步</h3><label class="gt-toggle-lbl"><input type="checkbox" id="me-sync-on" ' + (sc.instantSyncEnabled ? 'checked' : '') + '> 即时同步世界书</label></div>' +
-        '<div class="gt-field-grid">' +
-          '<div class="gt-field-box">世界观书名（当前：' + esc(wbName) + '）<input id="me-wb1" value="' + esc(sc.worldViewBook || '') + '"></div>' +
-          '<div class="gt-field-box">角色参考书名<input id="me-wb2" value="' + esc(sc.charBook || '') + '"></div>' +
-          '<div class="gt-field-box">短消息回复延迟（秒）<input id="me-d1" type="number" step="0.5" value="' + esc(cs.shortDelay) + '"></div>' +
-          '<div class="gt-field-box">长消息回复延迟（秒）<input id="me-d2" type="number" step="1" value="' + esc(cs.longDelay) + '"></div>' +
-        '</div>' +
-        '<div class="gt-me-foot"><button type="button" class="ef-act-btn" id="me-save-s">保存终端配置</button></div>' +
-      '</section>' +
-      '<section class="gt-me-card">' +
         '<div class="gt-card-head"><h3>备份与数据管理</h3></div>' +
-        '<p class="gt-me-backup-note">本存档的所有好友、私聊、群聊、朋友圈与小剧场草稿均按聊天隔离存储，可随时导出备份。</p>' +
+        '<p class="gt-me-backup-note">本存档的所有好友、私聊、群聊与朋友圈均按聊天隔离存储，可随时导出备份。</p>' +
         '<div class="gt-dossier-actions" style="margin-top:0;padding-top:0;border-top:0">' +
           '<button type="button" class="gt-mini-btn" id="me-exp">导出 JSON 备份</button>' +
           '<label class="gt-mini-btn" style="cursor:pointer">导入备份<input type="file" id="me-imp" accept=".json" style="display:none"></label>' +
@@ -384,25 +366,10 @@
     };
     el.querySelector('#me-save-p').onclick = async () => {
       st.userProfile.nickname = el.querySelector('#me-nick').value.trim();
-      st.userProfile.bio = el.querySelector('#me-bio').value.trim();
-      const urlIn = el.querySelector('#me-av').value.trim();
-      if (urlIn || !(st.userProfile.avatarUrl && st.userProfile.avatarUrl.startsWith('data:'))) {
-        st.userProfile.avatarUrl = urlIn;
-      }
       await app.store.saveAll();
       app.onUserProfileUpdated();
       app.showToast('身份卡已更新');
       app.rerender();
-    };
-    el.querySelector('#me-save-s').onclick = async () => {
-      sc.instantSyncEnabled = Boolean(el.querySelector('#me-sync-on').checked);
-      sc.worldViewBook = el.querySelector('#me-wb1').value.trim() || '花园巡防官';
-      sc.charBook = el.querySelector('#me-wb2').value.trim();
-      cs.shortDelay = Math.max(0.2, parseFloat(el.querySelector('#me-d1').value) || 2);
-      cs.longDelay = Math.max(0.5, parseFloat(el.querySelector('#me-d2').value) || 20);
-      await app.store.saveAll();
-      app.gardenCtx = null;
-      app.showToast('同步与延迟配置已保存');
     };
     el.querySelector('#me-exp').onclick = async () => {
       const json = await app.store.exportBundle();
