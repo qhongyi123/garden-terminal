@@ -557,3 +557,66 @@
 @media (prefers-reduced-motion: reduce) {
   .gt-meteor, #gt-app-portal.is-entering .gt-momo-window, #gt-app-portal.is-closing .gt-momo-window, .gt-meteor-bg { animation: none !important; }
 }
+
+/* 小屏为联系人和消息保留可滚动区域，按高度收紧横屏导航。 */
+#gt-app-portal .gt-me-hero > div { min-width: 0; overflow-wrap: anywhere; }
+#gt-app-portal .gt-me-av-acts { flex-wrap: wrap; }
+@media (max-width: 460px), (max-height: 480px) {
+  #gt-app-portal { padding: 8px; }
+  #gt-app-portal .gt-momo-window {
+    width: min(100%, 980px);
+    height: 100%;
+    --gt-stage-pad: 9px;
+  }
+  #gt-app-portal .gt-me-hero { padding: 9px; gap: 9px; }
+  #gt-app-portal .gt-me-hero img { width: 44px; height: 44px; }
+  #gt-app-portal .gt-momo-back { min-height: 34px; }
+}
+@media (max-height: 480px) {
+  #gt-app-portal .gt-momo-header { height: 42px; padding: 0 12px; }
+  #gt-app-portal .gt-momo-window[data-orientation="landscape"] .gt-momo-rail {
+    width: 62px;
+    padding: 4px;
+    gap: 2px;
+    overflow-y: auto;
+  }
+  #gt-app-portal .gt-momo-rail-btn { padding: 3px 0; gap: 2px; min-height: 42px; }
+  #gt-app-portal .gt-momo-stage { padding: 6px; }
+  #gt-app-portal .gd-page { gap: 5px; }
+  #gt-app-portal .gd-page nav button { padding: 5px 1px; min-height: 34px; }
+  #gt-app-portal .gd-page nav svg { display: none; }
+  #gt-app-portal .gd-actions .gc-btn { padding-block: 6px !important; }
+}
+
+/* 触屏聊天可视区可能比竖屏设备宽度更矮。 */
+@media (max-width: 760px) {
+  #gt-app-portal .gt-momo-window[data-orientation="landscape"] .gt-chat-hdr .gc-back-btn { display: inline-flex; }
+  #gt-app-portal .gt-composer { padding: 5px; gap: 4px; }
+  #gt-app-portal .gt-composer .gt-mini-btn { min-width: 32px; padding: 6px; }
+  #gt-app-portal .gt-composer .ef-act-btn { padding-inline: 9px; }
+}
+@media (max-width: 960px), (max-height: 540px) {
+  #gt-app-portal .gt-composer input { font-size: 16px; min-width: 0; }
+  #gt-app-portal .gc-more-list { max-height: max(90px, calc(100vh - 210px)); overflow-y: auto; }
+  #gt-app-portal .gt-ctx-pop { max-height: 30vh; overflow-y: auto; flex: none; }
+}
+@media (max-height: 480px) {
+  #gt-app-portal .gc-root > .gc-detail:has(.gt-chat-wrap) { padding: 3px; }
+  #gt-app-portal .gc-detail .gt-chat-wrap, #gt-app-portal .gt-chat-wrap { min-height: 0; gap: 4px; }
+  #gt-app-portal .gt-momo-window .gt-chat-hdr { padding: 3px 6px; }
+  #gt-app-portal .gt-chat-stage { gap: 4px; }
+  #gt-app-portal .gt-chat-msgs { padding: 6px; }
+  #gt-app-portal .gt-chat-mask { overflow-y: auto; }
+}
+@media (max-height: 330px) and (max-width: 460px) {
+  #gt-app-portal .gt-momo-body:has(.gt-chat-wrap) .gt-momo-rail { display: none; }
+}
+@media (max-height: 260px) {
+  #gt-app-portal { padding: 3px; }
+  #gt-app-portal .gt-momo-header { height: 36px; }
+  #gt-app-portal .gt-momo-stage { padding: 3px; }
+  #gt-app-portal .gt-chat-hdr-sub { display: none; }
+  #gt-app-portal .gt-momo-rail-btn { flex: none; min-height: 33px; padding: 2px; }
+  #gt-app-portal .gt-momo-rail-ico { height: 15px; }
+  #gt-app-portal .gt-composer { padding: 3px; }
+}

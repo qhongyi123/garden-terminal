@@ -1004,7 +1004,21 @@
     } catch (_) { setAccent('garden-emerald'); }
 
     applyLayoutMode(true);
-    window.addEventListener('resize', () => applyLayoutMode(false), { passive: true });
+    window.addEventListener('resize', () => {
+      applyLayoutMode(false);
+      // 外层 iframe 随键盘改变高度时，浏览器未必会把正在编辑的配置项重新滚入面板。
+      const field = document.activeElement;
+      if (!field?.matches?.('#ef-center-body input, #ef-center-body textarea')) return;
+      requestAnimationFrame(() => {
+        if (field !== document.activeElement || !field.isConnected) return;
+        const area = byId('ef-center-body');
+        const view = area.getBoundingClientRect();
+        const rect = field.getBoundingClientRect();
+        if (rect.top < view.top || rect.bottom > view.bottom) {
+          area.scrollTop += (rect.top + rect.bottom - view.top - view.bottom) / (2 * (view.height / area.offsetHeight || 1));
+        }
+      });
+    }, { passive: true });
     window.addEventListener('orientationchange', () => applyLayoutMode(false), { passive: true });
     const rotateButton = byId('ef-rotate-btn');
     if (rotateButton) rotateButton.onclick = () => setRotation(!rotated);

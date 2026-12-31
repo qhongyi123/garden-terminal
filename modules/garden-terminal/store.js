@@ -302,6 +302,10 @@
           if (Array.isArray(data[k])) state[k] = data[k];
         });
         if (data.profiles && typeof data.profiles === 'object') state.profiles = data.profiles;
+        // 刷新或切换存档后，原来的建档请求不会在这个 store 中继续。
+        for (const p of [...Object.values(state.profiles), ...state.friends]) {
+          if (p?.charGenStatus === 'loading') p.charGenStatus = p.characterProfile ? 'ready' : 'error';
+        }
       }
       await deskWrites;
       Object.assign(state.desk, await readJson(makeKey(chatId, 'desk'), null) || {});

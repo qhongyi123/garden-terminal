@@ -90,6 +90,7 @@
 
   function clampComposerToViewport(composerEl) {
     if (!composerEl || composerEl.style.display === 'none') return;
+    if (window.getComputedStyle(composerEl).position !== 'fixed') return;
     if (!composerEl.style.left || composerEl.style.left === 'auto') return;
     const pad = 12;
     const rect = composerEl.getBoundingClientRect();
@@ -201,6 +202,9 @@
     if (layoutBtn) layoutBtn.textContent = '旋转画面';
     const comp = portalEl && portalEl.querySelector('#eg-composer');
     if (comp) clampComposerToViewport(comp);
+    const input = portalEl && portalEl.querySelector('#eg-input');
+    if (input) input.placeholder = window.innerWidth <= 960 || window.innerHeight <= 540
+      ? '输入对话或行动…' : input.getAttribute('aria-label');
   }
 
   function setFocus(on) {
@@ -212,7 +216,10 @@
     if (waitPollTimer) { clearInterval(waitPollTimer); waitPollTimer = null; }
   }
 
+  let streamObserver;
   function teardown() {
+    streamObserver?.disconnect();
+    streamObserver = null;
     theatreTurn=null;
     isOpen = false;
     state.showExpandInput = false;
@@ -465,7 +472,7 @@
           '<div class="eg-drag-handle" id="eg-drag-handle" title="按住拖拽移动输入框"><span class="eg-grip-dots"><span></span><span></span><span></span><span></span><span></span><span></span></span></div>' +
           '<button type="button" class="eg-expand-btn" id="eg-expand-open" title="全屏输入" aria-label="全屏输入"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>' +
         '</div>' +
-        '<textarea class="eg-input" id="eg-input" rows="1" placeholder="输入对话或行动，将同步发送至酒馆，对话界面自动抓取用户输入和AI返回…（Enter 发送 / Shift+Enter 换行）"></textarea>' +
+        '<textarea class="eg-input" id="eg-input" rows="1" aria-label="输入对话或行动，将同步发送至酒馆，对话界面自动抓取用户输入和AI返回…（Enter 发送 / Shift+Enter 换行）"></textarea>' +
         '<button type="button" class="eg-send-btn" id="eg-send">发送</button>' +
       '</footer>';
 
@@ -568,6 +575,7 @@
       syncExpandCount();
     };
     inp.onkeydown = (e) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
     };
 
@@ -614,6 +622,19 @@
     };
 
     document.body.appendChild(portalEl);
+    syncOrient();
+    // 软键盘、横竖屏与输入栏折叠改变可视高度。只在用户已读到底部时跟随。
+    const stream = portalEl.querySelector('#eg-stream');
+    if (stream && typeof ResizeObserver === 'function') {
+      let atBottom = true;
+      stream.addEventListener('scroll', () => {
+        atBottom = stream.scrollHeight - stream.scrollTop - stream.clientHeight < 12;
+      }, { passive: true });
+      streamObserver = new ResizeObserver(() => {
+        if (atBottom && stream.clientHeight) stream.scrollTop = stream.scrollHeight;
+      });
+      streamObserver.observe(stream);
+    }
     setFocus(true);
     enterTimer = setTimeout(() => { enterTimer = null; if (portalEl) portalEl.classList.remove('is-entering'); }, 460);
     if (typeof window !== 'undefined' && window.addEventListener) {

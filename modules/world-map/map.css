@@ -904,3 +904,14 @@
 #wm-app-portal[data-orientation="portrait"] .wm-side-panel.is-collapsed {
   transform: translateY(20px);
 }
+
+/* 小横屏上的地图仍使用底部清单，缩放和定位按钮改成横排。 */
+@media (max-height: 500px) and (orientation: landscape) {
+  #wm-app-portal[data-orientation="portrait"] .wm-zoom-col {
+    top: 58px;
+    transform: none;
+    flex-direction: row;
+    gap: 5px;
+  }
+  #wm-app-portal[data-orientation="portrait"] .wm-side-panel { max-height: min(52vh, calc(100vh - 110px)); }
+}

@@ -1162,3 +1162,24 @@
 .gf-err-btn:hover { background: #f1f5f9; }
 .gf-err-btn.is-primary { background: var(--gf-btn-bg, #27ae60); border-color: var(--gf-btn-bg, #27ae60); color: #ffffff; }
 .gf-err-btn.is-primary:hover { background: var(--gf-btn-hover, #2ecc71); border-color: var(--gf-btn-hover, #2ecc71); }
+
+/* 狭窄的嵌入窗口让公告、任务与交流区共用一个滚动面。 */
+.gf-shell.is-embedded { container-type: inline-size; }
+@container (max-width: 490px) {
+  .gf-lay-a {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .gf-lay-a-left, .gf-lay-a-right {
+    overflow: visible;
+    border-right: 0;
+    min-width: 0;
+  }
+  .gf-lay-a .gf-embed-sec-hdr { padding: 8px 10px; gap: 6px; }
+  .gf-lay-a .gf-embed-sec-body:not(.is-flush) { padding: 10px; }
+  .gf-lay-a .gf-embed-fold-btn, .gf-lay-a .gf-hdr-ref-btn, .gf-lay-a .gf-embed-exp-btn { min-height: 32px; }
+  .gf-lay-a .gf-empty.is-flush { padding: 10px 12px; }
+  .gf-lay-a .gf-filter-right { flex-wrap: wrap; }
+  .gf-lay-a .gf-bc-box { padding: 8px; }
+}

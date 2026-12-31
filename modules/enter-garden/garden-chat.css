@@ -522,6 +522,7 @@
 }
 .eg-shell.is-chat-mode .eg-msg.is-user .eg-bubble {
   background: rgba(216, 240, 223, 0.95);
+  color: #1e4731;
 }
 .eg-shell.is-chat-mode .eg-empty {
   background: rgba(255, 255, 255, 0.9);
@@ -1170,4 +1171,78 @@
     opacity: 1;
   }
   #eg-app-portal .eg-win { will-change: auto; }
+}
+
+/* 手机输入区参与布局，聊天记录可滚到最后一行。收起后仍可拖动。 */
+@media (max-width: 960px), (max-height: 540px) {
+  #eg-app-portal.is-chat-mode[data-orientation] {
+    flex-direction: column;
+    align-items: center;
+    padding: 6px 8px max(6px, env(safe-area-inset-bottom));
+    gap: 6px;
+    --eg-input-size: 68px;
+  }
+  #eg-app-portal.is-chat-mode[data-orientation] > .eg-shell.is-chat-mode {
+    flex: 1;
+    width: min(100%, var(--plot-max-width, 700px));
+    min-height: 0;
+    height: auto;
+    margin: 0;
+  }
+  #eg-app-portal.is-chat-mode[data-orientation].is-composer-collapsed { padding-bottom: max(66px, env(safe-area-inset-bottom)); }
+  #eg-app-portal.is-chat-mode[data-orientation] .eg-stream {
+    padding: 8px 3px 10px 21px;
+    overscroll-behavior: contain;
+  }
+  #eg-app-portal.is-chat-mode .eg-stream > * { flex-shrink: 0; }
+  #eg-app-portal.is-chat-mode .eg-outer-acts-list {
+    max-height: max(40px, calc(100vh - var(--eg-input-size) - 82px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  #eg-app-portal.is-chat-mode .eg-outer-acts-list > * { flex-shrink: 0; }
+  #eg-app-portal.is-chat-mode .eg-outer-btn { min-height: 32px; }
+  #eg-app-portal.is-chat-mode[data-orientation] .eg-composer:not(.is-collapsed) {
+    position: relative;
+    inset: auto !important;
+    width: min(100%, 700px);
+    max-width: 100%;
+    padding: 6px;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+  }
+  #eg-app-portal.is-chat-mode .eg-composer:not(.is-collapsed) .eg-composer-top {
+    width: auto;
+    flex: none;
+    flex-direction: column;
+    gap: 4px;
+  }
+  #eg-app-portal.is-chat-mode .eg-composer .eg-composer-top .eg-drag-handle { display: none; }
+  #eg-app-portal.is-chat-mode .eg-composer:not(.is-collapsed) :is(.eg-comp-toggle, .eg-expand-btn) {
+    position: static;
+    transform: none;
+    width: 34px;
+    height: 32px;
+    font-size: 15px;
+  }
+  #eg-app-portal.is-chat-mode[data-orientation] .eg-composer:not(.is-collapsed) .eg-input {
+    min-width: 0;
+    flex: 1;
+    width: auto;
+    height: var(--eg-input-size);
+    min-height: 0;
+    font-size: 16px;
+    line-height: 1.4;
+    padding: 7px 9px;
+  }
+  #eg-app-portal.is-chat-mode .eg-composer .eg-send-btn { width: auto; padding: 0 12px; }
+  #eg-app-portal.is-chat-mode .eg-composer::before,
+  #eg-app-portal.is-chat-mode .eg-composer::after { display: none; }
+  #eg-app-portal .eg-expand-box textarea { font-size: 16px; min-height: 0; }
+}
+@media (max-height: 420px) {
+  #eg-app-portal.is-chat-mode[data-orientation] { --eg-input-size: 44px; gap: 3px; }
+  #eg-app-portal.is-chat-mode .eg-composer:not(.is-collapsed) .eg-composer-top { flex-direction: row; }
+  #eg-app-portal.is-chat-mode .eg-expand-box { height: calc(100vh - 16px); gap: 6px; padding: 8px; }
 }

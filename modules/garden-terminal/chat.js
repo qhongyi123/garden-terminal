@@ -603,7 +603,7 @@
       '<div class="gt-chat-stage' + (isCharGenMasked ? ' is-masked' : '') + '">' +
       renderChatSearchBarHtml() +
       deadBanner +
-      '<div class="gt-chat-msgs" id="pc-msgs">' + (shownMsgs.length ? shownMsgs.map(({ m, i }) => renderChatBubbleHtml(m, i, false, cav, uav)).join('') : '<div class="gt-empty">' + (q ? '没有匹配该关键词的历史消息' : '发送第一条消息开始私聊（支持 **粗体**、||剧透|| 与含内容含义的贴图图片）') + '</div>') + '</div>' +
+      '<div class="gt-chat-msgs" id="pc-msgs">' + (shownMsgs.length ? shownMsgs.map(({ m, i }) => renderChatBubbleHtml(m, i, false, cav, uav)).join('') : (q ? '<div class="gt-empty">没有匹配该关键词的历史消息</div>' : '')) + '</div>' +
       '<div class="gt-typing" id="pc-typing">● ' + esc(cname) + ' 正在输入…</div>' +
       renderErrorBarHtml(chatKey) +
       renderPhotoDraftHtml() +
@@ -824,7 +824,7 @@
       await requestPeerReply(text, originCid, originRawCid);
     });
     el.querySelector('#pc-send').onclick = doSend;
-    el.querySelector('#pc-in').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doSend(); } };
+    el.querySelector('#pc-in').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); doSend(); } };
   }
 
   async function renderGroupChat(el, app, gid) {
@@ -1050,7 +1050,7 @@
       await requestGroupReply(text, originCid, originRawCid);
     });
     el.querySelector('#gc-send').onclick = doSend;
-    el.querySelector('#gc-in').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doSend(); } };
+    el.querySelector('#gc-in').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); doSend(); } };
   }
 
   function renderGroupSettings(el, app, gid) {

@@ -1550,3 +1550,119 @@
   color: #0b1410;
   font-weight: 800;
 }
+
+/* 配置面板按可视像素排版，外围仪表盘继续按原比例缩放。 */
+@media (max-width: 960px), (max-height: 540px) {
+  #ef-stage:not(.is-app-focus) #ef-core-dial:not(.is-home-mode):not(.is-gt-expanded) {
+    --ef-slant: 0deg;
+    --panel-shift: calc(1 / var(--hud-scale));
+    top: calc(50% + 104px);
+    width: min(540px, calc(100vw - 20px));
+    height: min(620px, calc(50vh + 104px * var(--hud-scale) - 54px));
+    border-radius: 16px;
+    transform-origin: center bottom;
+    transform: translate(-50%, -100%) scale(var(--panel-shift));
+    transition: none;
+    background: linear-gradient(155deg, #141e20, #090e10);
+    box-shadow: 0 0 0 1px rgba(16,224,143,.36), 0 14px 42px rgba(0,0,0,.6);
+    z-index: 18;
+  }
+  #ef-core-dial:not(.is-home-mode):not(.is-gt-expanded)::after,
+  #ef-core-dial:not(.is-home-mode):not(.is-gt-expanded) :is(.ef-dial-rings,#ef-core-svg,.ef-emblem),
+  #ef-hud-rig:has(.ef-core-dial:not(.is-home-mode)) :is(.ef-clock-card,.ef-brand-block,.ef-stat-pill,.ef-hazards) {
+    display: none;
+  }
+  #ef-core-dial:not(.is-home-mode):not(.is-gt-expanded) .ef-center-panel {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 10px;
+    transform: none;
+  }
+  #ef-core-dial:not(.is-home-mode) .ef-panel-hdr { align-items: center; padding-inline: 4px; }
+  #ef-core-dial:not(.is-home-mode) .ef-dots-scale { padding-inline: 4px; }
+  #ef-core-dial:not(.is-home-mode) .ef-home-back-btn { min-height: 34px; align-items: center; font-size: 12px; }
+  #ef-core-dial:not(.is-home-mode) #ef-panel-code { display: none; }
+  #ef-core-dial:not(.is-home-mode) #ef-center-body {
+    container-type: inline-size;
+    min-height: 0;
+    padding: 3px 2px;
+    overscroll-behavior: contain;
+  }
+  #ef-center-body .ef-bar-row { flex-wrap: wrap; padding-inline: 10px; gap: 6px; }
+  #ef-center-body .ef-bar-lbl { white-space: normal; overflow-wrap: anywhere; font-size: 13px; }
+  #ef-center-body .ef-toggle { flex-wrap: wrap; max-width: 100%; }
+  #ef-center-body :is(.ef-toggle button, .ef-act-btn, .ef-sys-tab) {
+    min-height: 32px;
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  #ef-center-body :is(.ef-dark-in, .ef-dark-sel) {
+    min-width: 0;
+    min-height: 36px;
+    max-width: 100%;
+    font-size: 16px;
+  }
+  #ef-center-body .ef-bar-row > div { max-width: 100%; }
+  #ef-center-body .ef-bar-row .ef-act-btn { flex-shrink: 0; }
+  #ef-center-body .ef-sys-tabs { flex: none; }
+  #ef-stage:not(.is-app-focus) .ef-id-btns :is(.ef-power-btn,.ef-settings-btn) {
+    width: max(34px, calc(34px / var(--hud-scale)));
+    height: max(34px, calc(34px / var(--hud-scale)));
+  }
+  @container (max-width: 428px) {
+    #ef-center-body .ef-bar-row:has(.ef-dark-in,.ef-dark-sel) > .ef-bar-lbl { flex-basis: 100%; }
+    #ef-center-body .ef-bar-row > :is(.ef-dark-sel,.ef-dark-in,div:has(.ef-dark-in, .ef-dark-sel)) { width: 100%; }
+    #ef-center-body .ef-bar-row div > :is(.ef-dark-in,.ef-dark-sel) { flex: 1; min-width: 0 !important; max-width: none !important; }
+  }
+}
+
+@media (orientation: landscape) and (max-width: 960px), (orientation: landscape) and (max-height: 540px) {
+  #ef-stage:not(.is-app-focus) #ef-core-dial:not(.is-home-mode):not(.is-gt-expanded) {
+    top: 50%;
+    transform-origin: center;
+    transform: translate(-50%, -50%) scale(var(--panel-shift));
+    width: min(530px, max(284px, calc(100vw - 470px * var(--hud-scale) - 28px)));
+    height: calc(100vh - 20px);
+  }
+  /* 给引导卡片留出右侧空间。 */
+  body:has(#ef-tour) #ef-stage:not(.is-app-focus) #ef-core-dial:not(.is-home-mode):not(.is-gt-expanded) {
+    left: calc(50% - 22vw / var(--hud-scale));
+    width: 53vw;
+  }
+  #ef-stage:not(.is-app-focus) #ef-hud-rig > :is(.ef-id-cluster,#ef-left-arc-nav) {
+    left: min(104px, calc(50% - (50vw - 10px) / var(--hud-scale)));
+  }
+  #ef-stage:not(.is-app-focus) .ef-wheel-wrap {
+    right: min(88px, calc(50% - (50vw - 5px) / var(--hud-scale)));
+  }
+  #ef-hud-rig .ef-id-btns { flex-direction: row; gap: 12px; }
+  #ef-hud-rig .ef-id-cluster { bottom: 18px; }
+  #ef-hud-rig:has(.ef-core-dial:not(.is-home-mode)) .ef-id-card-shell { display: none; }
+  #ef-stage:not(.is-app-focus) #ef-hud-rig .ef-plate-lbl { font-size: max(13px, calc(10px / var(--hud-scale))); }
+  #ef-stage:not(.is-app-focus) .ef-right-wheel .ef-app-sq { width: 90px; }
+  #ef-stage:not(.is-app-focus) #ef-hud-rig .ef-tile-lbl { font-size: clamp(13px, calc(10px / var(--hud-scale)), 20px); }
+}
+@media (max-height: 360px) {
+  #ef-core-dial:not(.is-home-mode) :is(.ef-dots-scale,.ef-panel-kicker) { display: none; }
+}
+
+@media (max-width: 460px), (max-height: 540px) {
+  #ef-right-wheel .ef-tile-lbl {
+    display: block;
+    height: 1.2em;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    font-size: 16px;
+    letter-spacing: 0;
+  }
+  #ef-hud-rig .ef-md-line { font-size: clamp(18px, calc(15px / var(--hud-scale)), 26px); line-height: 1.5; }
+  #ef-hud-rig .ef-md-wedges .ef-wedge-txt { font-size: 19px; }
+  #ef-hud-rig .ef-plate-lbl { font-size: 15px; }
+  #ef-hud-rig .ef-wheel-pager:has(button:disabled:first-child):has(button:disabled:last-child) { visibility: hidden; }
+}
+
+@media (orientation: landscape) and (max-width: 520px) {
+  #ef-stage:has(#ef-core-dial:not(.is-home-mode)) .ef-layout-switcher { display: none; }
+}

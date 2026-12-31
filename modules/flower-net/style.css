@@ -393,3 +393,14 @@
 .fn-cool-pop-x { border: 0; background: transparent; color: #64748b; font-size: 16px; line-height: 1; padding: 0 2px; cursor: pointer; }
 .fn-cool-pop-x:hover { color: #111827; }
 .fn-cool-pop-msg { font-size: 12.5px; line-height: 1.5; color: #334155; word-break: break-word; }
+
+@media (max-width: 460px), (max-height: 480px) {
+  #fn-app-portal { padding: 8px; }
+  #fn-app-portal .ef-stub-win.fn-win { width: min(100%, 980px); height: 100%; }
+  .fn-win .fn-back { min-height: 34px; }
+}
+@media (max-height: 420px) {
+  .fn-win .fn-hdr { height: 42px; }
+  .fn-win .fn-rail { padding-block: 4px; }
+  .fn-win .fn-rail-hero { padding-block: 4px; }
+}

@@ -80,7 +80,9 @@
   .eg-app-dock {
     left: 8px;
     padding: 6px 5px;
-    max-height: calc(100vh - 20px);
+    /* 展开的应用栏只占消息区，给输入、折叠和全屏按钮留出位置。 */
+    top: calc((100% - var(--eg-input-size, 68px) - 20px) / 2);
+    max-height: calc(100% - var(--eg-input-size, 68px) - 40px);
     border-radius: 14px;
   }
   .eg-app-dock.is-collapsed {

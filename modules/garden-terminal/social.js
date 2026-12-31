@@ -97,15 +97,17 @@
     const prof = st.profiles[tid] || st.friends.find((f) => f.terminalId === tid);
     if (!prof) return { ok: false, skipped: true };
     if (prof.characterProfile && !force) return { ok: true, skipped: true };
-    if (app.charGenIds && app.charGenIds.has(tid)) return { ok: false, busy: true };
+    const pending = app.charGenIds;
+    if (pending?.has(tid)) return { ok: false, busy: true };
 
-    const isCurrent = () => app.store === store && store.getState() === st;
+    const isCurrent = () => app.ready !== false && app.store === store && store.getState() === st;
+    if (!isCurrent()) return { ok: false, stale: true };
     const canHostApi = Boolean(
       app.bridge && typeof app.bridge.request === 'function' &&
       (!app.bridge.isHostMode || app.bridge.isHostMode())
     );
 
-    if (app.charGenIds) app.charGenIds.add(tid);
+    pending?.add(tid);
     prof.charGenStatus = 'loading';
     st.profiles[tid] = prof;
     if (isCurrent()) app.rerender();
@@ -141,6 +143,7 @@
               const list = Array.isArray(r && r.entries) ? r.entries : (Array.isArray(r) ? r : []);
               if (list.length) collectNamesFromEntriesAndText(list, '', extraWbNames);
             } catch (_) {}
+            if (!isCurrent()) return { ok: false, stale: true };
           }
         }
         registry.worldbookNames = Array.from(extraWbNames);
@@ -187,12 +190,13 @@
         fillEmpty('interests', sm.interests);
         await store.saveAll();
 
+        if (!isCurrent()) return { ok: false, stale: true };
         const archiveKey = String(sm.realName || prof.realName || prof.nickname || tid).trim();
         const mvuRes = await app.bridge.request('mvu:upsertCharacterArchive', {
           key: archiveKey,
           archiveText: parsed.archiveText
         }).catch(() => null);
-        if (mvuRes && mvuRes.mvuStatus && app.snapshot) {
+        if (isCurrent() && mvuRes && mvuRes.mvuStatus && app.snapshot) {
           app.snapshot.mvuStatus = mvuRes.mvuStatus;
         }
         if (isCurrent()) {
@@ -213,7 +217,7 @@
       }
       return { ok: false };
     } finally {
-      if (app.charGenIds) app.charGenIds.delete(tid);
+      pending?.delete(tid);
       if (isCurrent()) app.rerender();
     }
   }
