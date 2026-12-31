@@ -28,6 +28,85 @@
   };
   const ico = (name, cls) => '<svg' + (cls ? ' class="' + esc(cls) + '"' : '') + ' viewBox="0 0 24 24" aria-hidden="true"><path d="' + (ICONS[name] || ICONS.spark) + '"/></svg>';
 
+  const BASE_ADDR = {
+    地表: {
+      label: '地表',
+      zones: {
+        地表接待处: { label: '地表接待处', needDetail: false, spots: [] }
+      }
+    },
+    地下: {
+      label: '地下',
+      zones: {
+        花冠层: {
+          label: '花冠层',
+          needDetail: true,
+          spots: ['花苞之巢', '园丁之家', '知海之庭', '滋养院', '蜜露之馆', '割麦小屋', '丰收之厅', '永不凋谢的乐园', '静默病房']
+        },
+        花萼层: {
+          label: '花萼层',
+          needDetail: true,
+          spots: ['中央大厅', '高层办公室', '后勤与维护区', '中央情报分析所', '综合职能区']
+        }
+      }
+    }
+  };
+
+  function pad2(n) { return String(n).padStart(2, '0'); }
+
+  function buildInviteAddrText(iv) {
+    if (!iv || !iv.level1 || !BASE_ADDR[iv.level1]) return '';
+    if (iv.level1 === '地表') {
+      const z = iv.level2 || '地表接待处';
+      const detail = String(iv.level3 || '').trim();
+      return detail ? ('地表 · ' + z + ' · ' + detail) : ('地表 · ' + z);
+    }
+    const zoneObj = BASE_ADDR[iv.level1].zones[iv.level2];
+    if (!zoneObj) return '';
+    if (!zoneObj.needDetail) return iv.level1 + ' · ' + iv.level2;
+    const loc = String(iv.level3 || '').trim();
+    return loc ? (iv.level1 + ' · ' + iv.level2 + ' · ' + loc) : '';
+  }
+
+  function parseWorldDateTime(str) {
+    const s = String(str || '').trim();
+    if (!s) return null;
+    const m = s.match(/(\d{3,4})\s*[-/年.]\s*(\d{1,2})\s*[-/月.]\s*(\d{1,2})(?:[^\d]+(\d{1,2})\s*[:：时点]\s*(\d{1,2}))?/);
+    if (!m) return null;
+    const year = Number(m[1]), month = Number(m[2]), day = Number(m[3]);
+    const hour = m[4] !== undefined ? Number(m[4]) : 12;
+    const minute = m[5] !== undefined ? Number(m[5]) : 0;
+    if (!Number.isFinite(year) || month < 1 || month > 12 || day < 1 || day > 31 || hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+    const utcMs = Date.UTC(year, month - 1, day, hour, minute);
+    const d = new Date(utcMs);
+    const y = d.getUTCFullYear(), mo = d.getUTCMonth() + 1, da = d.getUTCDate(), hh = d.getUTCHours(), mm = d.getUTCMinutes();
+    return {
+      year: y, month: mo, day: da, hour: hh, minute: mm,
+      dateStr: String(y).padStart(4, '0') + '-' + pad2(mo) + '-' + pad2(da),
+      timeStr: pad2(hh) + ':' + pad2(mm),
+      display: String(y).padStart(4, '0') + '/' + pad2(mo) + '/' + pad2(da) + ' ' + pad2(hh) + ':' + pad2(mm),
+      utcMs
+    };
+  }
+
+  function formatDateTimeParts(dateStr, timeStr) {
+    const dm = String(dateStr || '').trim().match(/^(\d{3,4})-(\d{1,2})-(\d{1,2})$/);
+    const tm = String(timeStr || '').trim().match(/^(\d{1,2}):(\d{1,2})/);
+    if (!dm || !tm) return null;
+    const year = Number(dm[1]), month = Number(dm[2]), day = Number(dm[3]);
+    const hour = Number(tm[1]), minute = Number(tm[2]);
+    if (month < 1 || month > 12 || day < 1 || day > 31 || hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+    const utcMs = Date.UTC(year, month - 1, day, hour, minute);
+    const d = new Date(utcMs);
+    const y = d.getUTCFullYear(), mo = d.getUTCMonth() + 1, da = d.getUTCDate(), hh = d.getUTCHours(), mm = d.getUTCMinutes();
+    return {
+      dateStr: String(y).padStart(4, '0') + '-' + pad2(mo) + '-' + pad2(da),
+      timeStr: pad2(hh) + ':' + pad2(mm),
+      display: String(y).padStart(4, '0') + '/' + pad2(mo) + '/' + pad2(da) + ' ' + pad2(hh) + ':' + pad2(mm),
+      utcMs
+    };
+  }
+
   const VENUES = [
     { id: 'v1', name: '永不凋谢的乐园 · 雾蓝玻璃花房', zone: '花冠层', tag: '私密隔音 · 含双人花草茶席', tone: 'rose' },
     { id: 'v2', name: '永不凋谢的乐园 · 夜樱温泉套间', zone: '花冠层', tag: '恒温雾池 · 刷手环无感入内', tone: 'gold' },
@@ -197,7 +276,7 @@
     const me = state.profile.name || '巡防官';
     const meType = state.profile.constitution || '伊芙';
     const pType = person?.constitution || '伊菈';
-    return '/sendas name="花粉约见" "【花粉私密约见已达成】' + me + '（' + meType + '）与' + partner + '（' + pType + '·' + (person?.role || '花园同伴') + '）在『' + dateItem.venue + '』会面。时段：' + dateItem.time + '；边界默契：' + dateItem.boundary + (dateItem.note ? '；备注：' + dateItem.note : '') + '。请直接展开两人赴约见面的细腻互动剧情。"';
+    return '/sendas name="花粉约见" "【花粉私密约见已达成】' + me + '（' + meType + '）与' + partner + '（' + pType + '·' + (person?.role || '花园同伴') + '）在『' + dateItem.venue + '』会面。时间：' + dateItem.time + (dateItem.boundary ? '；边界默契：' + dateItem.boundary : '') + (dateItem.note ? '；附带私信：' + dateItem.note : '') + '。请直接展开两人赴约见面的细腻互动剧情。"';
   }
 
   function pickImage(opts) {
@@ -232,7 +311,8 @@
   }
 
   window.LPPollenDateData = {
-    KEY, esc, ico, VENUES, TIME_SLOTS, BOUNDARIES, ICEBREAKERS,
+    KEY, esc, ico, BASE_ADDR, buildInviteAddrText, parseWorldDateTime, formatDateTimeParts,
+    VENUES, TIME_SLOTS, BOUNDARIES, ICEBREAKERS,
     PACE_FILTERS, VENUE_FILTERS, BASE_BODY_PARTS, EXTRA_BODY_PART_SETTINGS, getAvailableBodyParts,
     INTENT_PRESETS, LIVE_SIGNALS,
     makeAvatar, createDefaultState, loadState, saveState,

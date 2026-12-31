@@ -56,7 +56,7 @@
 
   function parseJsonSafe(raw) {
     if (window.LPHudJsonRepair && typeof window.LPHudJsonRepair.parse === 'function') {
-      const r = window.LPHudJsonRepair.parse(raw, ['profiles', 'reply', 'archiveText']);
+      const r = window.LPHudJsonRepair.parse(raw, ['profiles', 'reply', 'archiveText', 'accepted']);
       if (r) return r;
     }
     const cleaned = stripThink(raw);
@@ -348,14 +348,17 @@
       '',
       '独立人物档案的输出格式如下（严格输出单个合法 JSON 对象，禁止使用 Markdown 代码块，禁止附带任何额外解释或非 JSON 文本）：',
       '{',
-      '  "archiveText": "<' + realName + '_档案>\\n基础坐标：\\n...（严格遵循 <人物创作指导> 通用模板，360~460字，包含基础坐标、外貌与着装、生活与处境、性格反差与边界、表达与体态、使用APP时的表现[含使用花园终端时与使用花粉APP时]、身体与亲密）\\n</' + realName + '_档案>",',
+      '  "archiveText": "<' + realName + '_档案>\\n基础坐标：\\n- 姓名：' + realName + '｜性别：女（' + sexType + '）｜年龄：...\\n- 昵称：花粉APP内昵称：' + (nickname || '无') + '｜花园终端内昵称：...\\n- 身份：...｜常驻：...\\n- 引欲类型：未引欲/以太引欲人/LSP引欲人，引欲等级：无/D/C/B/A/S，引欲等级百分比：无/0%~100%（如67%）\\n...（严格遵循 <人物创作指导> 通用模板，360~460字，包含基础坐标、外貌与着装、生活与处境、性格反差与边界、表达与体态、使用APP时的表现[含使用花园终端时与使用花粉APP时]、身体与亲密）\\n</' + realName + '_档案>",',
       '  "summary": {',
       '    "realName": "' + realName + '",',
-      '    "nickname": "' + (nickname || realName) + '",',
+      '    "pollenNickname": "' + (nickname || '无') + '",',
+      '    "terminalNickname": "花园终端内昵称（无则写无）",',
       '    "sexType": "' + sexType + '",',
       '    "age": "年龄（如 23岁）",',
       '    "identity": "所属阵营/组织/职业",',
-      '    "ability": "非引欲人 / 以太或LSP引欲人·等级",',
+      '    "desireType": "未引欲 | 以太引欲人 | LSP引欲人",',
+      '    "desireGrade": "无 | D | C | B | A | S",',
+      '    "desirePercent": "无 | 0%~100%（如 67%）",',
       '    "residence": "常驻地区与常见场所",',
       '    "appTerminalStyle": "使用花园终端时的表现摘要（1句）",',
       '    "appPollenStyle": "使用花粉APP时的表现摘要（1句）"',
@@ -364,6 +367,7 @@
       '',
       '格式约束：',
       '- archiveText 必须严格遵循 `<人物创作指导>` 的通用精简模板，且严禁写入“当前好感度、是否已互透真名、与玩家当前关系阶段、临时约会事件”等动态状态。',
+      '- 姓名后严禁用括号附带昵称，必须单独起行写「花粉APP内昵称」与「花园终端内昵称」（无则写无）；身份后严禁直接写“能力：xxx”，必须单独起行写「引欲类型：未引欲/以太引欲人/LSP引欲人，引欲等级：...，引欲等级百分比：...」（未引欲时等级与百分比填无）。',
       '- 必须完整保留并自然吸收上方既有资料（实名、昵称、性型、外形、关键部位、个人要求与标签），同时补足脱离玩家后的日常工作/生活处境与自然反差。',
       '- 所有键名、层级与数据类型必须与上述 JSON 结构完全一致。',
       '',
@@ -401,6 +405,96 @@
     return null;
   }
 
+  // 四、花粉约见邀请回复提示词（附带历史聊天记录、地点、具体时间与附带私信）
+  function buildInviteReplyPrompt(opts) {
+    const o = opts || {};
+    const partner = o.partner || {};
+    const chat = o.chat || {};
+    const myProfile = o.myProfile || {};
+    const invite = o.invite || {};
+    const reg = resolveRegionMeta(o.region || partner.region || o.regionKey);
+    const revealed = Boolean(chat.revealed || partner.revealed);
+    const partnerTitle = revealed ? (partner.realName || partner.alias || '对方') : (partner.alias || '对方');
+    const userRealName = String(o.userName || myProfile.name || '').trim();
+    const userAlias = String(myProfile.alias || '').trim();
+    const userLabel = revealed ? (userRealName || userAlias || '我') : (userAlias || '我');
+    const history = Array.isArray(chat.messages) ? chat.messages.slice(-14) : [];
+    const linkedWorldBook = attachPollenGuide(o.worldBook, o.pollenGuide);
+
+    const historyLines = history.map((m) => {
+      const who = m.from === 'me' ? userLabel : partnerTitle;
+      if (m.invite) {
+        return who + '：[发送约见邀请｜地点：' + (m.invite.venue || '') + '｜时间：' + (m.invite.time || '') + (m.invite.note ? ('｜附带私信：' + m.invite.note) : '') + ']';
+      }
+      return who + '：' + String(m.text || '').trim();
+    }).filter(Boolean);
+
+    const sys = [
+      '巡防官你好，我是终端内置的圣母小助手，检测到你本次正在使用花粉APP的私聊约见功能。',
+      '检测到您的IP为：' + reg.country + '（' + reg.name + '），我会在生成时严格贴合对方的人物档案、近期聊天记录与约见细节。',
+      '同时将`<花粉指导>`作为主要私聊回复参考。',
+      '',
+      '【当前聊天对象档案】',
+      '- 昵称：' + (partner.nickname || partner.alias || '未知对象') + (revealed ? ('（已互透真名，实名：' + (partner.realName || '') + '）') : '（尚未互透真名，聊天中禁止直接报出实名）'),
+      '- 性型：' + (partner.sexType || partner.constitution || '伊芙'),
+      partner.appearance ? ('- 外形：' + partner.appearance) : '',
+      Array.isArray(partner.bodyPhotos) && partner.bodyPhotos.length
+        ? ('- 身体关键部位照片：' + partner.bodyPhotos.map((bp) => bp.part + '（' + bp.description + '）').join('；'))
+        : '',
+      (partner.personalRequest || partner.quote) ? ('- 个人要求：' + (partner.personalRequest || partner.quote)) : '',
+      Array.isArray(partner.tags) && partner.tags.length ? ('- 花粉标签：' + partner.tags.join('、')) : '',
+      partner.characterProfile ? ('\n【当前聊天对象独立人物档案】\n' + String(partner.characterProfile).trim()) : '',
+      partner.characterProfile && !revealed ? '注意：双方尚未互透真名，即使档案中写有实名，聊天中也严禁主动透漏实名。' : '',
+      '',
+      '花粉约见回复的格式如下（严格输出单个合法 JSON 对象，禁止使用 Markdown 代码块，禁止附带任何额外解释或非 JSON 文本）：',
+      '{',
+      '  "accepted": true,',
+      '  "reply": "对方发出的自然口语化私聊回复（1~3句，贴合人设回应约见地点、时间与附带私信，不带姓名冒号前缀与旁白）"',
+      '}',
+      '',
+      '格式约束：',
+      '- accepted 为布尔值：根据角色人设、偏好与近期聊天氛围判断是否答应此次约见（答应填 true，婉拒或要求改地点/时间填 false）。',
+      '- reply 必须为第一人称口语化即时消息，自然回应地点、时间与附带私信。',
+      '- 所有键名与数据类型必须与上述 JSON 结构完全一致。',
+      '',
+      '请给出你的相关需求，我会以该格式为您生成相关内容。'
+    ].filter(Boolean).join('\n');
+
+    const myProfileLine = revealed
+      ? ('我的花粉资料：真名「' + (userRealName || userAlias || '巡防官') + '」' + (userAlias && userAlias !== userRealName ? ('（花瓣代号：' + userAlias + '）') : '') + '（已互透真名｜' + (myProfile.constitution || '伊芙') + '）' + (myProfile.bio ? ('｜' + myProfile.bio) : ''))
+      : (userAlias ? ('我的花粉资料：' + userAlias + '（尚未互透真名｜' + (myProfile.constitution || '伊芙') + '）' + (myProfile.bio ? ('｜' + myProfile.bio) : '')) : '');
+
+    const user = [
+      '圣母小助手，请你生成吧。',
+      '请以「' + partnerTitle + '」的身份回应我刚刚发出的花粉约见邀请。',
+      revealed && userRealName ? ('双方已互透真名，我的名称是「' + userRealName + '」。') : '',
+      myProfileLine,
+      historyLines.length ? ('【近期私聊记录】\n' + historyLines.join('\n')) : '【近期私聊记录】\n（暂无历史对话）',
+      '【我刚刚发出的约见邀请】',
+      '约见地点：' + String(invite.venue || '未指定').trim(),
+      '约见时间：' + String(invite.time || '未指定').trim(),
+      '附带私信：' + (String(invite.note || '').trim() || '（无）')
+    ].filter(Boolean).join('\n');
+
+    return {
+      regionKey: reg.key,
+      messages: [{ role: 'system', content: sys }, { role: 'user', content: user }],
+      apiOptions: { useActivePreset: true, maxTokens: 1024, worldBook: linkedWorldBook, includeGardenWorldbook: false }
+    };
+  }
+
+  function parseInviteReply(raw) {
+    const parsed = parseJsonSafe(raw);
+    if (parsed && typeof parsed.reply === 'string' && parsed.reply.trim()) {
+      return {
+        accepted: parsed.accepted !== false,
+        reply: parsed.reply.trim()
+      };
+    }
+    const cleaned = stripThink(raw);
+    return cleaned ? { accepted: true, reply: cleaned } : null;
+  }
+
   window.LPPollenDatePrompts = {
     resolveRegionMeta,
     parseJsonSafe,
@@ -408,6 +502,8 @@
     buildGenerateProfilesPrompt,
     buildChatReplyPrompt,
     buildCharacterCreationPrompt,
-    parseCharacterCreationResult
+    parseCharacterCreationResult,
+    buildInviteReplyPrompt,
+    parseInviteReply
   };
 })();

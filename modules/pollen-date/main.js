@@ -43,7 +43,7 @@
     shortlistOpen: false,
     inviteForId: null,
     tavernPreview: '',
-    invite: { venue: '', time: '', boundary: '', note: '' }
+    invite: { level1: '', level2: '', level3: '', dateStr: '', timeStr: '', minDateStr: '', minTimeStr: '', minDisplay: '', minUtcMs: 0, note: '', timeTouched: false }
   };
 
   const orient = () => (typeof window !== 'undefined' && window.innerWidth > window.innerHeight) ? 'landscape' : 'portrait';
@@ -52,6 +52,116 @@
   const toast = (msg) => { if (hudCtxRef && hudCtxRef.showToast) hudCtxRef.showToast(msg); };
   const currentRegion = () => (hudCtxRef?.globals?.get('worldRegion')?.flowerId) || (state && state.profile.region) || '雏菊区';
   const save = () => D().saveState(hudCtxRef, state);
+
+  function getCurrentWorldDateInfo(overrideDateStr) {
+    const raw = overrideDateStr !== undefined
+      ? String(overrideDateStr || '').trim()
+      : String((hudCtxRef && hudCtxRef.snapshot && hudCtxRef.snapshot.mvuStatus && hudCtxRef.snapshot.mvuStatus.world && hudCtxRef.snapshot.mvuStatus.world.date) || '').trim();
+    return D().parseWorldDateTime(raw) || D().parseWorldDateTime('2115/04/12 20:00');
+  }
+
+  function createInviteDraft(overrideDateStr) {
+    const now = getCurrentWorldDateInfo(overrideDateStr);
+    return {
+      level1: '',
+      level2: '',
+      level3: '',
+      dateStr: now.dateStr,
+      timeStr: now.timeStr,
+      minDateStr: now.dateStr,
+      minTimeStr: now.timeStr,
+      minDisplay: now.display,
+      minUtcMs: now.utcMs,
+      note: '',
+      timeTouched: false
+    };
+  }
+
+  function clampInviteDateTime(dateStr, timeStr, notify) {
+    const parsed = D().formatDateTimeParts(dateStr, timeStr);
+    const minMs = Number(ui.invite.minUtcMs) || 0;
+    if (!parsed || parsed.utcMs < minMs) {
+      ui.invite.dateStr = ui.invite.minDateStr;
+      ui.invite.timeStr = ui.invite.minTimeStr;
+      if (notify) toast('约见时间不能早于当前时间（' + ui.invite.minDisplay + '）');
+      return false;
+    }
+    ui.invite.dateStr = parsed.dateStr;
+    ui.invite.timeStr = parsed.timeStr;
+    ui.invite.timeTouched = true;
+    return true;
+  }
+
+  async function finalizeAcceptedInvite(ch, partner, iv, dateId, venue, resolvedTime, noteText, replyText) {
+    iv.status = '已确认赴约';
+    state.dates.unshift({ id: dateId, personId: ch.id, venue, time: resolvedTime, note: noteText, status: '已确认赴约', eventSynced: true });
+    const partnerName = D().displayName(partner, ch);
+    const evRes = await hudCtxRef?.bridge?.request?.('mvu:upsertPhoneEvent', {
+      id: dateId,
+      类型: '花粉约见',
+      来源: '花粉',
+      触发时机: resolvedTime,
+      地点: venue,
+      对象: partnerName,
+      摘要: noteText ? ('附带私信：' + noteText) : '花粉约见',
+      状态: '待触发'
+    }).catch(() => null);
+    if (evRes && evRes.mvuStatus && hudCtxRef?.snapshot) hudCtxRef.snapshot.mvuStatus = evRes.mvuStatus;
+    ch.messages.push({ id: 'mivok-' + Date.now().toString(36), from: 'them', text: replyText || ('好呀！我已确认赴约「' + venue + '」，到时候见~') });
+    await save();
+    toast('对方已同意约见并同步至终端变量！');
+    paint();
+  }
+
+  async function sendInviteRequest(ch, partner, iv, dateId, venue, resolvedTime, noteText, historySnapshot) {
+    const canApi = Boolean(
+      hudCtxRef && hudCtxRef.bridge && typeof hudCtxRef.bridge.request === 'function' &&
+      P() && typeof P().buildInviteReplyPrompt === 'function'
+    );
+    if (canApi && partner) {
+      try {
+        const reg = currentRegion();
+        const regMeta = P().resolveRegionMeta(partner.region || reg);
+        let ctx = null;
+        try {
+          ctx = await hudCtxRef.bridge.request('host:getForumContext', { mode: 'pollen-chat', regionKey: regMeta.key });
+        } catch (_) {}
+        const req = P().buildInviteReplyPrompt({
+          partner,
+          chat: Object.assign({}, ch, { messages: historySnapshot }),
+          myProfile: state.profile,
+          userName: (hudCtxRef && hudCtxRef.snapshot && hudCtxRef.snapshot.userName) || state.profile.name,
+          region: reg,
+          regionKey: regMeta.key,
+          invite: { venue, time: resolvedTime, note: noteText },
+          worldBook: (ctx && ctx.worldBook) || '',
+          pollenGuide: (ctx && ctx.pollenGuide) || ''
+        });
+        const res = await hudCtxRef.bridge.request('api:call', { messages: req.messages, options: req.apiOptions });
+        const parsed = P().parseInviteReply(res && res.text);
+        if (parsed && parsed.reply && state) {
+          if (parsed.accepted) {
+            await finalizeAcceptedInvite(ch, partner, iv, dateId, venue, resolvedTime, noteText, parsed.reply);
+          } else {
+            iv.status = '暂未答应';
+            ch.messages.push({ id: 'mivno-' + Date.now().toString(36), from: 'them', text: parsed.reply });
+            await save();
+            toast('对方回复了你的约见邀请');
+            paint();
+          }
+          return;
+        }
+      } catch (_) {
+        // 回退到本地兜底回应
+      }
+    }
+    if (inviteTimer) clearTimeout(inviteTimer);
+    inviteTimer = setTimeout(async () => {
+      inviteTimer = null;
+      if (!state) return;
+      await finalizeAcceptedInvite(ch, partner, iv, dateId, venue, resolvedTime, noteText, '好呀！我已确认赴约「' + venue + '」，到时候见~');
+    }, 450);
+  }
 
   function clearAsyncTimers() {
     if (swipeTimer) { clearTimeout(swipeTimer); swipeTimer = null; }
@@ -703,68 +813,81 @@
     }
     if (cmd === 'invite') {
       if (a === 'open') {
-        ui.inviteForId = b || ui.chatId;
-        ui.invite = { venue: D().VENUES[0].name, time: D().TIME_SLOTS[0], boundary: D().BOUNDARIES[0], note: '' };
+        const targetId = b || ui.chatId;
+        ui.inviteForId = targetId;
+        ui.invite = createInviteDraft();
+        paint();
+        if (hudCtxRef && hudCtxRef.bridge && typeof hudCtxRef.bridge.request === 'function') {
+          hudCtxRef.bridge.request('mvu:getStatus', {}).then((stRes) => {
+            if (!stRes) return;
+            if (hudCtxRef.snapshot) hudCtxRef.snapshot.mvuStatus = stRes;
+            const freshDate = stRes && stRes.world && stRes.world.date;
+            if (freshDate && ui.inviteForId === targetId && !ui.invite.timeTouched) {
+              const fresh = getCurrentWorldDateInfo(freshDate);
+              ui.invite.dateStr = fresh.dateStr;
+              ui.invite.timeStr = fresh.timeStr;
+              ui.invite.minDateStr = fresh.dateStr;
+              ui.invite.minTimeStr = fresh.timeStr;
+              ui.invite.minDisplay = fresh.display;
+              ui.invite.minUtcMs = fresh.utcMs;
+              paint();
+            }
+          }).catch(() => {});
+        }
+        return;
+      }
+      if (a === 'addr1') {
+        ui.invite.level1 = b;
+        ui.invite.level2 = b === '地表' ? '地表接待处' : '';
+        ui.invite.level3 = '';
         paint(); return;
       }
-      if (a === 'venue') { const v = D().VENUES.find((x) => x.id === b); if (v) ui.invite.venue = v.name; paint(); return; }
-      if (a === 'time') { ui.invite.time = D().TIME_SLOTS[Number(b)] || D().TIME_SLOTS[0]; paint(); return; }
-      if (a === 'tag') { ui.invite.boundary = D().BOUNDARIES[Number(b)] || D().BOUNDARIES[0]; paint(); return; }
+      if (a === 'addr2') {
+        ui.invite.level2 = b;
+        ui.invite.level3 = '';
+        paint(); return;
+      }
+      if (a === 'addr3') {
+        ui.invite.level3 = b;
+        paint(); return;
+      }
+      if (a === 'shift') {
+        const addMin = Number(b) || 0;
+        const cur = D().formatDateTimeParts(ui.invite.dateStr, ui.invite.timeStr);
+        const baseMs = Math.max(Number(ui.invite.minUtcMs) || 0, cur ? cur.utcMs : 0);
+        const nextDate = new Date(baseMs + addMin * 60000);
+        const p2 = (n) => String(n).padStart(2, '0');
+        const nextD = String(nextDate.getUTCFullYear()).padStart(4, '0') + '-' + p2(nextDate.getUTCMonth() + 1) + '-' + p2(nextDate.getUTCDate());
+        const nextT = p2(nextDate.getUTCHours()) + ':' + p2(nextDate.getUTCMinutes());
+        clampInviteDateTime(nextD, nextT, false);
+        paint(); return;
+      }
       if (a === 'send' && ui.inviteForId) {
+        const venue = D().buildInviteAddrText(ui.invite);
+        if (!venue) {
+          toast('请先选择约见地点（先点击地表或地下）');
+          return;
+        }
+        const dt = D().formatDateTimeParts(ui.invite.dateStr, ui.invite.timeStr);
+        if (!dt || dt.utcMs < (Number(ui.invite.minUtcMs) || 0)) {
+          clampInviteDateTime(ui.invite.dateStr, ui.invite.timeStr, true);
+          paint();
+          return;
+        }
+        const resolvedTime = dt.display;
+        const noteText = String(ui.invite.note || '').trim();
         const ch = ensureFriendChat(ui.inviteForId);
-        const dateId = '花粉约见·' + String(ui.invite.venue || '乐园').slice(0, 10) + '-' + String(Date.now()).slice(-4);
-        const iv = { venue: ui.invite.venue, time: ui.invite.time, boundary: ui.invite.boundary, note: ui.invite.note.trim(), status: '待对方回应', dateId };
+        const partner = state.profiles.find((p) => p.id === ch.id);
+        const historySnapshot = ch.messages.slice(-14);
+        const dateId = '花粉约见·' + String(venue).slice(0, 12) + '-' + String(Date.now()).slice(-4);
+        const iv = { venue, time: resolvedTime, note: noteText, status: '等待对方回应', dateId };
         const msg = { id: 'miv-' + Date.now().toString(36), from: 'me', invite: iv };
         ch.messages.push(msg);
         ui.chatId = ch.id; ui.tab = 'chat'; ui.inviteForId = null;
-        await save(); toast('私密约见卡已发出'); paint();
-        if (inviteTimer) clearTimeout(inviteTimer);
-        inviteTimer = setTimeout(async () => {
-          inviteTimer = null;
-          if (!state) return;
-          const worldDate = String(hudCtxRef?.snapshot?.mvuStatus?.world?.date || '').trim();
-          const resolvePollenSlot = (wStr, rawSlot) => {
-            const raw = String(rawSlot || '').trim();
-            if (!raw) return '今晚';
-            const dtRe = /(\d{3,4})\s*[-/年.]\s*(\d{1,2})\s*[-/月.]\s*(\d{1,2})(?:[^\d]+(\d{1,2})\s*[:：时点]\s*(\d{1,2}))?/;
-            if (dtRe.test(raw)) return raw;
-            const wm = wStr.match(dtRe);
-            if (!wm) return raw;
-            const y = Number(wm[1]), mo = Number(wm[2]), da = Number(wm[3]);
-            const curH = wm[4] !== undefined ? Number(wm[4]) : 12;
-            const tm = raw.match(/(\d{1,2})\s*[:：]\s*(\d{2})/);
-            const hh = tm ? Number(tm[1]) : 20, mm = tm ? Number(tm[2]) : 0;
-            let off = 0;
-            if (/后天|后日/.test(raw)) off = 2;
-            else if (/明天|明日|明晚|次日/.test(raw)) off = 1;
-            else if (/周末/.test(raw)) {
-              const dow = new Date(Date.UTC(y, mo - 1, da)).getUTCDay();
-              off = dow === 6 ? 0 : (6 - dow);
-            } else if (/今晚|今日|今天/.test(raw)) {
-              off = (hh < 5 && curH >= 18) ? 1 : 0;
-            }
-            const d = new Date(Date.UTC(y, mo - 1, da + off, hh, mm));
-            const p2 = (n) => String(n).padStart(2, '0');
-            return d.getUTCFullYear() + '/' + p2(d.getUTCMonth() + 1) + '/' + p2(d.getUTCDate()) + ' ' + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) + '（' + raw + '）';
-          };
-          const resolvedTime = resolvePollenSlot(worldDate, iv.time || '今晚');
-          iv.status = '已确认赴约';
-          state.dates.unshift({ id: dateId, personId: ch.id, venue: iv.venue, time: resolvedTime, boundary: iv.boundary, note: iv.note, status: '已确认赴约', eventSynced: true });
-          const partnerName = D().displayName(byId(ch.id), ch);
-          const evRes = await hudCtxRef?.bridge?.request?.('mvu:upsertPhoneEvent', {
-            id: dateId,
-            类型: '花粉约见',
-            来源: '花粉',
-            触发时机: resolvedTime,
-            地点: iv.venue || '永不凋谢的乐园',
-            对象: partnerName,
-            摘要: '边界默契：' + (iv.boundary || '尊重安全词') + (iv.note ? '；备注：' + iv.note : ''),
-            状态: '待触发'
-          }).catch(() => null);
-          if (evRes && evRes.mvuStatus && hudCtxRef?.snapshot) hudCtxRef.snapshot.mvuStatus = evRes.mvuStatus;
-          ch.messages.push({ id: 'mivok-' + Date.now().toString(36), from: 'them', text: '好呀！我已确认赴约「' + iv.venue + '」，已同步进你的乐园行程单啦~' });
-          await save(); toast('对方已确认约见并同步至终端变量！'); paint();
-        }, 550);
+        await save();
+        toast('约见邀请已发出，等待对方回应…');
+        paint();
+        sendInviteRequest(ch, partner, iv, dateId, venue, resolvedTime, noteText, historySnapshot);
         return;
       }
     }
@@ -832,9 +955,37 @@
     }
   }
 
+  function syncInviteDateTimeFromInputs(notify) {
+    if (!portalEl || !ui.inviteForId) return;
+    const dEl = portalEl.querySelector('#pd-iv-date');
+    const tEl = portalEl.querySelector('#pd-iv-time');
+    const dVal = dEl ? dEl.value : ui.invite.dateStr;
+    const tVal = tEl ? tEl.value : ui.invite.timeStr;
+    const ok = clampInviteDateTime(dVal, tVal, notify);
+    if (!ok) {
+      if (dEl) dEl.value = ui.invite.dateStr;
+      if (tEl) tEl.value = ui.invite.timeStr;
+    }
+    if (tEl) {
+      if (ui.invite.dateStr === ui.invite.minDateStr && ui.invite.minTimeStr) {
+        tEl.setAttribute('min', ui.invite.minTimeStr);
+      } else {
+        tEl.removeAttribute('min');
+      }
+    }
+  }
+
   function onWinInput(ev) {
     const t = ev.target;
     if (t && t.id === 'pd-iv-note') ui.invite.note = t.value;
+    if (t && t.id === 'pd-iv-detail') {
+      ui.invite.level3 = t.value;
+      const pv = portalEl && portalEl.querySelector('.pd-iv-preview strong');
+      if (pv) pv.textContent = D().buildInviteAddrText(ui.invite) || '请先点击地表或地下选择约见地点';
+    }
+    if (t && (t.id === 'pd-iv-date' || t.id === 'pd-iv-time')) {
+      syncInviteDateTimeFromInputs(false);
+    }
     if (t && t.id === 'pd-sig-text') ui.signalDraft.text = t.value;
     if (t && t.id === 'pd-custom-pref' && state) {
       if (!state.settings) state.settings = {};
@@ -843,9 +994,17 @@
     }
   }
 
+  function onWinChange(ev) {
+    const t = ev.target;
+    if (t && (t.id === 'pd-iv-date' || t.id === 'pd-iv-time')) {
+      syncInviteDateTimeFromInputs(true);
+    }
+  }
+
   function bindWinEvents(win) {
     win.addEventListener('click', onWinClick);
     win.addEventListener('input', onWinInput);
+    win.addEventListener('change', onWinChange);
     win.addEventListener('keydown', (ev) => {
       if (ev.key === 'Enter' && ev.target?.id === 'pd-chat-input') { ev.preventDefault(); sendChatText(ev.target.value); }
     });
@@ -921,7 +1080,7 @@
     else if (target === 'encounter') { ui.tab = 'pollination'; ui.sub = 'encounter'; }
     else if (target === 'shortlist') { ui.tab = 'shortlist'; }
     else if (target === 'chat') { ui.tab = 'chat'; }
-    else if (target === 'invite') { ui.tab = 'chat'; ui.inviteForId = state.chats[0]?.id || 'u2'; ui.invite = { venue: D().VENUES[0].name, time: D().TIME_SLOTS[0], boundary: D().BOUNDARIES[0], note: '' }; }
+    else if (target === 'invite') { ui.tab = 'chat'; ui.inviteForId = state.chats[0]?.id || 'u2'; ui.invite = createInviteDraft(); }
     else if (target === 'dates') { ui.tab = 'profile'; ui.meTab = 'dates'; }
     else if (target === 'profile') { ui.tab = 'profile'; ui.meTab = 'shortlist'; }
     else { ui.tab = 'pollination'; ui.sub = 'recommend'; }

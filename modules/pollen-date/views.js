@@ -221,10 +221,9 @@
       const nm = D().displayName(p, c);
       const lastMsg = c.messages[c.messages.length - 1];
       return '<button type="button" class="pd-thread-item' + (c.id === active.id ? ' is-on' : '') + '" data-pd="chat:open:' + esc(c.id) + '">' +
-        '<img class="pd-av" src="' + esc(D().makeAvatar(nm)) + '" alt="">' +
         '<div style="flex:1;min-width:0">' +
           '<div style="display:flex;align-items:center;gap:4px"><strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(nm) + '</strong>' + (c.unread ? '<span class="pd-badge" style="padding:0 5px">' + c.unread + '</span>' : '') + '</div>' +
-          '<small style="display:block;font-size:11px;color:var(--pd-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (lastMsg ? esc(lastMsg.invite ? '【乐园约见邀请】' : lastMsg.text) : '已开启私聊') + '</small>' +
+          '<small style="display:block;font-size:11px;color:var(--pd-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (lastMsg ? esc(lastMsg.invite ? '【约见邀请】' : lastMsg.text) : '已开启私聊') + '</small>' +
         '</div>' +
       '</button>';
     }).join('');
@@ -233,22 +232,30 @@
       if (m.invite) {
         const iv = m.invite;
         return '<div class="pd-invite-card">' +
-          '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><strong style="color:var(--pd-rose-deep);font-size:13px">永不凋谢的乐园 · 私密约见</strong><span class="pd-badge ' + (iv.status === '已确认赴约' ? 'is-green' : 'is-gold') + '">' + esc(iv.status) + '</span></div>' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><strong style="color:var(--pd-rose-deep);font-size:13px">花粉 · 约见邀请</strong><span class="pd-badge ' + (iv.status === '已确认赴约' ? 'is-green' : 'is-gold') + '">' + esc(iv.status) + '</span></div>' +
           '<div style="font-size:12.5px;font-weight:700">' + esc(iv.venue) + '</div>' +
-          '<div style="font-size:12px;color:var(--pd-mid)">时段：' + esc(iv.time) + ' · 默契：' + esc(iv.boundary) + '</div>' +
-          (iv.note ? '<div style="font-size:11.5px;color:var(--pd-soft)">备注：' + esc(iv.note) + '</div>' : '') +
+          '<div style="font-size:12px;color:var(--pd-mid)">时间：' + esc(iv.time) + '</div>' +
+          (iv.note ? '<div style="font-size:11.5px;color:var(--pd-soft)">附带私信：' + esc(iv.note) + '</div>' : '') +
           (iv.status === '已确认赴约' && iv.dateId ? '<div style="display:flex;justify-content:flex-end;margin-top:2px"><button type="button" class="pd-gold-btn" data-pd="date:push:' + esc(iv.dateId) + '">' + ico('send') + '<span>推送约见剧情到酒馆</span></button></div>' : '') +
         '</div>';
       }
       return '<div class="pd-msg' + (m.from === 'me' ? ' is-me' : '') + '">' + esc(m.text) + '</div>';
     }).join('') : '<div style="margin:auto;text-align:center;font-size:12px;color:var(--pd-soft);padding:18px 12px">已开启私聊，发一条消息开始对话吧~</div>';
 
+    const isMaskLoading = Boolean(ui && ui.charGenId === active.id);
+    const isMaskError = Boolean(!isMaskLoading && partner && !partner.characterProfile && partner.charGenStatus === 'error');
+    const isMasked = isMaskLoading || isMaskError;
+    const maskHtml = isMaskLoading
+      ? '<div class="pd-chat-mask" role="status"><div class="pd-chat-mask-card">' + ico('refresh') + '<strong>正在生成该人物</strong></div></div>'
+      : (isMaskError
+          ? '<div class="pd-chat-mask" role="alert"><div class="pd-chat-mask-card"><strong>人物生成失败，请重试</strong><button type="button" class="pd-primary-btn" data-pd="chargen:retry:' + esc(active.id) + '">重新生成</button></div></div>'
+          : '');
+
     return '<div class="pd-chat-shell">' +
       '<aside class="pd-thread-list" aria-label="花粉私聊列表">' + listHtml + '</aside>' +
-      '<section class="pd-chat-pane">' +
+      '<section class="pd-chat-pane' + (isMasked ? ' is-masked' : '') + '">' +
         '<header class="pd-chat-hdr">' +
           '<div style="display:flex;align-items:center;gap:8px;min-width:0">' +
-            '<img class="pd-av" style="width:36px;height:36px" src="' + esc(D().makeAvatar(pName)) + '" alt="">' +
             '<div><div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap"><strong style="font-size:14px">' + esc(pName) + '</strong>' +
               (partner ? '<span class="pd-badge ' + typeCls(partner.sexType || partner.constitution) + '">' + esc(partner.sexType || partner.constitution) + '</span>' : '') +
               '<span class="pd-badge' + (active.revealed ? ' is-green' : ' is-gold') + '">' + (active.revealed ? '已互透真名' : '匿名保护中') + '</span>' +
@@ -256,14 +263,13 @@
           '</div>' +
           '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' +
             (partner && partner.characterProfile ? '<button type="button" class="pd-pill-btn" data-pd="detail:open:' + esc(active.id) + '">独立档案</button>' : '') +
-            (partner && partner.charGenStatus === 'error' && ui.charGenId !== active.id ? '<button type="button" class="pd-pill-btn" data-pd="chargen:retry:' + esc(active.id) + '">重试生成档案</button>' : '') +
             (!active.revealed ? '<button type="button" class="pd-pill-btn" data-pd="chat:reveal:' + esc(active.id) + '">' + ico('shield') + '<span>互透真名</span></button>' : '') +
             '<button type="button" class="pd-gold-btn" data-pd="invite:open:' + esc(active.id) + '">' + ico('calendar') + '<span>发起约见</span></button>' +
           '</div>' +
         '</header>' +
-        (ui.charGenId === active.id ? '<div class="pd-chargen-banner" role="status">' + ico('refresh') + '<span>正在根据《人物创作指导》生成独立人物档案，请稍候…</span></div>' : '') +
         '<div class="pd-chat-msgs" id="pd-chat-msgs">' + msgsHtml + '</div>' +
-        '<div class="pd-chat-in"><input id="pd-chat-input" placeholder="匿名私信聊几句，或直接邀约「永不凋谢的乐园」…"><button type="button" class="pd-primary-btn" data-pd="chat:send">' + ico('send') + '<span>发送</span></button></div>' +
+        '<div class="pd-chat-in"><input id="pd-chat-input" placeholder="匿名私信聊几句，或点击右上角发起约见…"><button type="button" class="pd-primary-btn" data-pd="chat:send">' + ico('send') + '<span>发送</span></button></div>' +
+        maskHtml +
       '</section>' +
     '</div>';
   }
@@ -281,11 +287,11 @@
           return '<div class="pd-row" style="flex-wrap:wrap">' +
             '<div style="flex:1;min-width:190px"><strong>' + esc(d.venue) + '</strong>' +
               '<div style="font-size:12px;color:var(--pd-mid)">同行：' + esc(nm) + '（' + esc(partner?.constitution || '伊芙') + '）· ' + esc(d.time) + '</div>' +
-              '<div style="font-size:11.5px;color:var(--pd-soft)">默契边界：' + esc(d.boundary) + (d.note ? ' · ' + esc(d.note) : '') + '</div>' +
+              ((d.note || d.boundary) ? '<div style="font-size:11.5px;color:var(--pd-soft)">' + esc(d.note ? ('附带私信：' + d.note) : ('默契边界：' + d.boundary)) + '</div>' : '') +
             '</div>' +
             '<div style="display:flex;align-items:center;gap:6px"><span class="pd-badge is-green">' + esc(d.status) + '</span><button type="button" class="pd-gold-btn" data-pd="date:push:' + esc(d.id) + '">推送剧情到酒馆</button><button type="button" class="pd-pill-btn" data-pd="date:cancel:' + esc(d.id) + '">取消</button></div>' +
           '</div>';
-        }).join('') : '<div style="text-align:center;padding:24px;color:var(--pd-soft)">还没有预约的「永不凋谢的乐园」行程，去私聊页发起邀约吧~</div>') +
+        }).join('') : '<div style="text-align:center;padding:24px;color:var(--pd-soft)">还没有预约的约见行程，去私聊页发起约见吧~</div>') +
       '</section>';
     } else if (ui.meTab === 'settings') {
       const items = [
@@ -407,18 +413,47 @@
     if (ui.inviteForId) {
       const partner = state.profiles.find((x) => x.id === ui.inviteForId);
       const chat = state.chats.find((c) => c.id === ui.inviteForId);
-      const iv = ui.invite;
+      const iv = ui.invite || {};
+      const BASE_ADDR = D().BASE_ADDR || {};
+      const lv1Obj = iv.level1 ? BASE_ADDR[iv.level1] : null;
+      const lv2Obj = (lv1Obj && iv.level2 && lv1Obj.zones) ? lv1Obj.zones[iv.level2] : null;
+      const previewAddr = D().buildInviteAddrText ? D().buildInviteAddrText(iv) : '';
+      const addrHtml =
+        '<div class="pd-iv-addr-box">' +
+          '<div class="pd-filter-row" style="flex-wrap:wrap">' +
+            Object.keys(BASE_ADDR).map((k) => '<button type="button" class="pd-chip' + (iv.level1 === k ? ' is-on' : '') + '" data-pd="invite:addr1:' + esc(k) + '">' + esc(k) + '</button>').join('') +
+          '</div>' +
+          (lv1Obj
+            ? ('<div class="pd-filter-row" style="flex-wrap:wrap">' +
+                Object.keys(lv1Obj.zones).map((z) => '<button type="button" class="pd-chip' + (iv.level2 === z ? ' is-on' : '') + '" data-pd="invite:addr2:' + esc(z) + '">' + esc(z) + '</button>').join('') +
+              '</div>')
+            : '') +
+          (lv2Obj && lv2Obj.spots && lv2Obj.spots.length
+            ? ('<div class="pd-filter-row" style="flex-wrap:wrap">' +
+                lv2Obj.spots.map((sp) => '<button type="button" class="pd-chip' + (iv.level3 === sp ? ' is-on' : '') + '" data-pd="invite:addr3:' + esc(sp) + '">' + esc(sp) + '</button>').join('') +
+              '</div>')
+            : '') +
+          (lv1Obj && (iv.level1 === '地表' || (lv2Obj && lv2Obj.needDetail))
+            ? ('<input id="pd-iv-detail" maxlength="40" value="' + esc(iv.level3 || '') + '" placeholder="' + (iv.level1 === '地表' ? '具体地点（选填，默认地表接待处，如商圈/酒店等）' : '具体地点或房号（点选上方地点或手动补充）') + '">')
+            : '') +
+          '<div class="pd-iv-preview"><span>已选地点：</span><strong>' + esc(previewAddr || '请先点击地表或地下选择约见地点') + '</strong></div>' +
+        '</div>';
+
       return '<div class="pd-modal-bg" data-pd="modal:close"><div class="pd-modal" data-pd="noop">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between"><strong style="font-size:15px;color:var(--pd-rose-deep)">发起「永不凋谢的乐园」约见</strong><button type="button" class="pd-pill-btn" data-pd="modal:close">关闭</button></div>' +
-        '<div style="font-size:12.5px;color:var(--pd-mid)">邀约对象：<b>' + esc(D().displayName(partner, chat)) + '</b>（' + esc(partner?.constitution || '伊芙') + '）</div>' +
-        '<div style="font-size:12px;font-weight:700;color:var(--pd-rose-deep)">选择地点包厢</div>' +
-        '<div class="pd-choice-grid">' + D().VENUES.map((v) => '<button type="button" class="pd-choice-card' + (iv.venue === v.name ? ' is-on' : '') + '" data-pd="invite:venue:' + esc(v.id) + '"><strong style="font-size:12px">' + esc(v.name) + '</strong><small style="font-size:11px;color:var(--pd-soft)">' + esc(v.tag) + '</small></button>').join('') + '</div>' +
-        '<div style="font-size:12px;font-weight:700;color:var(--pd-rose-deep)">约见时段</div>' +
-        '<div class="pd-filter-row" style="flex-wrap:wrap">' + D().TIME_SLOTS.map((t, ti) => '<button type="button" class="pd-chip' + (iv.time === t ? ' is-on' : '') + '" data-pd="invite:time:' + ti + '">' + esc(t) + '</button>').join('') + '</div>' +
-        '<div style="font-size:12px;font-weight:700;color:var(--pd-rose-deep)">安全与默契边界</div>' +
-        '<div class="pd-filter-row" style="flex-wrap:wrap">' + D().BOUNDARIES.map((b, bi) => '<button type="button" class="pd-chip' + (iv.boundary === b ? ' is-on' : '') + '" data-pd="invite:tag:' + bi + '">' + esc(b) + '</button>').join('') + '</div>' +
-        '<textarea id="pd-iv-note" rows="2" placeholder="可选补充备注（例如带花茶/提前到达等）…">' + esc(iv.note) + '</textarea>' +
-        '<div style="display:flex;justify-content:flex-end;gap:7px"><button type="button" class="pd-pill-btn" data-pd="modal:close">取消</button><button type="button" class="pd-gold-btn" data-pd="invite:send">' + ico('send') + '<span>发出私密约见卡</span></button></div>' +
+        '<div style="display:flex;align-items:center;justify-content:space-between"><strong style="font-size:15px;color:var(--pd-rose-deep)">发起约见</strong><button type="button" class="pd-pill-btn" data-pd="modal:close">关闭</button></div>' +
+        '<div style="font-size:12.5px;color:var(--pd-mid)">邀约对象：<b>' + esc(D().displayName(partner, chat)) + '</b>（' + esc(partner?.sexType || partner?.constitution || '伊芙') + '）</div>' +
+        '<div style="font-size:12px;font-weight:700;color:var(--pd-rose-deep)">约见地点</div>' +
+        addrHtml +
+        '<div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap"><span style="font-size:12px;font-weight:700;color:var(--pd-rose-deep)">约见时段</span><small style="font-size:11px;color:var(--pd-soft)">不能早于当前时间：' + esc(iv.minDisplay || '') + '</small></div>' +
+        '<div class="pd-iv-dt-row">' +
+          '<input type="date" id="pd-iv-date" min="' + esc(iv.minDateStr || '') + '" value="' + esc(iv.dateStr || '') + '">' +
+          '<input type="time" id="pd-iv-time"' + (iv.dateStr === iv.minDateStr && iv.minTimeStr ? (' min="' + esc(iv.minTimeStr) + '"') : '') + ' value="' + esc(iv.timeStr || '') + '">' +
+        '</div>' +
+        '<div class="pd-filter-row" style="flex-wrap:wrap">' +
+          [['30', '+30分钟'], ['60', '+1小时'], ['120', '+2小时'], ['1440', '+1天']].map(([mins, lbl]) => '<button type="button" class="pd-chip" data-pd="invite:shift:' + mins + '">' + lbl + '</button>').join('') +
+        '</div>' +
+        '<textarea id="pd-iv-note" rows="2" placeholder="附带一句私信">' + esc(iv.note || '') + '</textarea>' +
+        '<div style="display:flex;justify-content:flex-end;gap:7px"><button type="button" class="pd-pill-btn" data-pd="modal:close">取消</button><button type="button" class="pd-gold-btn" data-pd="invite:send">' + ico('send') + '<span>约炮！！！</span></button></div>' +
       '</div></div>';
     }
     if (ui.tavernPreview) {
