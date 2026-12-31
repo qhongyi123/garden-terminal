@@ -298,7 +298,7 @@
             id: videoId, isSample: false, category: '花潮视频',
             author: nick, handle: String(au.email || '').replace(/^@/, '') || ('fn_' + idx),
             isLive: Boolean(vObj.isLive),
-            liveViewers: vObj.isLive ? (String(vObj.liveViewers || '1,820 在线')) : undefined,
+            liveViewers: vObj.isLive ? String(vObj.liveViewers || '1,820 在线') : '',
             title: vTitle,
             duration: vObj.isLive ? '直播中' : String(vObj.duration || '04:15').slice(0, 12),
             views: Math.max(100, Number(item.views) || Math.floor(4000 + Math.random() * 24000)),

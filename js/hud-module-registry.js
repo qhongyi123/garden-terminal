@@ -132,7 +132,8 @@
         value = { ...D.buildRegionPayload(district, value), mode: value.mode || (value.source === 'mvu' ? 'auto' : 'manual') };
       }
       const next = remove ? null : JSON.parse(JSON.stringify(value, (_, v) => {
-        if (['undefined','function','symbol','bigint'].includes(typeof v) ||
+        if (v === undefined) return undefined;
+        if (['function','symbol','bigint'].includes(typeof v) ||
             (typeof v === 'number' && !Number.isFinite(v))) throw Error('共享变量只能保存有效的 JSON 数据');
         return v;
       }));
