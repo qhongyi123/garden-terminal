@@ -23,7 +23,8 @@
     eye: 'M2 12s3.8-6 10-6 10 6 10 6-3.8 6-10 6-10-6-10-6z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
     sliders: 'M4 7h16M8 7v0M4 17h16M16 17v0 M8 4v6M16 14v6',
     plus: 'M12 5v14M5 12h14',
-    flip: 'M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5'
+    flip: 'M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5',
+    gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4 0a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z'
   };
   const ico = (name, cls) => '<svg' + (cls ? ' class="' + esc(cls) + '"' : '') + ' viewBox="0 0 24 24" aria-hidden="true"><path d="' + (ICONS[name] || ICONS.spark) + '"/></svg>';
 
@@ -41,8 +42,19 @@
     '正好同在花冠层，下班顺路一起微醺一下再回房？'
   ];
 
-  const PACE_FILTERS = ['直球速约', '慢热调情', '温柔治愈', '强势支配', '多人/交换'];
-  const VENUE_FILTERS = ['永不凋谢的乐园', '蜜露三层包厢', '来我宿舍', '去你那'];
+  const PACE_FILTERS = ['单人', '多人', '仅口交', '仅手交', '仅肛交', '仅性交'];
+  const VENUE_FILTERS = ['娱乐区', '宿舍区', '野战', '面谈'];
+  const BASE_BODY_PARTS = ['小穴', '菊穴', '阴茎', '乳房'];
+  const EXTRA_BODY_PART_SETTINGS = [
+    { key: 'bodyPartFoot', label: '脚' },
+    { key: 'bodyPartArmpit', label: '腋下' },
+    { key: 'bodyPartMouth', label: '嘴巴' }
+  ];
+  function getAvailableBodyParts(settings) {
+    const s = settings || {};
+    const extra = EXTRA_BODY_PART_SETTINGS.filter((it) => Boolean(s[it.key])).map((it) => it.label);
+    return BASE_BODY_PARTS.concat(extra);
+  }
   const INTENT_PRESETS = [
     '🔥 今晚就约 · 已订乐园房',
     '🛁 刚下夜班 · 求贴贴回能',
@@ -214,7 +226,11 @@
       settings: {
         anonDefault: true,
         sameRegionFirst: true,
-        leftSwipeAutoFriend: false
+        leftSwipeAutoFriend: false,
+        generateCount: 'auto',
+        bodyPartFoot: false,
+        bodyPartArmpit: false,
+        bodyPartMouth: false
       },
       mySignal: null,
       profiles,
@@ -335,7 +351,8 @@
 
   window.LPPollenDateData = {
     KEY, esc, ico, VENUES, TIME_SLOTS, BOUNDARIES, ICEBREAKERS,
-    PACE_FILTERS, VENUE_FILTERS, INTENT_PRESETS, LIVE_SIGNALS,
+    PACE_FILTERS, VENUE_FILTERS, BASE_BODY_PARTS, EXTRA_BODY_PART_SETTINGS, getAvailableBodyParts,
+    INTENT_PRESETS, LIVE_SIGNALS,
     makeAvatar, createDefaultState, loadState, saveState,
     displayName, generateReply, buildTavernPrompt, pickImage
   };

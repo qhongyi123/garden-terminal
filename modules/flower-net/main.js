@@ -12,8 +12,10 @@
     { cls: 'is-emerald', mx: '76%', my: '62%', len: '175px', dur: '4.1s', del: '0.6s' }
   ];
 
-  let portalEl = null, hudCtxRef = null, enterTimer = null, closeTimer = null, videoLoadTimer = null;
+  let portalEl = null, hudCtxRef = null, enterTimer = null, closeTimer = null, videoLoadTimer = null, cooldownTimer = null;
   let state = null;
+  const COOLDOWN_MINUTES = 30;
+  const COOLDOWN_MSG = '您刷的太多啦，角色们短时间内不会再发布动态的，请稍后再来吧~';
 
   const ui = {
     tab: 'tide',
@@ -34,6 +36,7 @@
     modal: null,
     refreshing: false,
     refreshError: null,
+    cooldownPopup: null,
     shareTarget: null,
     quoteNote: '',
     detailPostId: null,
@@ -69,6 +72,7 @@
     if (enterTimer) { clearTimeout(enterTimer); enterTimer = null; }
     if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
     if (videoLoadTimer) { clearTimeout(videoLoadTimer); videoLoadTimer = null; }
+    if (cooldownTimer) { clearTimeout(cooldownTimer); cooldownTimer = null; }
     if (window.LPGardenForum && typeof window.LPGardenForum.unmountEmbedded === 'function') {
       window.LPGardenForum.unmountEmbedded();
     }
@@ -180,6 +184,15 @@
         '</nav>' +
         '<main class="fn-stage' + (isTide ? ' is-tide-shell' : '') + (isBlogSplit ? ' is-home-split' : '') + (isForumTab ? ' is-gf-host' : '') + '">' + bodyHtml + '</main>' +
       '</div>' +
+      (ui.cooldownPopup && isTide
+        ? ('<div class="fn-cool-pop" role="status" aria-live="polite">' +
+            '<div class="fn-cool-pop-hd">' +
+              '<span class="fn-cool-pop-title">⏳ 刷新冷却中</span>' +
+              '<button type="button" class="fn-cool-pop-x" data-fn="cool:close" aria-label="关闭提示">×</button>' +
+            '</div>' +
+            '<div class="fn-cool-pop-msg">' + esc(ui.cooldownPopup.msg || COOLDOWN_MSG) + '</div>' +
+          '</div>')
+        : '') +
       (ui.refreshError && isTide
         ? ('<div class="fn-err-pop" role="alert" aria-live="polite">' +
             '<div class="fn-err-pop-hd">' +
@@ -227,6 +240,19 @@
     paint();
   }
 
+  function showCooldownPopup(msg) {
+    if (cooldownTimer) { clearTimeout(cooldownTimer); cooldownTimer = null; }
+    ui.cooldownPopup = { msg: msg || COOLDOWN_MSG, at: Date.now() };
+    paint();
+    cooldownTimer = setTimeout(() => {
+      cooldownTimer = null;
+      if (ui.cooldownPopup) {
+        ui.cooldownPopup = null;
+        paint();
+      }
+    }, 4500);
+  }
+
   function resolveWorldDate(forumCtx) {
     const mvu = hudCtxRef?.snapshot?.mvuStatus;
     const raw = (mvu && (mvu.world?.date || mvu.世界?.日期))
@@ -236,9 +262,48 @@
     return String(raw || '').trim();
   }
 
-  async function refreshFeed() {
+  function resolveGameMinutes(forumCtx, worldDate) {
+    const P = window.LPFlowerNetPrompts;
+    if (!P || typeof P.parseGameMinutes !== 'function') return null;
+    const mvu = hudCtxRef?.snapshot?.mvuStatus;
+    const timePart = (mvu && (mvu.world?.time || mvu.世界?.时间))
+      || hudCtxRef?.snapshot?.worldTime?.time
+      || forumCtx?.worldTime?.time
+      || '';
+    const dateStr = String(worldDate || '').trim();
+    const combined = (dateStr && timePart && !/\d{1,2}:\d{2}/.test(dateStr))
+      ? (dateStr + ' ' + String(timePart).trim())
+      : (dateStr || String(timePart || '').trim());
+    let mins = P.parseGameMinutes(combined);
+    if (mins === null && hudCtxRef?.snapshot?.gardenClock) {
+      const gc = hudCtxRef.snapshot.gardenClock;
+      const gcStr = typeof gc === 'string' ? gc : [gc.date, gc.time].filter(Boolean).join(' ');
+      mins = P.parseGameMinutes(gcStr);
+    }
+    return mins;
+  }
+
+  function getRegionAllBloggers(regionKey, regionName) {
+    const B = window.LPFlowerNetBloggers;
+    const names = [];
+    if (B) {
+      const off = B.OFFICIAL_ACCOUNTS && B.OFFICIAL_ACCOUNTS[regionKey];
+      if (off && off.nickname) names.push(off.nickname);
+      const builtins = B.BUILTIN_BLOGGERS || {};
+      Object.values(builtins).forEach((b) => {
+        if (b && b.nickname && b.region === regionName && !names.includes(b.nickname)) {
+          names.push(b.nickname);
+        }
+      });
+    }
+    return names;
+  }
+
+  async function refreshFeed(targetAuthorName) {
     if (ui.refreshing || !state) return;
     ui.refreshError = null;
+    ui.cooldownPopup = null;
+    if (cooldownTimer) { clearTimeout(cooldownTimer); cooldownTimer = null; }
     const P = window.LPFlowerNetPrompts;
     if (!P) { toast('花潮 // 提示词模块未加载'); return; }
     if (!hudCtxRef?.bridge?.request) { toast('花潮 // 当前环境未连接 API 通道'); return; }
@@ -254,19 +319,55 @@
       const worldBook = (forumCtx && forumCtx.worldBook) || '';
       const flowerNetGuide = (forumCtx && forumCtx.flowerNetGuide) || '';
       const worldDate = resolveWorldDate(forumCtx);
-      const nowMs = Date.now();
-      const trendCheck = P.shouldRefreshTrends(state.trendsMeta && state.trendsMeta[regionKey], worldDate, nowMs);
-      const currentTrends = D().getTrendsForRegion ? D().getTrendsForRegion(state, region) : (state.trends || []);
+      const currentGameMin = resolveGameMinutes(forumCtx, worldDate);
       const followedProfiles = D().getFollowedAuthorProfiles ? D().getFollowedAuthorProfiles(state, region) : [];
+
+      const singleAuthor = String(targetAuthorName || '').trim();
+      const targetAuthors = singleAuthor
+        ? [singleAuthor]
+        : (ui.feedFilter === 'following'
+            ? followedProfiles.map((a) => a.nickname).filter(Boolean)
+            : getRegionAllBloggers(regionKey, regionName));
+
+      const lastMap = (state.authorLastPostMin && typeof state.authorLastPostMin === 'object')
+        ? state.authorLastPostMin
+        : {};
+      const isInCooldown = (nick) => {
+        if (currentGameMin === null || !nick) return false;
+        const prev = lastMap[nick];
+        if (prev == null || !Number.isFinite(Number(prev))) return false;
+        const diff = currentGameMin - Number(prev);
+        return diff >= 0 && diff < COOLDOWN_MINUTES;
+      };
+
+      if (currentGameMin !== null && targetAuthors.length > 0 && targetAuthors.every(isInCooldown)) {
+        ui.refreshing = false;
+        showCooldownPopup(COOLDOWN_MSG);
+        return;
+      }
+
+      const cooldownAuthors = currentGameMin !== null ? targetAuthors.filter(isInCooldown) : [];
+      const availableAuthors = targetAuthors.filter((n) => !cooldownAuthors.includes(n));
+      const nowMs = Date.now();
+      const trendCheck = singleAuthor
+        ? { refresh: false, reason: 'author-profile' }
+        : P.shouldRefreshTrends(state.trendsMeta && state.trendsMeta[regionKey], worldDate, nowMs);
+      const currentTrends = D().getTrendsForRegion ? D().getTrendsForRegion(state, region) : (state.trends || []);
       const recentPosts = (state.posts || []).slice(0, 6).map((x) => {
         const np = D().normalizePost(x);
         return np ? np.postInfo.content.text : '';
       }).filter(Boolean);
+      const targetAuthorProfile = singleAuthor && D().getAuthorProfile
+        ? D().getAuthorProfile(state, singleAuthor, region)
+        : (singleAuthor || null);
 
       const req = P.buildRefreshFeedPrompt({
         regionKey,
         regionName,
         filter: ui.feedFilter,
+        targetAuthor: targetAuthorProfile,
+        cooldownAuthors,
+        availableAuthorCount: availableAuthors.length,
         followedAuthors: followedProfiles,
         currentTrends,
         includeTrends: trendCheck.refresh,
@@ -283,17 +384,21 @@
       if (!rawPosts.length) throw new Error('未解析出有效花潮动态，请重试');
 
       const ts = Date.now().toString(36);
-      const created = rawPosts.slice(0, 6).map((item, idx) => {
+      const maxPosts = singleAuthor ? 2 : 5;
+      const created = rawPosts.slice(0, maxPosts).map((item, idx) => {
         const au = item.authorInfo || {};
         const pi = item.postInfo || {};
         const ct = pi.content || {};
-        const nick = String(au.nickname || item.author || ('巡防官_' + (idx + 1))).trim().slice(0, 24);
+        const nick = singleAuthor || String(au.nickname || item.author || ('巡防官_' + (idx + 1))).trim().slice(0, 24);
         const isVid = ct.type === 'video' || Boolean(ct.video && ct.video.title);
         let videoId = null;
         if (isVid) {
           const vObj = ct.video || {};
           videoId = 'fnv-' + ts + '-' + idx;
           const vTitle = String(vObj.title || ct.text || '花潮短视频').slice(0, 60);
+          const aiMask = String(vObj.maskText || '').trim();
+          const vMasked = Boolean(aiMask);
+          const vMaskText = aiMask;
           state.videos.unshift({
             id: videoId, isSample: false, category: '花潮视频',
             author: nick, handle: String(au.email || '').replace(/^@/, '') || ('fn_' + idx),
@@ -305,7 +410,8 @@
             likes: Math.max(10, Number(item.likes) || Math.floor(180 + Math.random() * 1400)),
             liked: false,
             time: String(pi.publishedAt || '刚刚').slice(0, 16),
-            maskText: String(vObj.maskText || D().pickMaskText('video', vTitle)),
+            masked: vMasked,
+            maskText: vMaskText,
             desc: String(vObj.desc || ct.text || '').slice(0, 320),
             superChats: [],
             comments: []
@@ -315,13 +421,21 @@
         const photos = rawPhotos.slice(0, 4).map((ph, pidx) => {
           if (ph && typeof ph === 'object') {
             const title = String(ph.title || ('配图 ' + (pidx + 1))).slice(0, 36);
+            const aiMask = String(ph.maskText || '').trim();
             return {
               title,
               description: String(ph.description || ph.desc || ('画面记录了「' + title + '」的瞬间。')).slice(0, 300),
-              maskText: String(ph.maskText || D().pickMaskText('photo', title))
+              masked: Boolean(aiMask),
+              maskText: aiMask
             };
           }
-          return D().resolvePhotoItem(ph, pidx, '动态配图');
+          const resolved = D().resolvePhotoItem(ph, pidx, '动态配图');
+          return {
+            title: resolved.title,
+            description: resolved.description,
+            masked: false,
+            maskText: ''
+          };
         });
         const poll = !isVid && ct.poll && Array.isArray(ct.poll.options) && ct.poll.options.length >= 2
           ? {
@@ -374,14 +488,57 @@
         });
       }).filter(Boolean);
 
+      // 若当前视图有 >=3 位可生成角色且 AI 本轮未主动给任何媒体打码，则随机保底抽 1 位角色的 1 个图片或视频打码
+      if (!singleAuthor && availableAuthors.length >= 3) {
+        const hasAnyMask = created.some((p) => {
+          const c = p?.postInfo?.content;
+          if (!c) return false;
+          if (c.type === 'video' && c.videoId) {
+            const v = state.videos.find((x) => x.id === c.videoId);
+            return Boolean(v && v.masked && v.maskText);
+          }
+          return Array.isArray(c.photos) && c.photos.some((ph) => ph && ph.masked && ph.maskText);
+        });
+        if (!hasAnyMask) {
+          const mediaCandidates = created.filter((p) => {
+            const c = p?.postInfo?.content;
+            return c && ((c.type === 'video' && c.videoId) || (Array.isArray(c.photos) && c.photos.length > 0));
+          });
+          if (mediaCandidates.length) {
+            const picked = mediaCandidates[Math.floor(Math.random() * mediaCandidates.length)];
+            const c = picked.postInfo.content;
+            if (c.type === 'video' && c.videoId) {
+              const v = state.videos.find((x) => x.id === c.videoId);
+              if (v) { v.masked = true; v.maskText = D().pickMaskText('video', v.title); }
+            } else if (Array.isArray(c.photos) && c.photos.length) {
+              const ph = c.photos[0];
+              if (ph && typeof ph === 'object') {
+                ph.masked = true;
+                ph.maskText = D().pickMaskText('photo', ph.title || '配图');
+              }
+            }
+          }
+        }
+      }
+
       state.posts = created.concat(state.posts || []);
+      if (currentGameMin !== null) {
+        if (!state.authorLastPostMin || typeof state.authorLastPostMin !== 'object') state.authorLastPostMin = {};
+        created.forEach((p) => {
+          const n = p && p.authorInfo && p.authorInfo.nickname;
+          if (n) state.authorLastPostMin[n] = currentGameMin;
+        });
+        if (singleAuthor) state.authorLastPostMin[singleAuthor] = currentGameMin;
+      }
       let trendsUpdated = false;
       if (trendCheck.refresh && Array.isArray(parsed && parsed.trends) && parsed.trends.length) {
         D().setTrendsForRegion(state, region, parsed.trends, worldDate, nowMs);
         trendsUpdated = true;
       }
       await save();
-      toast('花潮 // 已为「' + regionName + '区」刷新 ' + created.length + ' 条新动态' + (trendsUpdated ? '（并同步更新实时热搜）' : ''));
+      toast(singleAuthor
+        ? ('花潮 // 已为「' + singleAuthor + '」刷新 ' + created.length + ' 条新动态')
+        : ('花潮 // 已为「' + regionName + '区」刷新 ' + created.length + ' 条新动态' + (trendsUpdated ? '（并同步更新实时热搜）' : '')));
     } catch (err) {
       const msg = (err && err.message) || '刷新动态失败';
       ui.refreshError = { msg, at: Date.now() };
@@ -400,9 +557,15 @@
     const parts = act.split(':');
     const cmd = parts[0], a = parts[1], b = parts[2];
 
+    if (cmd === 'cool' && a === 'close') {
+      if (cooldownTimer) { clearTimeout(cooldownTimer); cooldownTimer = null; }
+      ui.cooldownPopup = null;
+      paint();
+      return;
+    }
     if (cmd === 'err') {
       if (a === 'close') { ui.refreshError = null; paint(); return; }
-      if (a === 'retry') { ui.refreshError = null; refreshFeed(); return; }
+      if (a === 'retry') { ui.refreshError = null; refreshFeed(ui.viewingAuthor || undefined); return; }
       if (a === 'prompts') {
         const prevTab = ui.tab, prevSub = ui.tideSub, prevAuthor = ui.viewingAuthor;
         ui.refreshError = null;
@@ -424,6 +587,10 @@
       }
     }
     if (cmd === 'author') {
+      if (a === 'refresh') {
+        if (ui.viewingAuthor) await refreshFeed(ui.viewingAuthor);
+        return;
+      }
       if (a === 'close') { ui.viewingAuthor = null; paint(); return; }
       if (a === 'tab-close') {
         const targetName = parts.slice(2).join(':');

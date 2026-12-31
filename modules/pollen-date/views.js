@@ -9,41 +9,17 @@
   function renderPollination(state, ui, region) {
     const shortlistCnt = state.shortlistIds.length;
     const myPrefs = Array.isArray(state.profile?.myPrefs) ? state.profile.myPrefs : [];
-    const signals = D().LIVE_SIGNALS || [];
-    const curSig = signals.length ? signals[(ui.tickerIdx || 0) % signals.length] : null;
 
-    const liveTickerHtml = '<section class="pd-live-ticker" aria-label="此刻大厅匿名动态">' +
-      '<div class="pd-ticker-left">' +
-        '<span class="pd-live-dot" aria-hidden="true"></span>' +
-        '<span class="pd-ticker-tag">' + esc(state.mySignal ? '我的邀约' : (curSig ? curSig.tag : '此刻大厅')) + '</span>' +
-        '<span class="pd-ticker-txt">' + esc(state.mySignal
-          ? (state.mySignal.intent + ' · ' + state.mySignal.venue + ' · ' + state.mySignal.text)
-          : (curSig ? (curSig.text + '（' + curSig.time + '）') : '深夜花冠层信号活跃中…')) + '</span>' +
-      '</div>' +
-      '<div class="pd-ticker-acts">' +
-        (state.mySignal
-          ? '<button type="button" class="pd-ticker-btn" data-pd="signal:clear">撤回信号</button>'
-          : '<button type="button" class="pd-ticker-btn" data-pd="ticker:next" title="看下一条实时动态">换一条</button>') +
-        '<button type="button" class="pd-gold-btn pd-ticker-pub" data-pd="signal:open">' + ico('plus') + '<span>发今晚邀约</span></button>' +
-      '</div>' +
-    '</section>';
-
-    const topBar = liveTickerHtml + '<div class="pd-sub-bar">' +
-      '<div class="pd-seg" role="tablist" aria-label="传粉栏目">' +
-        '<button type="button" class="pd-seg-btn' + (ui.sub === 'recommend' ? ' is-on' : '') + '" data-pd="sub:recommend">感官大厅</button>' +
-        '<button type="button" class="pd-seg-btn' + (ui.sub === 'encounter' ? ' is-on' : '') + '" data-pd="sub:encounter">盲盒偶遇 (' + state.deckIds.length + ')</button>' +
-      '</div>' +
-      '<div style="display:flex;align-items:center;gap:6px">' +
-        '<button type="button" class="pd-pill-btn' + (shortlistCnt ? ' is-on' : '') + '" data-pd="shortlist:open">' + ico('heart') + '<span>备选栏 (' + shortlistCnt + ')</span></button>' +
-        (ui.sub === 'recommend' ? '<button type="button" class="pd-primary-btn" data-pd="refresh">' + ico('refresh') + '<span>换一批</span></button>' : '') +
-      '</div>' +
+    const topTabs = '<div class="pd-top-tabs" role="tablist" aria-label="传粉栏目">' +
+      '<button type="button" role="tab" aria-selected="' + (ui.sub === 'recommend' ? 'true' : 'false') + '" class="pd-top-tab' + (ui.sub === 'recommend' ? ' is-on' : '') + '" data-pd="sub:recommend">传粉大厅</button>' +
+      '<button type="button" role="tab" aria-selected="' + (ui.sub === 'encounter' ? 'true' : 'false') + '" class="pd-top-tab' + (ui.sub === 'encounter' ? ' is-on' : '') + '" data-pd="sub:encounter">盲盒偶遇 (' + state.deckIds.length + ')</button>' +
     '</div>';
 
     if (ui.sub === 'encounter') {
       const deckProfiles = state.deckIds.map((id) => state.profiles.find((p) => p.id === id)).filter(Boolean);
       const topCards = deckProfiles.slice(0, 3);
       if (!topCards.length) {
-        return topBar + '<div class="pd-card" style="text-align:center;padding:34px 18px;margin-top:6px;display:flex;flex-direction:column;align-items:center;gap:10px">' +
+        return topTabs + '<div class="pd-card" style="text-align:center;padding:34px 18px;margin-top:6px;display:flex;flex-direction:column;align-items:center;gap:10px">' +
           '<div style="width:48px;height:48px;border-radius:16px;background:var(--pd-rose-soft);color:var(--pd-rose-deep);display:grid;place-items:center">' + ico('cards') + '</div>' +
           '<strong style="font-size:15px">本轮匿名盲盒已划完啦</strong>' +
           '<p style="font-size:12.5px;color:var(--pd-mid)">已有 ' + shortlistCnt + ' 位心动对象留在备选栏，或点下面重新洗牌再抽一轮~</p>' +
@@ -93,7 +69,7 @@
         '</article>';
       }).join('');
 
-      return topBar + '<div class="pd-deck-wrap">' +
+      return topTabs + '<div class="pd-deck-wrap">' +
         '<div class="pd-deck-hint"><span>← <b>左滑</b>心动入备选</span><span>·</span><span><b>轻点</b>翻转看 XP/底线</span><span>·</span><span><b>右滑</b>划走 →</span>' + (state.settings.leftSwipeAutoFriend ? '<span class="pd-badge is-gold">左滑自动加好友</span>' : '') + '</div>' +
         '<div class="pd-deck-stack">' + stackHtml + '</div>' +
         '<div class="pd-deck-ctrls">' +
@@ -106,29 +82,82 @@
       '</div>';
     }
 
-    const baseFilters = [['all', '全部体质'], ['伊菈', '伊菈'], ['伊芙', '伊芙'], ['tonight', '今晚有空']];
-    const paceFilters = ['all', ...(D().PACE_FILTERS || [])];
-    const venueFilters = ['all', ...(D().VENUE_FILTERS || [])];
+    const baseFilters = [['伊菈', '伊菈'], ['伊芙', '伊芙'], ['all', '无要求']];
+    const paceFilters = D().PACE_FILTERS || ['单人', '多人', '仅口交', '仅手交', '仅肛交', '仅性交'];
+    const venueFilters = D().VENUE_FILTERS || ['娱乐区', '宿舍区', '野战', '面谈'];
+    const availParts = D().getAvailableBodyParts ? D().getAvailableBodyParts(state.settings) : ['小穴', '菊穴', '阴茎', '乳房'];
+    const isAllParts = ui.bodyPartsFlt === null;
+    const selectedParts = isAllParts ? availParts : ui.bodyPartsFlt.filter((p) => availParts.includes(p));
+    const activeFltCount = (ui.flt && ui.flt !== 'all' ? 1 : 0)
+      + (ui.paceFlt && ui.paceFlt !== 'all' ? 1 : 0)
+      + (ui.venueFlt && ui.venueFlt !== 'all' ? 1 : 0)
+      + (!isAllParts ? 1 : 0);
+
+    const genCfgVal = state.settings?.generateCount;
+    const isAutoGen = genCfgVal === 'auto' || genCfgVal == null || genCfgVal === '';
+    const genCountNum = isAutoGen ? 6 : Math.max(1, Math.min(12, Number(genCfgVal) || 6));
+
     const pool = state.recommendIds.map((id) => state.profiles.find((p) => p.id === id)).filter(Boolean);
     const list = pool.filter((p) => {
       if (ui.flt === '伊菈' || ui.flt === '伊芙') { if (p.constitution !== ui.flt) return false; }
-      else if (ui.flt === 'tonight') { if (!p.freeTonight) return false; }
       if (ui.paceFlt && ui.paceFlt !== 'all') {
-        if (p.pace !== ui.paceFlt && !(p.tags || []).includes(ui.paceFlt)) return false;
+        const paceHit = p.pace === ui.paceFlt
+          || (p.tags || []).includes(ui.paceFlt)
+          || String(p.pref || '').includes(ui.paceFlt);
+        if (!paceHit) return false;
       }
       if (ui.venueFlt && ui.venueFlt !== 'all') {
-        if (p.venueKey !== ui.venueFlt && !(p.tags || []).includes(ui.venueFlt)) return false;
+        const venueHit = p.venueKey === ui.venueFlt
+          || (p.tags || []).includes(ui.venueFlt)
+          || String(p.pref || '').includes(ui.venueFlt);
+        if (!venueHit) return false;
       }
       return true;
     });
 
-    const filterBox = '<div class="pd-filter-panel">' +
-      '<div class="pd-filter-row"><span class="pd-flt-lbl">体质</span>' + baseFilters.map(([k, lbl]) => '<button type="button" class="pd-chip' + (ui.flt === k ? ' is-on' : '') + '" data-pd="flt:' + esc(k) + '">' + esc(lbl) + '</button>').join('') + '</div>' +
-      '<div class="pd-filter-row"><span class="pd-flt-lbl">节奏</span>' + paceFilters.map((k) => '<button type="button" class="pd-chip' + ((ui.paceFlt || 'all') === k ? ' is-on' : '') + '" data-pd="pace:' + esc(k) + '">' + esc(k === 'all' ? '不限' : k) + '</button>').join('') + '</div>' +
-      '<div class="pd-filter-row"><span class="pd-flt-lbl">场地</span>' + venueFilters.map((k) => '<button type="button" class="pd-chip' + ((ui.venueFlt || 'all') === k ? ' is-on' : '') + '" data-pd="venue:' + esc(k) + '">' + esc(k === 'all' ? '不限' : k) + '</button>').join('') + '</div>' +
+    const actionBar = '<div class="pd-action-bar">' +
+      '<button type="button" class="pd-pill-btn pd-cat-toggle' + (ui.filterOpen || activeFltCount ? ' is-on' : '') + '" data-pd="filter:toggle" aria-expanded="' + (ui.filterOpen ? 'true' : 'false') + '">' +
+        ico('sliders') +
+        '<span>分类' + (activeFltCount ? (' (' + activeFltCount + ')') : '') + '</span>' +
+        '<span class="pd-cat-arrow">' + (ui.filterOpen ? '▴' : '▾') + '</span>' +
+      '</button>' +
+      '<div class="pd-action-right">' +
+        '<button type="button" class="pd-primary-btn" data-pd="refresh">' + ico('refresh') + '<span>换一批</span></button>' +
+        '<button type="button" class="pd-pill-btn pd-gear-btn' + (ui.genCfgOpen ? ' is-on' : '') + '" data-pd="gencfg:toggle" title="设置每次生成的档案数量" aria-label="设置每次生成的档案数量">' +
+          ico('gear') +
+          '<span class="pd-gear-lbl">' + (isAutoGen ? '6-8' : (genCountNum + '个')) + '</span>' +
+        '</button>' +
+      '</div>' +
     '</div>';
 
-    return topBar + filterBox +
+    const genCfgBox = ui.genCfgOpen
+      ? ('<div class="pd-gencfg-panel">' +
+          '<div class="pd-gencfg-hd"><strong>每次生成档案数量</strong><small>作用于传粉大厅与盲盒偶遇</small></div>' +
+          '<div class="pd-filter-row" style="flex-wrap:wrap">' +
+            '<button type="button" class="pd-chip' + (isAutoGen ? ' is-on' : '') + '" data-pd="gencfg:auto">默认随机 (6~8个)</button>' +
+            [2, 4, 6, 8, 10].map((n) => '<button type="button" class="pd-chip' + (!isAutoGen && genCountNum === n ? ' is-on' : '') + '" data-pd="gencfg:set:' + n + '">' + n + ' 个</button>').join('') +
+            '<div class="pd-stepper">' +
+              '<button type="button" class="pd-step-btn" data-pd="gencfg:step:dec" aria-label="减少">−</button>' +
+              '<span class="pd-step-val">' + (isAutoGen ? '6~8' : genCountNum) + '</span>' +
+              '<button type="button" class="pd-step-btn" data-pd="gencfg:step:inc" aria-label="增加">+</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>')
+      : '';
+
+    const filterBox = ui.filterOpen
+      ? ('<div class="pd-filter-panel">' +
+          '<div class="pd-filter-row"><span class="pd-flt-lbl">性型</span>' + baseFilters.map(([k, lbl]) => '<button type="button" class="pd-chip' + ((ui.flt || 'all') === k ? ' is-on' : '') + '" data-pd="flt:' + esc(k) + '">' + esc(lbl) + '</button>').join('') + '</div>' +
+          '<div class="pd-filter-row"><span class="pd-flt-lbl">偏好</span>' + paceFilters.map((k) => '<button type="button" class="pd-chip' + (ui.paceFlt === k ? ' is-on' : '') + '" data-pd="pace:' + esc(k) + '">' + esc(k) + '</button>').join('') + '</div>' +
+          '<div class="pd-filter-row"><span class="pd-flt-lbl">场地</span>' + venueFilters.map((k) => '<button type="button" class="pd-chip' + (ui.venueFlt === k ? ' is-on' : '') + '" data-pd="venue:' + esc(k) + '">' + esc(k) + '</button>').join('') + '</div>' +
+          '<div class="pd-filter-row" style="flex-wrap:wrap"><span class="pd-flt-lbl">偏好部位</span>' +
+            '<button type="button" class="pd-chip' + (isAllParts ? ' is-on' : '') + '" data-pd="bpart:all">无特定偏好</button>' +
+            availParts.map((part) => '<button type="button" class="pd-chip' + (selectedParts.includes(part) ? ' is-on' : '') + '" data-pd="bpart:tog:' + esc(part) + '">' + esc(part) + '</button>').join('') +
+          '</div>' +
+        '</div>')
+      : '';
+
+    return topTabs + actionBar + genCfgBox + filterBox +
       (list.length ? '<div class="pd-rec-list">' + list.map((p) => {
         const inShort = state.shortlistIds.includes(p.id);
         const inChat = state.chats.some((c) => c.id === p.id);
@@ -249,9 +278,12 @@
       '</section>';
     } else if (ui.meTab === 'settings') {
       const items = [
-        ['anonDefault', '匿名花瓣代号保护', '默认只向未揭面对象展示花瓣代号与属地，双方同意后才显示真名。'],
-        ['sameRegionFirst', '同花区优先推荐', '「换一批」推荐池优先排列与当前共享属地一致的巡防官与花园同伴。'],
-        ['leftSwipeAutoFriend', '偶遇左滑自动加好友', '开启后在偶遇卡片堆左滑喜欢，除放入备选栏外，自动加好友开启私聊。']
+        ['anonDefault', '匿名花瓣代号保护', '默认只向未揭面对象展示昵称与属地，双方同意后才显示实名。'],
+        ['sameRegionFirst', '同花区优先推荐', '「换一批」推荐池优先排列与当前共享属地一致的成员。'],
+        ['leftSwipeAutoFriend', '偶遇左滑自动加好友', '开启后在偶遇卡片堆左滑喜欢，除放入备选栏外，自动加好友开启私聊。'],
+        ['bodyPartFoot', '关键部位照片：开启「脚」', '单独开启后，分类的「偏好部位」与档案生成将包含脚部照片文字描述。'],
+        ['bodyPartArmpit', '关键部位照片：开启「腋下」', '单独开启后，分类的「偏好部位」与档案生成将包含腋下照片文字描述。'],
+        ['bodyPartMouth', '关键部位照片：开启「嘴巴」', '单独开启后，分类的「偏好部位」与档案生成将包含嘴巴照片文字描述。']
       ];
       subHtml = '<section class="pd-card" style="padding:6px 14px">' + items.map(([k, title, desc]) =>
         '<div class="pd-row"><div><strong style="font-size:13.5px">' + title + '</strong><small style="display:block;font-size:11.5px;color:var(--pd-soft)">' + desc + '</small></div>' +
@@ -320,8 +352,13 @@
           '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><strong style="font-size:15px;color:var(--pd-rose-deep)">花瓣感官档案</strong><button type="button" class="pd-pill-btn" data-pd="modal:close">关闭</button></div>' +
           '<div class="pd-intent-bar is-hot" style="border-radius:12px"><span class="pd-intent-txt">' + esc(p.intent || '今晚有空') + '</span><span class="pd-intent-win">' + esc(p.window || p.region) + '</span></div>' +
           '<div class="pd-sensory-hdr"><img class="pd-av" src="' + esc(D().makeAvatar(nm)) + '" alt=""><div class="pd-sensory-id"><div class="pd-sensory-name"><strong>' + esc(nm) + '</strong><span class="pd-badge ' + typeCls(p.constitution) + '">' + esc(p.constitution + ' · ' + (p.dominance || '看氛围')) + '</span></div><div class="pd-sensory-sub">' + esc(p.role) + ' · ' + esc(p.dist) + ' · 契合 ' + p.matchPct + '%</div></div></div>' +
-          '<div class="pd-sensory-box"><div class="pd-sensory-kv"><span>外形</span><p>' + esc(p.appearance || '匿名保密中') + '</p></div><div class="pd-sensory-kv"><span>气息</span><p>' + esc(p.scent || '淡花香') + '</p></div></div>' +
-          '<p style="font-size:13px;line-height:1.6;color:var(--pd-ink)">“' + esc(p.quote) + '”</p>' +
+          '<div class="pd-sensory-box"><div class="pd-sensory-kv"><span>外形</span><p>' + esc(p.appearance || '匿名保密中') + '</p></div>' +
+            (p.scent ? '<div class="pd-sensory-kv"><span>气息</span><p>' + esc(p.scent) + '</p></div>' : '') +
+          '</div>' +
+          (Array.isArray(p.bodyPhotos) && p.bodyPhotos.length
+            ? '<div class="pd-bphoto-list">' + p.bodyPhotos.map((bp) => '<div class="pd-bphoto-item"><span>' + esc(bp.part) + '</span><p>' + esc(bp.description) + '</p></div>').join('') + '</div>'
+            : '') +
+          '<p style="font-size:13px;line-height:1.6;color:var(--pd-ink)">“' + esc(p.personalRequest || p.quote) + '”</p>' +
           '<div style="font-size:12px;color:var(--pd-mid);background:var(--pd-subtle);padding:9px 11px;border-radius:12px"><b>约见偏好：</b>' + esc(p.pref) + '<br><b>安全底线：</b>' + esc(p.boundary || '尊重安全词与隐私') + '</div>' +
           '<div class="pd-tag-row">' + (p.tags || []).map((t) => '<span class="pd-badge' + (myPrefs.includes(t) ? ' is-match' : '') + '">' + (myPrefs.includes(t) ? '✦ ' : '') + esc(t) + '</span>').join('') + '</div>' +
           '<div style="display:flex;justify-content:flex-end;gap:7px;flex-wrap:wrap">' +
@@ -372,5 +409,39 @@
     return '';
   }
 
-  window.LPPollenDateViews = { renderPollination, renderChat, renderProfile, renderOverlay };
+  function renderShortlist(state) {
+    const shortlist = state.shortlistIds.map((id) => state.profiles.find((x) => x.id === id)).filter(Boolean);
+    return '<div style="display:flex;flex-direction:column;gap:12px">' +
+      '<div class="pd-card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">' +
+        '<div><strong style="font-size:15px;color:var(--pd-rose-deep)">备选栏 (' + shortlist.length + ')</strong><small style="display:block;font-size:12px;color:var(--pd-soft);margin-top:2px">点击「加私聊」可开启私聊，也可以一直留在备选区慢慢挑选</small></div>' +
+        '<button type="button" class="pd-pill-btn" data-pd="tab:pollination">去传粉大厅</button>' +
+      '</div>' +
+      (shortlist.length
+        ? '<div class="pd-shortlist-grid">' + shortlist.map((x) => {
+            const nm = x.revealed ? x.realName : (x.nickname || x.alias);
+            const inChat = state.chats.some((c) => c.id === x.id);
+            const reqTxt = x.personalRequest || x.quote || '';
+            return '<article class="pd-short-card">' +
+              '<div class="pd-short-hdr">' +
+                '<img class="pd-av" src="' + esc(D().makeAvatar(nm)) + '" alt="">' +
+                '<div class="pd-short-id">' +
+                  '<div class="pd-short-name"><strong>' + esc(nm) + '</strong><span class="pd-badge ' + typeCls(x.constitution) + '">' + esc(x.constitution) + '</span></div>' +
+                  '<small>' + esc(x.region || '') + (x.role ? (' · ' + esc(x.role)) : '') + '</small>' +
+                '</div>' +
+              '</div>' +
+              (x.appearance ? '<div class="pd-short-app"><span>外形</span><p>' + esc(x.appearance) + '</p></div>' : '') +
+              (reqTxt ? '<p class="pd-short-quote">“' + esc(reqTxt) + '”</p>' : '') +
+              ((x.tags && x.tags.length) ? '<div class="pd-tag-row">' + x.tags.slice(0, 3).map((t) => '<span class="pd-badge">' + esc(t) + '</span>').join('') + '</div>' : '') +
+              '<div class="pd-short-acts">' +
+                '<button type="button" class="pd-pill-btn" data-pd="detail:open:' + esc(x.id) + '">看详情</button>' +
+                '<button type="button" class="pd-pill-btn" data-pd="shortlist:rm:' + esc(x.id) + '">移出</button>' +
+                '<button type="button" class="pd-primary-btn" data-pd="friend:add:' + esc(x.id) + '">' + (inChat ? '去私聊' : '加私聊') + '</button>' +
+              '</div>' +
+            '</article>';
+          }).join('') + '</div>'
+        : '<div class="pd-card" style="text-align:center;padding:36px 16px;color:var(--pd-soft)">备选栏还是空的，去「传粉大厅」或「盲盒偶遇」收几位心动对象进来吧~</div>') +
+    '</div>';
+  }
+
+  window.LPPollenDateViews = { renderPollination, renderShortlist, renderChat, renderProfile, renderOverlay };
 })();

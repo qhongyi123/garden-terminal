@@ -37,7 +37,8 @@
     const vKey = keyPrefix + ':' + v.id;
     const isOpen = Boolean(ui?.openVideos && ui.openVideos[vKey]);
     const meta = v.isLive ? esc(v.liveViewers || '直播中') : esc(v.duration || '06:00');
-    const maskMsg = v.maskText || D().pickMaskText('video', v.id || v.title);
+    const isMasked = v.masked === false ? false : Boolean(v.maskText || v.masked === true || v.masked === undefined);
+    const maskMsg = isMasked ? (v.maskText || D().pickMaskText('video', v.id || v.title)) : '';
     return '<div class="fn-media-links">' +
       '<div class="fn-media-item">' +
         '<button type="button" class="fn-media-link is-video' + (isOpen ? ' is-open' : '') + '" data-fn="vid:toggle:' + esc(vKey) + '">' +
@@ -49,8 +50,8 @@
         (isOpen
           ? '<div class="fn-inline-video">' +
               '<div class="fn-inline-video-stage">' +
-                '<span class="fn-mask-badge">' + (v.isLive ? 'LIVE · 画面已遮挡' : '花映视频打码') + '</span>' +
-                '<div class="fn-inline-video-notice">' + esc(maskMsg) + '</div>' +
+                '<span class="fn-mask-badge">' + (isMasked ? (v.isLive ? 'LIVE · 圣母随机打码' : '花映视频 · 圣母随机打码') : (v.isLive ? 'LIVE · 正在直播' : '花映视频')) + '</span>' +
+                (maskMsg ? '<div class="fn-inline-video-notice">' + esc(maskMsg) + '</div>' : '') +
                 (v.desc ? '<div class="fn-inline-video-sub">' + esc(v.desc) + '</div>' : '') +
               '</div>' +
               '<div class="fn-inline-video-foot">' +
@@ -86,6 +87,9 @@
                   '<strong>' + esc(info.title) + '</strong>' +
                   '<button type="button" class="fn-photo-bubble-x" data-fn="photo:close" aria-label="关闭气泡">×</button>' +
                 '</div>' +
+                (info.masked && info.maskText
+                  ? '<div class="fn-photo-mask-note">🛡️ ' + esc(info.maskText) + '</div>'
+                  : '') +
                 '<div class="fn-photo-bubble-body">' + esc(info.description) + '</div>' +
               '</div>'
             : '') +
@@ -230,6 +234,11 @@
           '<button type="button" class="fn-atab-x" data-fn="author:tab-close:' + esc(nm) + '" aria-label="关闭 ' + esc(nm) + ' 标签">×</button>' +
         '</div>'
       )).join('') +
+      (ui.viewingAuthor
+        ? '<button type="button" class="fn-refresh-btn fn-atab-refresh' + (ui.refreshing ? ' is-busy' : '') + '" data-fn="author:refresh"' + (ui.refreshing ? ' disabled' : '') + ' title="刷新该博主最新动态">' +
+            (ui.refreshing ? '⏳ 刷新中…' : '🔄 刷新动态') +
+          '</button>'
+        : '') +
     '</div>';
   }
 

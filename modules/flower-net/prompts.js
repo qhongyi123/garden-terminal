@@ -101,6 +101,24 @@
     return null;
   }
 
+  function parseGameMinutes(dateStr) {
+    const s = String(dateStr || '').trim();
+    if (!s) return null;
+    let m = s.match(/(\d{3,4})\s*[-/年.]\s*(\d{1,2})\s*[-/月.]\s*(\d{1,2})[^\d]+(\d{1,2})\s*[:：时点]\s*(\d{1,2})/);
+    if (m) {
+      return Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5])) / 60000);
+    }
+    m = s.match(/(\d{1,2})\s*[-/月.]\s*(\d{1,2})[^\d]+(\d{1,2})\s*[:：时点]\s*(\d{1,2})/);
+    if (m) {
+      return Math.floor(Date.UTC(2111, Number(m[1]) - 1, Number(m[2]), Number(m[3]), Number(m[4])) / 60000);
+    }
+    m = s.match(/\b(\d{1,2})\s*[:：]\s*(\d{2})\b/);
+    if (m) {
+      return Number(m[1]) * 60 + Number(m[2]);
+    }
+    return null;
+  }
+
   function shouldRefreshTrends(meta, worldDate, nowMs) {
     const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
     const curDate = String(worldDate || '').trim();
@@ -211,33 +229,57 @@
     const culture = REGION_CULTURES[regionKey] || REGION_CULTURES.daisy;
     const regionName = culture.name;
     const filter = String(o.filter || 'all');
-    const includeTrends = Boolean(o.includeTrends);
+    const targetAuthorObj = o.targetAuthor && typeof o.targetAuthor === 'object' ? o.targetAuthor : null;
+    const targetAuthorName = targetAuthorObj
+      ? String(targetAuthorObj.nickname || '').trim()
+      : String(o.targetAuthor || '').trim();
+    const isSingleAuthor = Boolean(targetAuthorName);
+    const includeTrends = isSingleAuthor ? false : Boolean(o.includeTrends);
     const currentTrends = Array.isArray(o.currentTrends) && o.currentTrends.length
       ? o.currentTrends
       : getDefaultTrends(regionKey);
-    const followedAuthors = Array.isArray(o.followedAuthors) ? o.followedAuthors.slice(0, 8) : [];
+    const followedAuthors = Array.isArray(o.followedAuthors) ? o.followedAuthors.slice(0, 12) : [];
+    const cooldownAuthors = Array.isArray(o.cooldownAuthors) ? o.cooldownAuthors.filter(Boolean) : [];
+    const availableAuthorCount = Number.isFinite(Number(o.availableAuthorCount))
+      ? Number(o.availableAuthorCount)
+      : (isSingleAuthor ? 1 : (filter === 'following' ? Math.max(0, followedAuthors.length - cooldownAuthors.length) : 5));
+    const requireOneMask = !isSingleAuthor && availableAuthorCount >= 3;
     const recentTexts = Array.isArray(o.recentPosts) ? o.recentPosts.slice(0, 6) : [];
     const worldDate = String(o.worldDate || '').trim();
 
     const countryMap = { daisy: '日本', rose: '美国', sunflower: '俄罗斯', iris: '法国', maple: '加拿大' };
     const countryName = countryMap[regionKey] || '日本';
 
+    const availableFollowed = followedAuthors.filter((a) => {
+      const nick = typeof a === 'string' ? a : (a && a.nickname);
+      return nick && !cooldownAuthors.includes(nick);
+    });
+    const followedListText = availableFollowed
+      .map((a) => (typeof a === 'string' ? a : (a.nickname + (a.bio ? '（' + a.bio.slice(0, 36) + '）' : ''))))
+      .join('；') || culture.official;
+
     const filterHints = {
-      all: '推荐综合流：混合当地官方号/常驻博主/普通巡防官与热心市民动态，体裁涵盖图文、日常吐槽、投票或 1 条短视频/直播贴。',
-      following: '已关注流：优先从已关注博主（' + (followedAuthors.map((a) => a.nickname || a).join('、') || culture.official) + '）中挑选发帖，贴合各自人设口吻。',
+      all: '推荐综合流：面向全角色自由发挥，不限定具体发帖角色，体裁涵盖图文、日常吐槽、涩情/情趣私密分享、投票或短视频/直播贴。',
+      following: '已关注流：本次**只允许**从以下已关注且未在冷却中的角色中选择发帖，严禁生成未关注角色：' + followedListText + '。',
       region: '同花区精选：全部动态必须源自「' + regionName + '区」本土巡防官与市民，强化本地地标与文化氛围。',
-      photo: '图文含图流：每条动态必须附带 1~2 张配图描述（photos 数组非空，写清画面细节与圣母小助手打码/正常观感）。',
-      quote: '投票与视频流：至少包含 2 条带 poll 民意投票的动态，以及 1~2 条带 video 短视频/直播的动态。'
+      photo: '图文含图流：每条动态必须附带 1~2 张配图描述（photos 数组非空，写清画面细节与氛围；允许直白性感/色情画面）。',
+      quote: '投票与视频流：至少包含 1~2 条带 poll 民意投票的动态，以及 1~2 条带 video 短视频/直播的动态。'
     };
 
     const trendInstruction = includeTrends
       ? '热搜要求：本次需要顺带刷新热搜榜（输出 5 条「' + regionName + '区」最新实时热搜，前 2 条 hot:true），新动态须自然呼应其中 1~2 条新热搜。'
       : '当前花区热搜参考（本次无需重新生成 trends）：' + currentTrends.map((t) => t.tag).join('、') + '。';
 
+    const maskRuleSys = requireOneMask
+      ? '圣母小助手吞图/打码规则：当前视图有 3 位及以上角色可发帖，请**随机挑选其中 1 位角色的 1 张图片或 1 条视频**触发圣母小助手吞图/打码（为其填写趣味 maskText），其余帖子的图片/视频正常展示（maskText 留空 ""），增加趣味感。'
+      : '圣母小助手吞图/打码规则：并非必定打码，默认正常展示（maskText 留空 ""），仅在极少数需要制造节目效果时可偶尔填写趣味 maskText。';
+
     const sys = [
       '巡防官你好，我是终端内置的圣母小助手，检测到你本次正在使用花之网APP的花潮功能。',
       '检测到您的IP为：' + countryName + '（' + regionName + '区），我会在生成时以当地文化为主。',
       '同时将`<花潮指导>`作为主要风格与博主参考。',
+      '内容尺度说明：花潮现已放开内容限制，允许并鼓励角色依人设自由发布日常、擦边、挑逗、情趣与直白色情/私密图文、短视频或直播动态。',
+      maskRuleSys,
       '',
       '花潮的格式如下（严格输出单个合法 JSON 对象，禁止使用 Markdown 代码块，禁止附带任何额外解释或非 JSON 文本）：',
       '{',
@@ -254,8 +296,8 @@
       '        "topics": ["#话题1", "#话题2"],',
       '        "content": {',
       '          "type": "graphic | video",',
-      '          "text": "80~200字活人感正文（可自然@博主）",',
-      '          "photos": [{"title": "图片标题", "description": "60~120字具体画面细节描述"}],',
+      '          "text": "80~220字活人感正文（可自然@博主，允许直白色情/情趣表达）",',
+      '          "photos": [{"title": "图片标题", "description": "60~140字具体画面细节描述", "maskText": ""}],',
       '          "poll": null,',
       '          "video": null',
       '        }',
@@ -265,28 +307,38 @@
       '      "views": 6800,',
       '      "commentCount": 138,',
       '      "comments": [',
-      '        {"author": "网友昵称", "text": "有接梗/吐槽/互怼感的评论"}',
+      '        {"author": "网友昵称", "text": "有接梗/吐槽/互怼/起哄感的评论"}',
       '      ]',
       '    }',
       '  ]' + (includeTrends ? ',\n  "trends": [\n    {"tag": "#新热搜话题", "count": "12.4万 讨论", "hot": true}\n  ]' : ''),
       '}',
       '',
       '格式约束：',
-      '- posts 数组固定 4 条；每条帖子附带 3~5 条活人感评论。',
-      '- 若为投票帖，poll 填 {"options":[{"label":"选项1","votes":120},{"label":"选项2","votes":95}],"picked":-1}；若为视频/直播帖，type 填 "video" 且 video 填 {"title":"视频标题","duration":"04:20","isLive":false,"maskText":"圣母小助手打码文案","desc":"视频内容文字简介"}。',
+      isSingleAuthor
+        ? '- posts 数组生成 1~2 条；每条帖子附带 3~5 条活人感评论。'
+        : '- posts 数组至少生成 1 条、最多生成 5 条（1~5 条，按当前活跃角色自然决定）；每条帖子附带 3~5 条活人感评论。',
+      isSingleAuthor
+        ? ('- 本次为博主主页定向刷新：所有帖子的 authorInfo.nickname 必须严格为「' + targetAuthorName + '」，完全贴合其人设与口吻。')
+        : (filter === 'following'
+            ? ('- 本次为已关注流：所有帖子的 authorInfo.nickname 必须仅限上述已关注角色，不可生成未关注角色。')
+            : ''),
+      '- 若为投票帖，poll 填 {"options":[{"label":"选项1","votes":120},{"label":"选项2","votes":95}],"picked":-1}；若为视频/直播帖，type 填 "video" 且 video 填 {"title":"视频标题","duration":"04:20","isLive":false,"maskText":"","desc":"视频内容文字简介"}（未触发打码时 maskText 留空 ""）。',
       includeTrends
         ? ('- trends 数组固定 5 条「' + regionName + '区」最新实时热搜（前 2 条 hot:true），新动态须自然呼应其中 1~2 条热搜。')
         : '- 本次无需重新生成 trends，不要输出 trends 字段。',
       '- 所有键名、层级与数据类型必须与上述 JSON 结构完全一致。',
       '',
       '请给出你的相关需求，我会以该格式为您生成相关内容。'
-    ].join('\n');
+    ].filter(Boolean).join('\n');
 
     const user = [
       '圣母小助手，请你生成吧。',
-      '请为「' + regionName + '区」花潮生成 4 条最新动态' + (worldDate ? ('（当前世界日期：' + worldDate + '）') : '') + '。',
-      '当前筛选视图：' + (filterHints[filter] || filterHints.all),
-      followedAuthors.length ? ('已关注博主参考：' + followedAuthors.map((a) => (typeof a === 'string' ? a : (a.nickname + (a.bio ? '（' + a.bio.slice(0, 36) + '）' : '')))).join('；')) : '',
+      isSingleAuthor
+        ? ('请为「' + regionName + '区」花潮博主「' + targetAuthorName + '」' + (targetAuthorObj && targetAuthorObj.bio ? ('（人设：' + targetAuthorObj.bio.slice(0, 60) + '）') : '') + '生成 1~2 条最新个人动态' + (worldDate ? ('（当前世界时间：' + worldDate + '）') : '') + '。')
+        : ('请为「' + regionName + '区」花潮生成 1~5 条最新动态（至少 1 条，最多 5 条）' + (worldDate ? ('（当前世界时间：' + worldDate + '）') : '') + '。'),
+      isSingleAuthor ? '' : ('当前筛选视图：' + (filterHints[filter] || filterHints.all)),
+      requireOneMask ? '趣味要求：本轮有 3 位及以上角色可发帖，请随机选 1 位角色的 1 张图片或 1 条视频让圣母小助手吞掉/打码（填 maskText），其余正常不打码。' : '',
+      (!isSingleAuthor && cooldownAuthors.length) ? ('短时保护（以下博主在游戏内 30 分钟内已发过动态，本次请跳过他们，不要生成他们的帖子）：' + cooldownAuthors.join('、')) : '',
       recentTexts.length ? ('请避免与以下近期动态雷同：' + recentTexts.map((t) => '「' + String(t).slice(0, 26) + '」').join('、')) : '',
       trendInstruction
     ].filter(Boolean).join('\n');
@@ -312,6 +364,7 @@
     resolveRegionKey,
     getDefaultTrends,
     parseWorldDayIndex,
+    parseGameMinutes,
     shouldRefreshTrends,
     stripThink,
     parseJsonSafe,

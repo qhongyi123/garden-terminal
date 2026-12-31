@@ -82,7 +82,8 @@
       return {
         title,
         description,
-        maskText: raw.maskText || pickMaskText('photo', title + ':' + n),
+        masked: raw.masked !== undefined ? Boolean(raw.masked) : false,
+        maskText: raw.maskText !== undefined ? String(raw.maskText || '') : pickMaskText('photo', title + ':' + n),
         src,
         isRealImg: isRealUploadedImage(src)
       };
@@ -456,6 +457,7 @@
     if (!Array.isArray(merged.followedAuthors)) merged.followedAuthors = def.followedAuthors.slice();
     if (!merged.trendsMeta || typeof merged.trendsMeta !== 'object') merged.trendsMeta = {};
     if (!merged.regionTrends || typeof merged.regionTrends !== 'object') merged.regionTrends = {};
+    if (!merged.authorLastPostMin || typeof merged.authorLastPostMin !== 'object') merged.authorLastPostMin = {};
     const B = window.LPFlowerNetBloggers;
     if (B) {
       const builtinMap = new Map(B.getBuiltinPosts().map((p) => [p.id, p]));

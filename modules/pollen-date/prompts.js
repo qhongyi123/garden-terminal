@@ -98,50 +98,91 @@
     return wb;
   }
 
+  const BASE_BODY_PARTS = ['小穴', '菊穴', '阴茎', '乳房'];
+  const EXTRA_BODY_PARTS = [
+    { key: 'bodyPartFoot', label: '脚' },
+    { key: 'bodyPartArmpit', label: '腋下' },
+    { key: 'bodyPartMouth', label: '嘴巴' }
+  ];
+  const POLLEN_PREF_TAGS = ['单人', '多人', '仅口交', '仅手交', '仅肛交', '仅性交'];
+  const POLLEN_VENUE_TAGS = ['娱乐区', '宿舍区', '野战', '面谈'];
+
+  function resolveExtraBodyParts(opts) {
+    const o = opts || {};
+    if (Array.isArray(o.extraBodyParts)) {
+      return o.extraBodyParts.filter((p) => p === '脚' || p === '腋下' || p === '嘴巴');
+    }
+    const s = o.settings || {};
+    return EXTRA_BODY_PARTS.filter((item) => Boolean(s[item.key])).map((item) => item.label);
+  }
+
+  function resolveSelectedBodyParts(opts) {
+    const o = opts || {};
+    const extra = resolveExtraBodyParts(o);
+    const available = BASE_BODY_PARTS.concat(extra);
+    if (Array.isArray(o.selectedBodyParts)) {
+      return o.selectedBodyParts.filter((p) => available.includes(p));
+    }
+    return available;
+  }
+
+  function resolveProfileCount(rawCount) {
+    if (rawCount === 'auto' || rawCount === undefined || rawCount === null || rawCount === '') {
+      return Math.floor(Math.random() * 3) + 6; // 默认随机 6~8 个
+    }
+    const n = Number(rawCount);
+    if (!Number.isFinite(n) || n <= 0) return Math.floor(Math.random() * 3) + 6;
+    return Math.max(1, Math.min(12, Math.round(n)));
+  }
+
   // 一、花粉人物档案制作提示词（对应 <花粉指导> 的人物档案制作部分）
   function buildGenerateProfilesPrompt(opts) {
     const o = opts || {};
     const reg = resolveRegionMeta(o.region || o.regionKey);
-    const count = Math.max(1, Math.min(6, Number(o.count) || 4));
-    const myProfile = o.myProfile || {};
+    const count = resolveProfileCount(o.count);
+    const sexFlt = (o.sexFlt === '伊菈' || o.sexFlt === '伊芙') ? o.sexFlt : 'all';
+    const paceFlt = (o.paceFlt && o.paceFlt !== 'all') ? String(o.paceFlt).trim() : '';
+    const venueFlt = (o.venueFlt && o.venueFlt !== 'all') ? String(o.venueFlt).trim() : '';
+    const selectedParts = resolveSelectedBodyParts(o);
     const existingNames = Array.isArray(o.existingNames) ? o.existingNames.filter(Boolean).slice(0, 20) : [];
     const linkedWorldBook = attachPollenGuide(o.worldBook, o.pollenGuide);
 
+    const bodyPartsRule = selectedParts.length
+      ? ('- bodyPhotos（身体关键部位照片文字描述）：本次允许且仅允许描写以下已选中部位：「' + selectedParts.join('、') + '」（请按角色性型与生理特征自然匹配其中对应部位，如伊芙不写阴茎、伊菈按设定描写对应部位）；未在列表中的部位禁止出现。')
+      : '- bodyPhotos（身体关键部位照片文字描述）：玩家当前未选中任何偏好部位，bodyPhotos 请输出空数组 []。';
+
+    const bodyPhotoSchema = selectedParts.length
+      ? ('      "bodyPhotos": [\n        {\n          "part": "' + selectedParts.join(' | ') + '",\n          "description": "40~90字该部位的直观照片文字描述（色泽、形态、细节质感、拍摄角度与私密氛围）"\n        }\n      ],')
+      : '      "bodyPhotos": [],';
+
     const sys = [
       '巡防官你好，我是终端内置的圣母小助手，检测到你本次正在使用花粉APP的推荐与偶遇功能。',
-      '检测到您的IP为：' + reg.country + '（' + reg.name + '），我会在生成时以当地巡防官与花园成员为主。',
+      '检测到您的IP为：' + reg.country + '（' + reg.name + '），我会在生成时以当地现实人名风格与花园成员为主。',
       '同时将`<花粉指导>`作为主要人物档案制作参考。',
       '',
       '花粉人物档案的格式如下（严格输出单个合法 JSON 对象，禁止使用 Markdown 代码块，禁止附带任何额外解释或非 JSON 文本）：',
       '{',
       '  "profiles": [',
       '    {',
-      '      "alias": "匿名花瓣代号，如 绯色蔷薇 #19",',
-      '      "realName": "符合当地文化风格的女性真名",',
-      '      "role": "所属部门与职阶/身份，如 东区快反小队长",',
-      '      "constitution": "伊芙 | 伊菈",',
-      '      "dominance": "强势主导 | 温柔配合 | 粘人配合 | 互攻 / 看心情 | 慢热引导 | 温柔主导",',
-      '      "region": "' + reg.name + '",',
-      '      "dist": "距离与所在设施，如 240m · 刚从三号温室出来",',
-      '      "freeTonight": true,',
-      '      "matchPct": 93,',
-      '      "tone": "rose | mint | plum | gold | night",',
-      '      "intent": "🔥 今晚就约 · 已订乐园房 | 🛁 刚下夜班 · 求贴贴回能 | 🎭 纯匿名盲约 · 门前揭面 | 🍸 想先微醺再看",',
-      '      "window": "可约时间段，如 仅空 21:30–01:30",',
-      '      "appearance": "身高 / 发型 / 穿搭与外形细节",',
-      '      "scent": "身上的花香/香水/独特气息",',
-      '      "pace": "直球速约 | 温柔治愈 | 匿名盲约 | 互攻探索",',
-      '      "venueKey": "永不凋谢的乐园 | 来我宿舍 | 蜜露三层包厢 | 去你那",',
-      '      "tags": ["标签1", "标签2", "标签3", "标签4"],',
-      '      "quote": "45~90字第一人称个人宣言，有活人感与明确撩人钩子",',
-      '      "pref": "偏好的约见场所与相处方式",',
-      '      "boundary": "明确的约见边界与卫生/节奏底线"',
+      '      "nickname": "贴合' + reg.country + '（' + reg.name + '）现实人名或日常网名风格的昵称",',
+      '      "realName": "符合' + reg.country + '文化风格的女性实名",',
+      '      "sexType": "伊菈 | 伊芙",',
+      '      "appearance": "身高 / 发型发色 / 约炮时准备的着装（如 145cm / 栗色微卷齐肩发 / 黑色蕾丝吊带裙配过膝丝袜）",',
+      bodyPhotoSchema,
+      '      "personalRequest": "40~100字角色的个人要求（第一人称的几句话，直白说出想怎么玩、偏好与态度）",',
+      '      "tags": ["从下方两类花粉标签中选1~2个"]',
       '    }',
       '  ]',
       '}',
       '',
       '格式约束：',
-      '- profiles 数组严格输出 ' + count + ' 位风格各异的女性角色档案（伊芙与伊菈自然搭配）。',
+      '- profiles 数组严格输出 ' + count + ' 位风格各异的女性角色档案；不要输出多余字段。',
+      '- nickname 必须贴合' + reg.country + '当地现实人名/网名习惯，不要套用千篇一律的“花名+#编号”格式。',
+      '- sexType 仅可填 "伊菈" 或 "伊芙"。',
+      bodyPartsRule,
+      '- tags（花粉标签）：必须且仅从以下两类分类标签中选择 1~2 个作为该角色可接受或想要的标签（无需包含身体部位）：',
+      '  · 偏好类：' + POLLEN_PREF_TAGS.join('、'),
+      '  · 场地类：' + POLLEN_VENUE_TAGS.join('、'),
       '- 所有键名、层级与数据类型必须与上述 JSON 结构完全一致。',
       '',
       '请给出你的相关需求，我会以该格式为您生成相关内容。'
@@ -150,18 +191,19 @@
     const user = [
       '圣母小助手，请你生成吧。',
       '请为「' + reg.name + '」花粉生成 ' + count + ' 位新的人物档案。',
-      myProfile.seeking ? ('我的偏好对象：' + myProfile.seeking) : '',
-      Array.isArray(myProfile.myPrefs) && myProfile.myPrefs.length ? ('我的交友标签：' + myProfile.myPrefs.join('、')) : '',
-      o.paceFlt && o.paceFlt !== 'all' ? ('当前节奏筛选：' + o.paceFlt) : '',
-      o.venueFlt && o.venueFlt !== 'all' ? ('当前场所筛选：' + o.venueFlt) : '',
-      o.mySignal ? ('我发布的今晚邀约信号：' + o.mySignal.intent + ' · ' + o.mySignal.venue + '（' + o.mySignal.text + '）') : '',
+      sexFlt !== 'all' ? ('性型筛选要求：本次生成的角色必须全部为「' + sexFlt + '」。') : '性型筛选要求：无要求（伊菈与伊芙自然搭配）。',
+      paceFlt ? ('偏好筛选要求：本次生成的角色需接受或想要「' + paceFlt + '」，并在 tags 中包含该标签。') : '',
+      venueFlt ? ('场地筛选要求：本次生成的角色需接受或偏好「' + venueFlt + '」，并在 tags 中包含该标签。') : '',
+      selectedParts.length ? ('当前选中的偏好部位：' + selectedParts.join('、') + '。') : '当前未选中偏好部位（bodyPhotos 留空）。',
       existingNames.length ? ('请避免与以下已有角色重名或雷同：' + existingNames.join('、')) : ''
     ].filter(Boolean).join('\n');
 
     return {
       regionKey: reg.key,
+      count,
+      selectedBodyParts: selectedParts,
       messages: [{ role: 'system', content: sys }, { role: 'user', content: user }],
-      apiOptions: { useActivePreset: true, maxTokens: 4096, worldBook: linkedWorldBook, includeGardenWorldbook: false }
+      apiOptions: { useActivePreset: true, maxTokens: 6144, worldBook: linkedWorldBook, includeGardenWorldbook: false }
     };
   }
 

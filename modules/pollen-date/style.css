@@ -63,6 +63,39 @@
 
 /* Shared Controls, Sub-Nav & Recommend Feed */
 .pd-card { background: var(--pd-card); border: 1px solid var(--pd-line); border-radius: var(--pd-r-card); padding: 14px; box-shadow: var(--pd-shadow); }
+.pd-top-tabs { display: grid; grid-template-columns: 1fr 1fr; width: 100%; background: var(--pd-card); border: 1px solid var(--pd-line); border-radius: 14px; padding: 4px; gap: 4px; box-shadow: var(--pd-shadow); flex-shrink: 0; }
+.pd-top-tab { width: 100%; padding: 9px 12px; border-radius: 10px; font-size: 13.5px; font-weight: 700; color: var(--pd-mid); text-align: center; }
+.pd-top-tab:hover { background: var(--pd-subtle); color: var(--pd-rose-deep); }
+.pd-top-tab.is-on { background: var(--pd-rose); color: #ffffff; box-shadow: 0 2px 10px rgba(156, 50, 74, 0.26); }
+.pd-action-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }
+.pd-action-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.pd-cat-toggle { padding: 6px 13px; }
+.pd-cat-arrow { font-size: 11px; line-height: 1; margin-left: 1px; }
+.pd-gear-btn { padding: 6px 10px; gap: 4px; }
+.pd-gear-lbl { font-size: 11.5px; font-weight: 700; }
+.pd-gencfg-panel { background: var(--pd-card); border: 1px solid var(--pd-line); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; box-shadow: var(--pd-shadow); }
+.pd-gencfg-hd { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.pd-gencfg-hd strong { font-size: 12.5px; color: var(--pd-rose-deep); }
+.pd-gencfg-hd small { font-size: 11px; color: var(--pd-soft); }
+.pd-stepper { display: inline-flex; align-items: center; gap: 4px; padding: 2px 5px; border-radius: 99px; background: var(--pd-subtle); border: 1px solid var(--pd-line); }
+.pd-step-btn { width: 22px; height: 22px; border-radius: 50%; background: var(--pd-card); color: var(--pd-rose-deep); font-weight: 800; border: 1px solid var(--pd-line); }
+.pd-step-btn:hover { background: var(--pd-rose-soft); }
+.pd-step-val { min-width: 28px; text-align: center; font-size: 12px; font-weight: 750; color: var(--pd-ink); }
+.pd-bphoto-list { display: flex; flex-direction: column; gap: 6px; padding: 9px 10px; border-radius: 12px; background: #fff6f8; border: 1px dashed rgba(196, 79, 104, 0.28); }
+.pd-bphoto-item { display: flex; align-items: flex-start; gap: 7px; font-size: 12px; line-height: 1.5; }
+.pd-bphoto-item > span { flex-shrink: 0; font-size: 10.5px; font-weight: 750; padding: 1px 7px; border-radius: 6px; background: var(--pd-rose); color: #ffffff; margin-top: 1px; }
+.pd-bphoto-item > p { color: var(--pd-ink); }
+.pd-shortlist-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(228px, 1fr)); gap: 12px; width: 100%; }
+.pd-short-card { background: var(--pd-card); border: 1px solid var(--pd-line); border-radius: var(--pd-r-card); padding: 12px; box-shadow: var(--pd-shadow); display: flex; flex-direction: column; gap: 8px; }
+.pd-short-hdr { display: flex; align-items: center; gap: 9px; }
+.pd-short-id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pd-short-id small { font-size: 11px; color: var(--pd-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pd-short-name { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 14px; }
+.pd-short-app { display: flex; align-items: flex-start; gap: 6px; font-size: 11.5px; line-height: 1.45; background: #fdf7f8; padding: 6px 8px; border-radius: 9px; border: 1px dashed rgba(156, 50, 74, 0.16); }
+.pd-short-app > span { flex-shrink: 0; font-size: 10px; font-weight: 750; padding: 1px 5px; border-radius: 5px; background: var(--pd-rose-soft); color: var(--pd-rose-deep); }
+.pd-short-app > p { color: var(--pd-ink); }
+.pd-short-quote { font-size: 12px; line-height: 1.5; color: var(--pd-mid); flex: 1; }
+.pd-short-acts { display: flex; align-items: center; justify-content: space-between; gap: 5px; padding-top: 8px; border-top: 1px solid var(--pd-line); flex-wrap: wrap; }
 .pd-sub-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; flex-shrink: 0; }
 .pd-seg { display: inline-flex; padding: 3px; border-radius: 99px; background: var(--pd-subtle); border: 1px solid var(--pd-line); gap: 3px; }
 .pd-seg-btn { padding: 6px 14px; border-radius: 99px; font-size: 12.5px; font-weight: 650; color: var(--pd-mid); }
