@@ -246,6 +246,10 @@
 
   function parseAIResponse(raw) {
     if (!raw) return null;
+    if (window.LPHudJsonRepair && typeof window.LPHudJsonRepair.parse === 'function') {
+      const r = window.LPHudJsonRepair.parse(raw, ['posts', 'announcements', 'tasks', 'fortune_text']);
+      if (r) return r;
+    }
     const tryParse = (s) => {
       if (!s) return null;
       try { return JSON.parse(s); } catch (_) {}

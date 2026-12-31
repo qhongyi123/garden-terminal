@@ -55,6 +55,10 @@
   }
 
   function parseJsonSafe(raw) {
+    if (window.LPHudJsonRepair && typeof window.LPHudJsonRepair.parse === 'function') {
+      const r = window.LPHudJsonRepair.parse(raw, ['profiles', 'reply']);
+      if (r) return r;
+    }
     const cleaned = stripThink(raw);
     if (!cleaned) return null;
     const direct = tryParseLenient(cleaned);

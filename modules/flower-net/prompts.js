@@ -161,35 +161,48 @@
   }
 
   function parseJsonSafe(raw) {
+    if (window.LPHudJsonRepair && typeof window.LPHudJsonRepair.parse === 'function') {
+      const r = window.LPHudJsonRepair.parse(raw, ['posts', 'trends']);
+      if (r) return r;
+    }
     const cleaned = stripThink(raw);
     if (!cleaned) return null;
     const direct = tryParseLenient(cleaned);
-    if (direct) return direct;
-    const start = cleaned.search(/[\{\[]/);
-    if (start < 0) return null;
-    const openCh = cleaned[start];
-    const closeCh = openCh === '{' ? '}' : ']';
-    let depth = 0, inStr = false, esc = false;
-    for (let i = start; i < cleaned.length; i++) {
-      const ch = cleaned[i];
-      if (inStr) {
-        if (esc) esc = false;
-        else if (ch === '\\') esc = true;
-        else if (ch === '"') inStr = false;
-        continue;
-      }
-      if (ch === '"') inStr = true;
-      else if (ch === openCh) depth++;
-      else if (ch === closeCh) {
-        depth--;
-        if (depth === 0) {
-          const slice = cleaned.slice(start, i + 1);
-          const parsed = tryParseLenient(slice);
-          if (parsed) return parsed;
+    if (direct && typeof direct === 'object') return direct;
+    const fenceRe = /```(?:json)?\s*([\s\S]*?)```/gi;
+    let fm;
+    while ((fm = fenceRe.exec(cleaned)) !== null) {
+      const fp = tryParseLenient(fm[1].trim());
+      if (fp && typeof fp === 'object') return fp;
+    }
+    let fallbackObj = null;
+    for (let start = 0; start < cleaned.length; start++) {
+      const openCh = cleaned[start];
+      if (openCh !== '{' && openCh !== '[') continue;
+      const closeCh = openCh === '{' ? '}' : ']';
+      let depth = 0, inStr = false, esc = false;
+      for (let i = start; i < cleaned.length; i++) {
+        const ch = cleaned[i];
+        if (inStr) {
+          if (esc) esc = false;
+          else if (ch === '\\') esc = true;
+          else if (ch === '"') inStr = false;
+          continue;
+        }
+        if (ch === '"') inStr = true;
+        else if (ch === openCh) depth++;
+        else if (ch === closeCh && --depth === 0) {
+          const parsed = tryParseLenient(cleaned.slice(start, i + 1));
+          if (parsed && typeof parsed === 'object') {
+            if (!Array.isArray(parsed) && (parsed.posts || parsed.trends)) return parsed;
+            if (!fallbackObj) fallbackObj = parsed;
+          }
+          start = i;
+          break;
         }
       }
     }
-    return null;
+    return fallbackObj;
   }
 
   function buildRefreshFeedPrompt(opts) {

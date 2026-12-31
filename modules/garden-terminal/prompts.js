@@ -279,6 +279,10 @@
   }
 
   function parseAIResponse(raw) {
+    if (window.LPHudJsonRepair && typeof window.LPHudJsonRepair.parse === 'function') {
+      const r = window.LPHudJsonRepair.parse(raw, ['people', 'results', 'moments', 'terminalId']);
+      if (r) return r;
+    }
     const clean = String(raw || '').replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
     try { return JSON.parse(clean); } catch (_) {}
     const extracted = extractBalancedJSON(clean);

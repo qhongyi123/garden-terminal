@@ -10,6 +10,10 @@
   }
 
   function parseJsonSafe(raw) {
+    if (window.LPHudJsonRepair && typeof window.LPHudJsonRepair.parse === 'function') {
+      const r = window.LPHudJsonRepair.parse(raw, ['videos', 'script', 'topics']);
+      if (r) return r;
+    }
     const cleaned = stripThink(raw);
     if (!cleaned) return null;
     try { return JSON.parse(cleaned); } catch (_) {}
