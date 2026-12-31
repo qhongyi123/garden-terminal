@@ -15,6 +15,9 @@
       '<button type="button" role="tab" aria-selected="' + (ui.sub === 'encounter' ? 'true' : 'false') + '" class="pd-top-tab' + (ui.sub === 'encounter' ? ' is-on' : '') + '" data-pd="sub:encounter">盲盒偶遇 (' + state.deckIds.length + ')</button>' +
     '</div>';
 
+    const isBusy = Boolean(ui.refreshing);
+    const refreshBtnHtml = '<button type="button" class="pd-primary-btn' + (isBusy ? ' is-loading' : '') + '" data-pd="refresh"' + (isBusy ? ' disabled aria-busy="true"' : '') + '>' + ico('refresh') + '<span>' + (isBusy ? '生成中…' : '换一批') + '</span></button>';
+
     if (ui.sub === 'encounter') {
       const deckProfiles = state.deckIds.map((id) => state.profiles.find((p) => p.id === id)).filter(Boolean);
       const topCards = deckProfiles.slice(0, 3);
@@ -23,42 +26,38 @@
           '<div style="width:48px;height:48px;border-radius:16px;background:var(--pd-rose-soft);color:var(--pd-rose-deep);display:grid;place-items:center">' + ico('cards') + '</div>' +
           '<strong style="font-size:15px">盲盒堆里暂时没有卡片啦</strong>' +
           '<p style="font-size:12.5px;color:var(--pd-mid)">点击下方「换一批」即可生成新一轮随机人物盲盒~</p>' +
-          '<button type="button" class="pd-primary-btn" data-pd="refresh">' + ico('refresh') + '<span>换一批</span></button>' +
+          refreshBtnHtml +
         '</div>';
       }
-      const topP = topCards[0];
       const stackHtml = topCards.slice().reverse().map((p, rIdx) => {
         const idxFromTop = topCards.length - 1 - rIdx;
         const cls = idxFromTop === 0 ? 'is-top' : idxFromTop === 1 ? 'is-back-1' : 'is-back-2';
-        const nm = p.revealed ? p.realName : p.alias;
+        const nm = p.revealed ? p.realName : (p.nickname || p.alias);
+        const sexType = p.sexType || p.constitution || '伊芙';
         const isFlipped = idxFromTop === 0 && Boolean(ui.deckFlipped);
+        const bPhotos = Array.isArray(p.bodyPhotos) ? p.bodyPhotos : [];
         const frontHtml =
-          '<div class="pd-velvet-top">' +
-            '<span class="pd-velvet-intent">' + esc(p.intent || '今晚有空') + '</span>' +
-            '<span class="pd-velvet-win">' + esc(p.window || '随时可聊') + '</span>' +
-          '</div>' +
           '<div class="pd-velvet-id">' +
-            '<div class="pd-velvet-name-row"><strong>' + esc(nm) + '</strong><span class="pd-badge ' + typeCls(p.constitution) + '">' + esc(p.constitution + ' · ' + (p.dominance || '看氛围')) + '</span></div>' +
-            '<div class="pd-velvet-sub">' + esc(p.role) + ' · ' + esc(p.dist) + '</div>' +
+            '<div class="pd-velvet-name-row"><strong>' + esc(nm) + '</strong><span class="pd-badge ' + typeCls(sexType) + '">' + esc(sexType) + '</span></div>' +
           '</div>' +
           '<div class="pd-velvet-sensory">' +
-            '<div><span>外形</span><b>' + esc(p.appearance || '匿名保密中') + '</b></div>' +
-            '<div><span>气息</span><b>' + esc(p.scent || '淡花香') + '</b></div>' +
+            '<div><span>外形</span><b>' + esc(p.appearance || '暂无外形描述') + '</b></div>' +
           '</div>' +
-          '<blockquote class="pd-velvet-quote">“' + esc(p.quote) + '”</blockquote>' +
-          '<div class="pd-velvet-foot"><span>以太/LSP 契合 ' + p.matchPct + '%</span><span class="pd-velvet-flip-tip">' + ico('flip') + ' 轻点卡片翻看背面 XP 与底线</span></div>';
+          '<blockquote class="pd-velvet-quote">“' + esc(p.personalRequest || p.quote || '') + '”</blockquote>' +
+          ((p.tags && p.tags.length)
+            ? '<div class="pd-tag-row">' + p.tags.map((t) => '<span class="pd-velvet-tag">' + esc(t) + '</span>').join('') + '</div>'
+            : '') +
+          '<div class="pd-velvet-foot"><span>' + (bPhotos.length ? ('含 ' + bPhotos.length + ' 张关键部位照片') : '无关键部位照片') + '</span><span class="pd-velvet-flip-tip">' + ico('flip') + ' 轻点卡片翻看身体关键部位照片</span></div>';
 
         const backHtml =
           '<div class="pd-velvet-top">' +
-            '<span class="pd-velvet-intent">背面档案 · ' + esc(nm) + '</span>' +
-            '<span class="pd-velvet-win">契合 ' + p.matchPct + '%</span>' +
+            '<span class="pd-velvet-intent">身体关键部位照片 · ' + esc(nm) + '</span>' +
+            '<span class="pd-badge ' + typeCls(sexType) + '">' + esc(sexType) + '</span>' +
           '</div>' +
-          '<div class="pd-velvet-back-sec"><small>XP / 关系偏好（高亮项与你重合）</small>' +
-            '<div class="pd-tag-row">' + (p.tags || []).map((t) => '<span class="pd-velvet-tag' + (myPrefs.includes(t) ? ' is-match' : '') + '">' + esc(t) + '</span>').join('') + '</div>' +
-          '</div>' +
-          '<div class="pd-velvet-back-sec"><small>常去场地与偏好</small><p>' + esc(p.pref || '永不凋谢的乐园') + '</p></div>' +
-          '<div class="pd-velvet-back-sec"><small>安全边界与底线</small><p>' + esc(p.boundary || '彼此尊重安全词与隐私') + '</p></div>' +
-          '<div class="pd-velvet-foot"><span>' + esc(p.region) + ' · ' + esc(p.venueKey || '永不凋谢的乐园') + '</span><span class="pd-velvet-flip-tip">' + ico('flip') + ' 轻点翻回正面</span></div>';
+          (bPhotos.length
+            ? bPhotos.map((bp) => '<div class="pd-velvet-back-sec"><small>' + esc(bp.part) + '</small><p>' + esc(bp.description) + '</p></div>').join('')
+            : '<div class="pd-velvet-back-sec"><small>关键部位照片</small><p>该角色暂未上传关键部位照片描述。</p></div>') +
+          '<div class="pd-velvet-foot"><span>' + esc(sexType) + '</span><span class="pd-velvet-flip-tip">' + ico('flip') + ' 轻点翻回正面</span></div>';
 
         return '<article class="pd-swipe-card pd-velvet-card is-tone-' + esc(p.tone || 'rose') + ' ' + cls + (isFlipped ? ' is-flipped' : '') + '"' + (idxFromTop === 0 ? ' data-pd-swipe="1"' : '') + '>' +
           (idxFromTop === 0 ? '<span class="pd-stamp pd-stamp-like">左滑喜欢 · 入备选</span><span class="pd-stamp pd-stamp-pass">右滑划走</span>' : '') +
@@ -67,10 +66,10 @@
       }).join('');
 
       return topTabs + '<div class="pd-deck-wrap">' +
-        '<div class="pd-deck-hint"><span>← <b>左滑</b>心动入备选</span><span>·</span><span><b>轻点</b>翻转看详情</span><span>·</span><span><b>右滑</b>划走 →</span>' + (state.settings.leftSwipeAutoFriend ? '<span class="pd-badge is-gold">左滑自动加好友</span>' : '') + '</div>' +
+        '<div class="pd-deck-hint"><span>← <b>左滑</b>心动入备选</span><span>·</span><span><b>轻点</b>翻转看关键部位照片</span><span>·</span><span><b>右滑</b>划走 →</span>' + (state.settings.leftSwipeAutoFriend ? '<span class="pd-badge is-gold">左滑自动加好友</span>' : '') + '</div>' +
         '<div class="pd-deck-stack">' + stackHtml + '</div>' +
         '<div class="pd-deck-ctrls">' +
-          '<button type="button" class="pd-primary-btn" data-pd="refresh">' + ico('refresh') + '<span>换一批</span></button>' +
+          refreshBtnHtml +
         '</div>' +
       '</div>';
     }
@@ -119,7 +118,7 @@
         '<input id="pd-custom-pref" class="pd-pref-input" type="text" value="' + esc(customPrefVal) + '" placeholder="输入自定义偏好（自动保留）…">' +
       '</div>' +
       '<div class="pd-action-right">' +
-        '<button type="button" class="pd-primary-btn" data-pd="refresh">' + ico('refresh') + '<span>换一批</span></button>' +
+        refreshBtnHtml +
         '<button type="button" class="pd-pill-btn pd-gear-btn' + (ui.genCfgOpen ? ' is-on' : '') + '" data-pd="gencfg:toggle" title="设置每次生成的档案数量" aria-label="设置每次生成的档案数量">' +
           ico('gear') +
           '<span class="pd-gear-lbl">' + (isAutoGen ? '6-8' : (genCountNum + '个')) + '</span>' +
@@ -158,30 +157,26 @@
       (list.length ? '<div class="pd-rec-list">' + list.map((p) => {
         const inShort = state.shortlistIds.includes(p.id);
         const inChat = state.chats.some((c) => c.id === p.id);
-        const nm = p.revealed ? p.realName : p.alias;
+        const nm = p.revealed ? p.realName : (p.nickname || p.alias);
+        const sexType = p.sexType || p.constitution || '伊芙';
+        const bPhotos = Array.isArray(p.bodyPhotos) ? p.bodyPhotos : [];
         return '<article class="pd-sensory-card">' +
-          '<div class="pd-intent-bar' + (p.freeTonight ? ' is-hot' : '') + '">' +
-            '<span class="pd-intent-txt">' + esc(p.intent || (p.freeTonight ? '🔥 今晚有空' : '线下留号')) + '</span>' +
-            '<span class="pd-intent-win">' + esc(p.window || p.region) + '</span>' +
-          '</div>' +
           '<div class="pd-sensory-body">' +
             '<div class="pd-sensory-hdr">' +
               '<img class="pd-av" src="' + esc(D().makeAvatar(nm)) + '" alt="">' +
               '<div class="pd-sensory-id">' +
-                '<div class="pd-sensory-name"><strong>' + esc(nm) + '</strong><span class="pd-badge ' + typeCls(p.constitution) + '">' + esc(p.constitution + ' · ' + (p.dominance || '看氛围')) + '</span></div>' +
-                '<div class="pd-sensory-sub">' + esc(p.role) + ' · ' + esc(p.dist) + '</div>' +
+                '<div class="pd-sensory-name"><strong>' + esc(nm) + '</strong><span class="pd-badge ' + typeCls(sexType) + '">' + esc(sexType) + '</span></div>' +
+                (p.revealed && p.realName ? '<div class="pd-sensory-sub">实名：' + esc(p.realName) + '</div>' : '') +
               '</div>' +
             '</div>' +
-            '<div class="pd-match-meter">' +
-              '<div class="pd-match-row"><span>以太 / LSP 契合度</span><strong>' + p.matchPct + '%</strong></div>' +
-              '<div class="pd-match-track"><span style="width:' + Math.max(0, Math.min(100, p.matchPct || 85)) + '%"></span></div>' +
-            '</div>' +
             '<div class="pd-sensory-box">' +
-              '<div class="pd-sensory-kv"><span>外形</span><p>' + esc(p.appearance || '匿名保密中') + '</p></div>' +
-              '<div class="pd-sensory-kv"><span>气息</span><p>' + esc(p.scent || '淡花香') + '</p></div>' +
+              '<div class="pd-sensory-kv"><span>外形</span><p>' + esc(p.appearance || '暂无外形描述') + '</p></div>' +
             '</div>' +
-            '<p class="pd-rec-quote">“' + esc(p.quote) + '”</p>' +
-            '<div class="pd-tag-row">' + (p.tags || []).map((t) => '<span class="pd-badge' + (myPrefs.includes(t) ? ' is-match' : '') + '">' + (myPrefs.includes(t) ? '✦ ' : '') + esc(t) + '</span>').join('') + '</div>' +
+            (bPhotos.length
+              ? '<div class="pd-bphoto-list is-compact"><div class="pd-bphoto-title">关键部位照片</div>' + bPhotos.map((bp) => '<div class="pd-bphoto-item"><span>' + esc(bp.part) + '</span><p>' + esc(bp.description) + '</p></div>').join('') + '</div>'
+              : '') +
+            '<p class="pd-rec-quote">“' + esc(p.personalRequest || p.quote || '') + '”</p>' +
+            ((p.tags && p.tags.length) ? '<div class="pd-tag-row">' + p.tags.map((t) => '<span class="pd-badge">' + esc(t) + '</span>').join('') + '</div>' : '') +
             '<div class="pd-rec-acts">' +
               '<button type="button" class="pd-pill-btn" data-pd="detail:open:' + esc(p.id) + '">看详情</button>' +
               '<div style="display:flex;gap:5px">' +
@@ -191,7 +186,7 @@
             '</div>' +
           '</div>' +
         '</article>';
-      }).join('') + '</div>' : '<div class="pd-card" style="text-align:center;padding:28px;color:var(--pd-soft)">当前筛选条件下暂时没有匹配对象，放宽节奏/场地筛选或点右上「换一批」试试~</div>');
+      }).join('') + '</div>' : '<div class="pd-card" style="text-align:center;padding:30px;color:var(--pd-soft)">当前列表为空，点击右上「换一批」生成新的人物档案吧~</div>');
   }
 
   function renderChat(state, ui) {
@@ -238,9 +233,9 @@
           '<div style="display:flex;align-items:center;gap:8px;min-width:0">' +
             '<img class="pd-av" style="width:36px;height:36px" src="' + esc(D().makeAvatar(pName)) + '" alt="">' +
             '<div><div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap"><strong style="font-size:14px">' + esc(pName) + '</strong>' +
-              (partner ? '<span class="pd-badge ' + typeCls(partner.constitution) + '">' + esc(partner.constitution) + '</span>' : '') +
+              (partner ? '<span class="pd-badge ' + typeCls(partner.sexType || partner.constitution) + '">' + esc(partner.sexType || partner.constitution) + '</span>' : '') +
               '<span class="pd-badge' + (active.revealed ? ' is-green' : ' is-gold') + '">' + (active.revealed ? '已互相揭面' : '匿名保护中') + '</span>' +
-            '</div><small style="font-size:11px;color:var(--pd-soft)">' + esc(partner ? partner.region + ' · ' + partner.role : '') + '</small></div>' +
+            '</div></div>' +
           '</div>' +
           '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' +
             (!active.revealed ? '<button type="button" class="pd-pill-btn" data-pd="chat:reveal:' + esc(active.id) + '">' + ico('shield') + '<span>申请互相揭面</span></button>' : '') +
@@ -343,21 +338,18 @@
       if (p) {
         const chat = state.chats.find((c) => c.id === p.id);
         const nm = D().displayName(p, chat);
+        const sexType = p.sexType || p.constitution || '伊芙';
         const inShort = state.shortlistIds.includes(p.id);
-        const myPrefs = Array.isArray(state.profile?.myPrefs) ? state.profile.myPrefs : [];
+        const bPhotos = Array.isArray(p.bodyPhotos) ? p.bodyPhotos : [];
         return '<div class="pd-modal-bg" data-pd="modal:close"><div class="pd-modal" data-pd="noop">' +
-          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><strong style="font-size:15px;color:var(--pd-rose-deep)">花瓣感官档案</strong><button type="button" class="pd-pill-btn" data-pd="modal:close">关闭</button></div>' +
-          '<div class="pd-intent-bar is-hot" style="border-radius:12px"><span class="pd-intent-txt">' + esc(p.intent || '今晚有空') + '</span><span class="pd-intent-win">' + esc(p.window || p.region) + '</span></div>' +
-          '<div class="pd-sensory-hdr"><img class="pd-av" src="' + esc(D().makeAvatar(nm)) + '" alt=""><div class="pd-sensory-id"><div class="pd-sensory-name"><strong>' + esc(nm) + '</strong><span class="pd-badge ' + typeCls(p.constitution) + '">' + esc(p.constitution + ' · ' + (p.dominance || '看氛围')) + '</span></div><div class="pd-sensory-sub">' + esc(p.role) + ' · ' + esc(p.dist) + ' · 契合 ' + p.matchPct + '%</div></div></div>' +
-          '<div class="pd-sensory-box"><div class="pd-sensory-kv"><span>外形</span><p>' + esc(p.appearance || '匿名保密中') + '</p></div>' +
-            (p.scent ? '<div class="pd-sensory-kv"><span>气息</span><p>' + esc(p.scent) + '</p></div>' : '') +
-          '</div>' +
-          (Array.isArray(p.bodyPhotos) && p.bodyPhotos.length
-            ? '<div class="pd-bphoto-list">' + p.bodyPhotos.map((bp) => '<div class="pd-bphoto-item"><span>' + esc(bp.part) + '</span><p>' + esc(bp.description) + '</p></div>').join('') + '</div>'
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><strong style="font-size:15px;color:var(--pd-rose-deep)">人物档案详情</strong><button type="button" class="pd-pill-btn" data-pd="modal:close">关闭</button></div>' +
+          '<div class="pd-sensory-hdr"><img class="pd-av" src="' + esc(D().makeAvatar(nm)) + '" alt=""><div class="pd-sensory-id"><div class="pd-sensory-name"><strong>' + esc(nm) + '</strong><span class="pd-badge ' + typeCls(sexType) + '">' + esc(sexType) + '</span></div>' + (p.revealed && p.realName ? '<div class="pd-sensory-sub">实名：' + esc(p.realName) + '</div>' : '') + '</div></div>' +
+          '<div class="pd-sensory-box"><div class="pd-sensory-kv"><span>外形</span><p>' + esc(p.appearance || '暂无外形描述') + '</p></div></div>' +
+          (bPhotos.length
+            ? '<div class="pd-bphoto-list">' + bPhotos.map((bp) => '<div class="pd-bphoto-item"><span>' + esc(bp.part) + '</span><p>' + esc(bp.description) + '</p></div>').join('') + '</div>'
             : '') +
-          '<p style="font-size:13px;line-height:1.6;color:var(--pd-ink)">“' + esc(p.personalRequest || p.quote) + '”</p>' +
-          '<div style="font-size:12px;color:var(--pd-mid);background:var(--pd-subtle);padding:9px 11px;border-radius:12px"><b>约见偏好：</b>' + esc(p.pref) + '<br><b>安全底线：</b>' + esc(p.boundary || '尊重安全词与隐私') + '</div>' +
-          '<div class="pd-tag-row">' + (p.tags || []).map((t) => '<span class="pd-badge' + (myPrefs.includes(t) ? ' is-match' : '') + '">' + (myPrefs.includes(t) ? '✦ ' : '') + esc(t) + '</span>').join('') + '</div>' +
+          '<p style="font-size:13px;line-height:1.6;color:var(--pd-ink)">“' + esc(p.personalRequest || p.quote || '') + '”</p>' +
+          ((p.tags && p.tags.length) ? '<div class="pd-tag-row">' + p.tags.map((t) => '<span class="pd-badge">' + esc(t) + '</span>').join('') + '</div>' : '') +
           '<div style="display:flex;justify-content:flex-end;gap:7px;flex-wrap:wrap">' +
             '<button type="button" class="pd-pill-btn' + (inShort ? ' is-on' : '') + '" data-pd="' + (inShort ? 'shortlist:rm:' : 'shortlist:add:') + esc(p.id) + '">' + ico('heart') + '<span>' + (inShort ? '已在备选栏' : '收入备选栏') + '</span></button>' +
             '<button type="button" class="pd-primary-btn" data-pd="friend:add:' + esc(p.id) + '">' + ico('chat') + '<span>直接加好友开聊</span></button>' +
@@ -416,19 +408,19 @@
       (shortlist.length
         ? '<div class="pd-shortlist-grid">' + shortlist.map((x) => {
             const nm = x.revealed ? x.realName : (x.nickname || x.alias);
+            const sexType = x.sexType || x.constitution || '伊芙';
             const inChat = state.chats.some((c) => c.id === x.id);
             const reqTxt = x.personalRequest || x.quote || '';
             return '<article class="pd-short-card">' +
               '<div class="pd-short-hdr">' +
                 '<img class="pd-av" src="' + esc(D().makeAvatar(nm)) + '" alt="">' +
                 '<div class="pd-short-id">' +
-                  '<div class="pd-short-name"><strong>' + esc(nm) + '</strong><span class="pd-badge ' + typeCls(x.constitution) + '">' + esc(x.constitution) + '</span></div>' +
-                  '<small>' + esc(x.region || '') + (x.role ? (' · ' + esc(x.role)) : '') + '</small>' +
+                  '<div class="pd-short-name"><strong>' + esc(nm) + '</strong><span class="pd-badge ' + typeCls(sexType) + '">' + esc(sexType) + '</span></div>' +
                 '</div>' +
               '</div>' +
               (x.appearance ? '<div class="pd-short-app"><span>外形</span><p>' + esc(x.appearance) + '</p></div>' : '') +
               (reqTxt ? '<p class="pd-short-quote">“' + esc(reqTxt) + '”</p>' : '') +
-              ((x.tags && x.tags.length) ? '<div class="pd-tag-row">' + x.tags.slice(0, 3).map((t) => '<span class="pd-badge">' + esc(t) + '</span>').join('') + '</div>' : '') +
+              ((x.tags && x.tags.length) ? '<div class="pd-tag-row">' + x.tags.slice(0, 2).map((t) => '<span class="pd-badge">' + esc(t) + '</span>').join('') + '</div>' : '') +
               '<div class="pd-short-acts">' +
                 '<button type="button" class="pd-pill-btn" data-pd="detail:open:' + esc(x.id) + '">看详情</button>' +
                 '<button type="button" class="pd-pill-btn" data-pd="shortlist:rm:' + esc(x.id) + '">移出</button>' +

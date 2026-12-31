@@ -27,6 +27,7 @@
     bodyPartsFlt: null,
     filterOpen: false,
     genCfgOpen: false,
+    refreshing: false,
     deckFlipped: false,
     tickerIdx: 0,
     signalOpen: false,
@@ -188,11 +189,13 @@
   }
 
   async function refreshRecommend() {
-    if (refreshingProfiles) return;
+    if (ui.refreshing || refreshingProfiles) return;
     const reg = currentRegion();
     const canApi = Boolean(hudCtxRef && hudCtxRef.bridge && typeof hudCtxRef.bridge.request === 'function' && P() && typeof P().buildGenerateProfilesPrompt === 'function');
     if (canApi) {
       refreshingProfiles = true;
+      ui.refreshing = true;
+      paint();
       const genCount = resolveGenerateCount();
       toast('正在为你匹配 ' + genCount + ' 位新的花园推荐...');
       try {
@@ -240,27 +243,17 @@
               alias: nick,
               nickname: nick,
               realName: String(item.realName || nick),
-              role: String(item.role || (regMeta.name + '成员')),
               constitution: sexType,
               sexType,
-              dominance: String(item.dominance || ''),
-              region: String(item.region || regMeta.name),
-              dist: String(item.dist || (regMeta.name + ' · 在线')),
-              freeTonight: item.freeTonight !== false,
-              matchPct: Math.max(75, Math.min(99, Number(item.matchPct) || (88 + (idx * 3) % 11))),
-              tone: tones.includes(item.tone) ? item.tone : tones[idx % tones.length],
-              intent: String(item.intent || (tags[0] ? ('✦ ' + tags.join(' · ')) : '今晚可约')),
-              window: String(item.window || regMeta.name),
-              appearance: String(item.appearance || ''),
-              scent: String(item.scent || ''),
+              region: regMeta.name,
+              tone: tones[idx % tones.length],
+              appearance: String(item.appearance || '').trim(),
               bodyPhotos,
-              pace: String(item.pace || tags.find((t) => (D().PACE_FILTERS || []).includes(t)) || ''),
-              venueKey: String(item.venueKey || tags.find((t) => (D().VENUE_FILTERS || []).includes(t)) || ''),
+              pace: tags.find((t) => (D().PACE_FILTERS || []).includes(t)) || '',
+              venueKey: tags.find((t) => (D().VENUE_FILTERS || []).includes(t)) || '',
               tags,
               personalRequest: reqText,
               quote: reqText,
-              pref: String(item.pref || tags.join(' / ')),
-              boundary: String(item.boundary || ''),
               revealed: false
             };
             state.profiles.unshift(prof);
@@ -279,6 +272,8 @@
         // 回退到本地洗牌
       } finally {
         refreshingProfiles = false;
+        ui.refreshing = false;
+        paint();
       }
     }
     const list = state.profiles.slice();
