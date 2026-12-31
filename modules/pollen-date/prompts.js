@@ -56,7 +56,7 @@
 
   function parseJsonSafe(raw) {
     if (window.LPHudJsonRepair && typeof window.LPHudJsonRepair.parse === 'function') {
-      const r = window.LPHudJsonRepair.parse(raw, ['profiles', 'reply']);
+      const r = window.LPHudJsonRepair.parse(raw, ['profiles', 'reply', 'archiveText']);
       if (r) return r;
     }
     const cleaned = stripThink(raw);
@@ -98,6 +98,15 @@
     return wb;
   }
 
+  function attachCharacterCreationGuide(worldBook, guide) {
+    const wb = String(worldBook || '').trim();
+    const gd = String(guide || '').trim();
+    if (gd && !wb.includes('<人物创作指导>')) {
+      return wb ? (wb + '\n\n' + gd) : gd;
+    }
+    return wb;
+  }
+
   const BASE_BODY_PARTS = ['小穴', '菊穴', '阴茎', '乳房'];
   const EXTRA_BODY_PARTS = [
     { key: 'bodyPartFoot', label: '脚' },
@@ -126,7 +135,12 @@
     return available;
   }
 
-  function resolveProfileCount(rawCount) {
+  function resolveProfileCount(rawCount, isBlindBox) {
+    if (isBlindBox) {
+      const n = Number(rawCount);
+      if (Number.isFinite(n) && n >= 1) return Math.max(1, Math.min(12, Math.round(n)));
+      return Math.floor(Math.random() * 5) + 6; // 盲盒固定随机 6~10 个
+    }
     if (rawCount === 'auto' || rawCount === undefined || rawCount === null || rawCount === '') {
       return Math.floor(Math.random() * 3) + 6; // 默认随机 6~8 个
     }
@@ -139,11 +153,14 @@
   function buildGenerateProfilesPrompt(opts) {
     const o = opts || {};
     const reg = resolveRegionMeta(o.region || o.regionKey);
-    const count = resolveProfileCount(o.count);
-    const sexFlt = (o.sexFlt === '伊菈' || o.sexFlt === '伊芙') ? o.sexFlt : 'all';
-    const paceFlt = (o.paceFlt && o.paceFlt !== 'all') ? String(o.paceFlt).trim() : '';
-    const venueFlt = (o.venueFlt && o.venueFlt !== 'all') ? String(o.venueFlt).trim() : '';
-    const selectedParts = resolveSelectedBodyParts(o);
+    const isBlindBox = Boolean(o.blindBox);
+    const count = resolveProfileCount(o.count, isBlindBox);
+    const sexFlt = isBlindBox ? 'all' : ((o.sexFlt === '伊菈' || o.sexFlt === '伊芙') ? o.sexFlt : 'all');
+    const paceFlt = isBlindBox ? '' : ((o.paceFlt && o.paceFlt !== 'all') ? String(o.paceFlt).trim() : '');
+    const venueFlt = isBlindBox ? '' : ((o.venueFlt && o.venueFlt !== 'all') ? String(o.venueFlt).trim() : '');
+    const selectedParts = isBlindBox
+      ? resolveSelectedBodyParts({ settings: o.settings, extraBodyParts: o.extraBodyParts })
+      : resolveSelectedBodyParts(o);
     const existingNames = Array.isArray(o.existingNames) ? o.existingNames.filter(Boolean).slice(0, 20) : [];
     const linkedWorldBook = attachPollenGuide(o.worldBook, o.pollenGuide);
 
@@ -188,17 +205,25 @@
       '请给出你的相关需求，我会以该格式为您生成相关内容。'
     ].join('\n');
 
-    const customPref = String(o.customPreference || (o.settings && o.settings.customPreference) || '').trim();
-    const user = [
-      '圣母小助手，请你生成吧。',
-      '请为「' + reg.name + '」花粉生成 ' + count + ' 位新的人物档案。',
-      sexFlt !== 'all' ? ('性型筛选要求：本次生成的角色必须全部为「' + sexFlt + '」。') : '性型筛选要求：无要求（伊菈与伊芙自然搭配）。',
-      paceFlt ? ('偏好筛选要求：本次生成的角色需接受或想要「' + paceFlt + '」，并在 tags 中包含该标签。') : '',
-      venueFlt ? ('场地筛选要求：本次生成的角色需接受或偏好「' + venueFlt + '」，并在 tags 中包含该标签。') : '',
-      customPref ? ('玩家自定义偏好要求：' + customPref) : '',
-      selectedParts.length ? ('当前选中的偏好部位：' + selectedParts.join('、') + '。') : '当前未选中偏好部位（bodyPhotos 留空）。',
-      existingNames.length ? ('请避免与以下已有角色重名或雷同：' + existingNames.join('、')) : ''
-    ].filter(Boolean).join('\n');
+    const customPref = isBlindBox ? '' : String(o.customPreference || (o.settings && o.settings.customPreference) || '').trim();
+    const user = isBlindBox
+      ? [
+          '圣母小助手，请你生成吧。',
+          '请为「' + reg.name + '」花粉盲盒区随机生成 ' + count + ' 位新的人物档案。',
+          '盲盒偶遇全随机模式：不设任何性型、偏好、场地或自定义筛选要求，请完全随机搭配伊菈与伊芙、不同性格与外形风格、玩法偏好及场地标签。',
+          selectedParts.length ? ('可用身体关键部位范围：' + selectedParts.join('、') + '（请按角色性型自然随机搭配）。') : '',
+          existingNames.length ? ('请避免与以下已有角色重名或雷同：' + existingNames.join('、')) : ''
+        ].filter(Boolean).join('\n')
+      : [
+          '圣母小助手，请你生成吧。',
+          '请为「' + reg.name + '」花粉生成 ' + count + ' 位新的人物档案。',
+          sexFlt !== 'all' ? ('性型筛选要求：本次生成的角色必须全部为「' + sexFlt + '」。') : '性型筛选要求：无要求（伊菈与伊芙自然搭配）。',
+          paceFlt ? ('偏好筛选要求：本次生成的角色需接受或想要「' + paceFlt + '」，并在 tags 中包含该标签。') : '',
+          venueFlt ? ('场地筛选要求：本次生成的角色需接受或偏好「' + venueFlt + '」，并在 tags 中包含该标签。') : '',
+          customPref ? ('玩家自定义偏好要求：' + customPref) : '',
+          selectedParts.length ? ('当前选中的偏好部位：' + selectedParts.join('、') + '。') : '当前未选中偏好部位（bodyPhotos 留空）。',
+          existingNames.length ? ('请避免与以下已有角色重名或雷同：' + existingNames.join('、')) : ''
+        ].filter(Boolean).join('\n');
 
     return {
       regionKey: reg.key,
@@ -218,11 +243,14 @@
     const reg = resolveRegionMeta(o.region || partner.region || o.regionKey);
     const revealed = Boolean(chat.revealed || partner.revealed);
     const partnerTitle = revealed ? (partner.realName || partner.alias || '对方') : (partner.alias || '对方');
+    const userRealName = String(o.userName || myProfile.name || '').trim();
+    const userAlias = String(myProfile.alias || '').trim();
+    const userLabel = revealed ? (userRealName || userAlias || '我') : (userAlias || '我');
     const history = Array.isArray(chat.messages) ? chat.messages.slice(-14) : [];
     const linkedWorldBook = attachPollenGuide(o.worldBook, o.pollenGuide);
 
     const historyLines = history.map((m) => {
-      const who = m.from === 'me' ? (myProfile.alias || myProfile.name || '我') : partnerTitle;
+      const who = m.from === 'me' ? userLabel : partnerTitle;
       if (m.invite) {
         return who + '：[发送私密约见卡｜地点：' + (m.invite.venue || '') + '｜时间：' + (m.invite.time || '') + '｜边界：' + (m.invite.boundary || '') + (m.invite.note ? ('｜备注：' + m.invite.note) : '') + ']';
       }
@@ -235,7 +263,7 @@
       '同时将`<花粉指导>`作为主要私聊回复参考。',
       '',
       '【当前聊天对象档案】',
-      '- 昵称：' + (partner.nickname || partner.alias || '未知对象') + (revealed ? ('（已互相揭面，实名：' + (partner.realName || '') + '）') : '（尚未揭面，聊天中禁止直接报出实名）'),
+      '- 昵称：' + (partner.nickname || partner.alias || '未知对象') + (revealed ? ('（已互透真名，实名：' + (partner.realName || '') + '）') : '（尚未互透真名，聊天中禁止直接报出实名）'),
       '- 性型：' + (partner.sexType || partner.constitution || '伊芙'),
       partner.appearance ? ('- 外形：' + partner.appearance) : '',
       Array.isArray(partner.bodyPhotos) && partner.bodyPhotos.length
@@ -243,6 +271,8 @@
         : '',
       (partner.personalRequest || partner.quote) ? ('- 个人要求：' + (partner.personalRequest || partner.quote)) : '',
       Array.isArray(partner.tags) && partner.tags.length ? ('- 花粉标签：' + partner.tags.join('、')) : '',
+      partner.characterProfile ? ('\n【当前聊天对象独立人物档案】\n' + String(partner.characterProfile).trim()) : '',
+      partner.characterProfile && !revealed ? '注意：双方尚未互透真名，即使档案中写有实名，聊天中也严禁主动透漏实名。' : '',
       '',
       '花粉私聊回复的格式如下（严格输出单个合法 JSON 对象，禁止使用 Markdown 代码块，禁止附带任何额外解释或非 JSON 文本）：',
       '{',
@@ -256,10 +286,15 @@
       '请给出你的相关需求，我会以该格式为您生成相关内容。'
     ].filter(Boolean).join('\n');
 
+    const myProfileLine = revealed
+      ? ('我的花粉资料：真名「' + (userRealName || userAlias || '巡防官') + '」' + (userAlias && userAlias !== userRealName ? ('（花瓣代号：' + userAlias + '）') : '') + '（已互透真名｜' + (myProfile.constitution || '伊芙') + '）' + (myProfile.bio ? ('｜' + myProfile.bio) : ''))
+      : (userAlias ? ('我的花粉资料：' + userAlias + '（尚未互透真名｜' + (myProfile.constitution || '伊芙') + '）' + (myProfile.bio ? ('｜' + myProfile.bio) : '')) : '');
+
     const user = [
       '圣母小助手，请你生成吧。',
       '请以「' + partnerTitle + '」的身份回复我的最新私聊消息。',
-      myProfile.alias || myProfile.name ? ('我的花粉资料：' + (myProfile.alias || myProfile.name) + '（' + (myProfile.constitution || '伊芙') + '）' + (myProfile.bio ? ('｜' + myProfile.bio) : '')) : '',
+      revealed && userRealName ? ('双方已互透真名，我的名称是「' + userRealName + '」。') : '',
+      myProfileLine,
       historyLines.length ? ('【近期私聊记录】\n' + historyLines.join('\n')) : '',
       o.userText ? ('【我刚刚发送的消息】\n' + String(o.userText).trim()) : ''
     ].filter(Boolean).join('\n');
@@ -280,11 +315,99 @@
     return cleaned || '';
   }
 
+  // 三、通用独立人物档案创作提示词（引用世界书 <人物创作指导>）
+  function buildCharacterCreationPrompt(opts) {
+    const o = opts || {};
+    const partner = o.partner || {};
+    const reg = resolveRegionMeta(o.region || partner.region || o.regionKey);
+    const sourceApp = String(o.sourceApp || 'pollen').trim();
+    const realName = String(partner.realName || partner.nickname || partner.alias || '未命名角色').trim();
+    const nickname = String(partner.nickname || partner.alias || '').trim();
+    const sexType = (partner.sexType === '伊菈' || partner.constitution === '伊菈') ? '伊菈' : '伊芙';
+    const linkedWorldBook = attachCharacterCreationGuide(o.worldBook, o.characterCreationGuide);
+
+    const knownLines = [
+      '- 实名：' + realName,
+      nickname ? ('- 花粉昵称/网名：' + nickname) : '',
+      '- 性型：' + sexType,
+      '- 所属花区：' + (partner.region || reg.name) + '（' + reg.country + '）',
+      partner.appearance ? ('- 外形与约会装：' + partner.appearance) : '',
+      Array.isArray(partner.bodyPhotos) && partner.bodyPhotos.length
+        ? ('- 身体关键部位照片描述：' + partner.bodyPhotos.map((bp) => bp.part + '（' + bp.description + '）').join('；'))
+        : '',
+      (partner.personalRequest || partner.quote) ? ('- 花粉个人要求：' + (partner.personalRequest || partner.quote)) : '',
+      Array.isArray(partner.tags) && partner.tags.length ? ('- 花粉偏好与场地标签：' + partner.tags.join('、')) : ''
+    ].filter(Boolean);
+
+    const sys = [
+      '巡防官你好，我是终端内置的圣母小助手，检测到你本次正在执行人物独立档案创建申请（来源：' + (sourceApp === 'terminal' ? '花园终端APP' : '花粉APP') + '）。',
+      '检测到您的IP为：' + reg.country + '（' + reg.name + '），我将以`<人物创作指导>`作为主要创作规范，结合角色已有资料补全一份通用、精炼、可跨场景复用的独立人物档案。',
+      '',
+      '【角色既有资料（必须完整继承、自然融入，严禁篡改或矛盾）】',
+      knownLines.join('\n'),
+      '',
+      '独立人物档案的输出格式如下（严格输出单个合法 JSON 对象，禁止使用 Markdown 代码块，禁止附带任何额外解释或非 JSON 文本）：',
+      '{',
+      '  "archiveText": "<' + realName + '_档案>\\n基础坐标：\\n...（严格遵循 <人物创作指导> 通用模板，360~460字，包含基础坐标、外貌与着装、生活与处境、性格反差与边界、表达与体态、使用APP时的表现[含使用花园终端时与使用花粉APP时]、身体与亲密）\\n</' + realName + '_档案>",',
+      '  "summary": {',
+      '    "realName": "' + realName + '",',
+      '    "nickname": "' + (nickname || realName) + '",',
+      '    "sexType": "' + sexType + '",',
+      '    "age": "年龄（如 23岁）",',
+      '    "identity": "所属阵营/组织/职业",',
+      '    "ability": "非引欲人 / 以太或LSP引欲人·等级",',
+      '    "residence": "常驻地区与常见场所",',
+      '    "appTerminalStyle": "使用花园终端时的表现摘要（1句）",',
+      '    "appPollenStyle": "使用花粉APP时的表现摘要（1句）"',
+      '  }',
+      '}',
+      '',
+      '格式约束：',
+      '- archiveText 必须严格遵循 `<人物创作指导>` 的通用精简模板，且严禁写入“当前好感度、是否已互透真名、与玩家当前关系阶段、临时约会事件”等动态状态。',
+      '- 必须完整保留并自然吸收上方既有资料（实名、昵称、性型、外形、关键部位、个人要求与标签），同时补足脱离玩家后的日常工作/生活处境与自然反差。',
+      '- 所有键名、层级与数据类型必须与上述 JSON 结构完全一致。',
+      '',
+      '请给出你的相关需求，我会以该格式为您生成相关内容。'
+    ].join('\n');
+
+    const user = [
+      '圣母小助手，请你生成吧。',
+      '请根据「' + (nickname || realName) + '」在花粉中的既有资料，遵循 `<人物创作指导>` 通用模板（包含「使用花园终端时」「使用花粉APP时」「身体与亲密」），生成该角色的独立人物档案。'
+    ].join('\n');
+
+    return {
+      regionKey: reg.key,
+      messages: [{ role: 'system', content: sys }, { role: 'user', content: user }],
+      apiOptions: { useActivePreset: true, maxTokens: 2048, worldBook: linkedWorldBook, includeGardenWorldbook: false }
+    };
+  }
+
+  function parseCharacterCreationResult(raw, partner) {
+    const parsed = parseJsonSafe(raw);
+    if (parsed && typeof parsed === 'object') {
+      const text = String(parsed.archiveText || parsed.profile || parsed.archive || '').trim();
+      if (text) {
+        return {
+          archiveText: text,
+          summary: (parsed.summary && typeof parsed.summary === 'object') ? parsed.summary : {}
+        };
+      }
+    }
+    const cleaned = stripThink(raw);
+    const m = cleaned.match(/<[^<>\n]+_档案>[\s\S]*?<\/[^<>\n]+_档案>/);
+    if (m && m[0]) {
+      return { archiveText: m[0].trim(), summary: {} };
+    }
+    return null;
+  }
+
   window.LPPollenDatePrompts = {
     resolveRegionMeta,
     parseJsonSafe,
     parseChatReply,
     buildGenerateProfilesPrompt,
-    buildChatReplyPrompt
+    buildChatReplyPrompt,
+    buildCharacterCreationPrompt,
+    parseCharacterCreationResult
   };
 })();

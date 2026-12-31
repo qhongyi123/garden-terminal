@@ -4,6 +4,7 @@
   const D = () => window.LPPollenDateData;
   const P = () => window.LPPollenDatePrompts;
   const V = () => window.LPPollenDateViews;
+  const BUSY_CHARGEN_MSG = '已有人物正在生成中，请等待人物生成完毕后再点击按钮';
 
   const METEORS = [
     { cls: 'is-emerald', mx: '88%', my: '10%', len: '170px', dur: '3.9s', del: '0s' },
@@ -28,6 +29,9 @@
     filterOpen: false,
     genCfgOpen: false,
     refreshing: false,
+    refreshMode: '',
+    charGenId: null,
+    busyModalText: '',
     deckFlipped: false,
     tickerIdx: 0,
     signalOpen: false,
@@ -60,6 +64,8 @@
     if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
     clearAsyncTimers();
     swipeDrag = null;
+    ui.charGenId = null;
+    ui.busyModalText = '';
     setFocus(false);
     if (typeof window !== 'undefined' && window.removeEventListener) {
       window.removeEventListener('resize', syncOrient);
@@ -137,7 +143,7 @@
         id: person.id,
         revealed: !state.settings.anonDefault || Boolean(person.revealed),
         unread: 0,
-        messages: [{ id: 'm-' + Date.now().toString(36), from: 'them', text: greetingText || '刚在花粉配对成功啦，很高兴认识同在花园值班的你~' }]
+        messages: greetingText ? [{ id: 'm-' + Date.now().toString(36), from: 'them', text: greetingText }] : []
       };
       state.chats.unshift(ch);
     }
@@ -154,8 +160,22 @@
       if (dir === 'left') {
         if (!state.shortlistIds.includes(id)) state.shortlistIds.unshift(id);
         state.passedIds = state.passedIds.filter((x) => x !== id);
-        if (state.settings.leftSwipeAutoFriend) ensureFriendChat(id);
-        toast('左滑心动！已将 ' + (person ? (person.revealed ? person.realName : person.alias) : '对象') + ' 放入备选栏' + (state.settings.leftSwipeAutoFriend ? '并加好友' : ''));
+        let autoFriended = false;
+        let autoFriendBlocked = false;
+        if (state.settings.leftSwipeAutoFriend) {
+          if (ui.charGenId && ui.charGenId !== id) {
+            autoFriendBlocked = true;
+          } else {
+            ensureFriendChat(id);
+            autoFriended = true;
+          }
+        }
+        const label = person ? (person.revealed ? person.realName : person.alias) : '对象';
+        if (autoFriendBlocked) {
+          toast('左滑心动！已将 ' + label + ' 放入备选栏（当前有其他人物正在生成中，暂未自动加私聊）');
+        } else {
+          toast('左滑心动！已将 ' + label + ' 放入备选栏' + (autoFriended ? '并加好友' : ''));
+        }
       } else {
         if (!state.passedIds.includes(id)) state.passedIds.push(id);
         toast('已右滑划走');
@@ -188,6 +208,51 @@
     return Number.isFinite(n) && n >= 1 ? Math.max(1, Math.min(12, Math.round(n))) : (Math.floor(Math.random() * 3) + 6);
   }
 
+  function resolveBlindBoxCount() {
+    return Math.floor(Math.random() * 5) + 6;
+  }
+
+  function ingestGeneratedProfiles(rawList, regMeta, prefix) {
+    const ts = Date.now().toString(36);
+    const addedIds = [];
+    const tones = ['rose', 'mint', 'plum', 'gold', 'night'];
+    rawList.forEach((item, idx) => {
+      if (!item || typeof item !== 'object') return;
+      const id = (prefix || 'ai') + '-' + ts + '-' + idx;
+      const nick = String(item.nickname || item.alias || ('花瓣 #' + (10 + idx))).trim();
+      const sexType = (item.sexType === '伊菈' || item.constitution === '伊菈') ? '伊菈' : '伊芙';
+      const bodyPhotos = Array.isArray(item.bodyPhotos)
+        ? item.bodyPhotos.filter((b) => b && (b.part || b.description)).map((b) => ({
+            part: String(b.part || '私密部位').trim(),
+            description: String(b.description || b.desc || '').trim()
+          }))
+        : [];
+      const tags = Array.isArray(item.tags) ? item.tags.map(String).filter(Boolean).slice(0, 4) : [];
+      const reqText = String(item.personalRequest || item.quote || '').trim();
+      const prof = {
+        id,
+        alias: nick,
+        nickname: nick,
+        realName: String(item.realName || nick),
+        constitution: sexType,
+        sexType,
+        region: regMeta.name,
+        tone: tones[idx % tones.length],
+        appearance: String(item.appearance || '').trim(),
+        bodyPhotos,
+        pace: tags.find((t) => (D().PACE_FILTERS || []).includes(t)) || '',
+        venueKey: tags.find((t) => (D().VENUE_FILTERS || []).includes(t)) || '',
+        tags,
+        personalRequest: reqText,
+        quote: reqText,
+        revealed: false
+      };
+      state.profiles.unshift(prof);
+      addedIds.push(id);
+    });
+    return addedIds;
+  }
+
   async function refreshRecommend() {
     if (ui.refreshing || refreshingProfiles) return;
     const reg = currentRegion();
@@ -195,6 +260,7 @@
     if (canApi) {
       refreshingProfiles = true;
       ui.refreshing = true;
+      ui.refreshMode = 'recommend';
       paint();
       const genCount = resolveGenerateCount();
       toast('正在为你匹配 ' + genCount + ' 位新的花园推荐...');
@@ -207,6 +273,7 @@
         const req = P().buildGenerateProfilesPrompt({
           region: reg,
           regionKey: regMeta.key,
+          blindBox: false,
           count: genCount,
           sexFlt: ui.flt,
           paceFlt: ui.paceFlt,
@@ -222,48 +289,12 @@
         const parsed = P().parseJsonSafe(res && res.text);
         const rawList = Array.isArray(parsed && parsed.profiles) ? parsed.profiles : (Array.isArray(parsed) ? parsed : []);
         if (rawList.length) {
-          const ts = Date.now().toString(36);
-          const addedIds = [];
-          const tones = ['rose', 'mint', 'plum', 'gold', 'night'];
-          rawList.forEach((item, idx) => {
-            if (!item || typeof item !== 'object') return;
-            const id = 'ai-' + ts + '-' + idx;
-            const nick = String(item.nickname || item.alias || ('花瓣 #' + (10 + idx))).trim();
-            const sexType = (item.sexType === '伊菈' || item.constitution === '伊菈') ? '伊菈' : '伊芙';
-            const bodyPhotos = Array.isArray(item.bodyPhotos)
-              ? item.bodyPhotos.filter((b) => b && (b.part || b.description)).map((b) => ({
-                  part: String(b.part || '私密部位').trim(),
-                  description: String(b.description || b.desc || '').trim()
-                }))
-              : [];
-            const tags = Array.isArray(item.tags) ? item.tags.map(String).filter(Boolean).slice(0, 4) : [];
-            const reqText = String(item.personalRequest || item.quote || '').trim();
-            const prof = {
-              id,
-              alias: nick,
-              nickname: nick,
-              realName: String(item.realName || nick),
-              constitution: sexType,
-              sexType,
-              region: regMeta.name,
-              tone: tones[idx % tones.length],
-              appearance: String(item.appearance || '').trim(),
-              bodyPhotos,
-              pace: tags.find((t) => (D().PACE_FILTERS || []).includes(t)) || '',
-              venueKey: tags.find((t) => (D().VENUE_FILTERS || []).includes(t)) || '',
-              tags,
-              personalRequest: reqText,
-              quote: reqText,
-              revealed: false
-            };
-            state.profiles.unshift(prof);
-            addedIds.push(id);
-          });
+          const addedIds = ingestGeneratedProfiles(rawList, regMeta, 'ai-rec');
           if (addedIds.length) {
-            state.recommendIds = addedIds.concat(state.recommendIds.filter((x) => !addedIds.includes(x))).slice(0, Math.max(8, addedIds.length));
-            state.deckIds = addedIds.concat(state.deckIds.filter((x) => !addedIds.includes(x)));
+            const deckSet = new Set(state.deckIds);
+            state.recommendIds = addedIds.filter((x) => !deckSet.has(x));
             await save();
-            toast('已为你生成 ' + addedIds.length + ' 位新的花粉推荐');
+            toast('已为你生成 ' + state.recommendIds.length + ' 位新的传粉大厅推荐');
             paint();
             return;
           }
@@ -273,10 +304,12 @@
       } finally {
         refreshingProfiles = false;
         ui.refreshing = false;
+        ui.refreshMode = '';
         paint();
       }
     }
-    const list = state.profiles.slice();
+    const deckSet = new Set(state.deckIds);
+    const list = state.profiles.filter((p) => !deckSet.has(p.id));
     list.sort((a, b) => {
       if (state.settings.sameRegionFirst) {
         const ra = a.region === reg ? 1 : 0, rb = b.region === reg ? 1 : 0;
@@ -288,6 +321,81 @@
     state.recommendIds = list.slice(0, Math.min(list.length, fallbackCnt)).map((p) => p.id);
     save();
     toast('已为你换一批新的花园推荐');
+    paint();
+  }
+
+  async function refreshDeck(opts) {
+    const append = Boolean(opts && opts.append);
+    if (ui.refreshing || refreshingProfiles) return;
+    const reg = currentRegion();
+    const genCount = resolveBlindBoxCount();
+    const canApi = Boolean(hudCtxRef && hudCtxRef.bridge && typeof hudCtxRef.bridge.request === 'function' && P() && typeof P().buildGenerateProfilesPrompt === 'function');
+    if (canApi) {
+      refreshingProfiles = true;
+      ui.refreshing = true;
+      ui.refreshMode = append ? 'deck-append' : 'deck-refresh';
+      paint();
+      toast(append ? ('正在为盲盒末尾追加 ' + genCount + ' 张随机卡片...') : ('正在为你随机生成 ' + genCount + ' 张盲盒卡片...'));
+      try {
+        const regMeta = P().resolveRegionMeta(reg);
+        let ctx = null;
+        try {
+          ctx = await hudCtxRef.bridge.request('host:getForumContext', { mode: 'pollen-profile', regionKey: regMeta.key });
+        } catch (_) {}
+        const req = P().buildGenerateProfilesPrompt({
+          region: reg,
+          regionKey: regMeta.key,
+          blindBox: true,
+          count: genCount,
+          settings: state.settings,
+          existingNames: state.profiles.map((x) => x.realName || x.alias),
+          worldBook: (ctx && ctx.worldBook) || '',
+          pollenGuide: (ctx && ctx.pollenGuide) || ''
+        });
+        const res = await hudCtxRef.bridge.request('api:call', { messages: req.messages, options: req.apiOptions });
+        const parsed = P().parseJsonSafe(res && res.text);
+        const rawList = Array.isArray(parsed && parsed.profiles) ? parsed.profiles : (Array.isArray(parsed) ? parsed : []);
+        if (rawList.length) {
+          const addedIds = ingestGeneratedProfiles(rawList, regMeta, 'ai-box');
+          const recSet = new Set(state.recommendIds);
+          const cleanAdded = addedIds.filter((x) => !recSet.has(x));
+          if (cleanAdded.length) {
+            if (append) {
+              const existSet = new Set(state.deckIds);
+              state.deckIds = state.deckIds.concat(cleanAdded.filter((x) => !existSet.has(x)));
+              toast('已在盲盒末尾追加 ' + cleanAdded.length + ' 张新卡片');
+            } else {
+              state.deckIds = cleanAdded;
+              ui.deckFlipped = false;
+              toast('已为你生成 ' + cleanAdded.length + ' 张全新盲盒卡片');
+            }
+            await save();
+            paint();
+            return;
+          }
+        }
+      } catch (_) {
+        // 回退到本地洗牌
+      } finally {
+        refreshingProfiles = false;
+        ui.refreshing = false;
+        ui.refreshMode = '';
+        paint();
+      }
+    }
+    const recSet = new Set(state.recommendIds);
+    const existSet = new Set(append ? state.deckIds : []);
+    const pool = state.profiles.filter((p) => !recSet.has(p.id) && !existSet.has(p.id)).sort(() => Math.random() - 0.5);
+    const picked = pool.slice(0, Math.min(pool.length, genCount)).map((p) => p.id);
+    if (append) {
+      state.deckIds = state.deckIds.concat(picked);
+      toast(picked.length ? ('已在盲盒末尾追加 ' + picked.length + ' 张卡片') : '当前没有更多不与大厅重复的本地卡片，请接入 API 生成');
+    } else {
+      state.deckIds = picked;
+      ui.deckFlipped = false;
+      toast(picked.length ? ('已为你换一批 ' + picked.length + ' 张盲盒卡片') : '当前没有不与大厅重复的本地卡片，请接入 API 生成');
+    }
+    save();
     paint();
   }
 
@@ -313,6 +421,7 @@
           partner,
           chat: ch,
           myProfile: state.profile,
+          userName: (hudCtxRef && hudCtxRef.snapshot && hudCtxRef.snapshot.userName) || state.profile.name,
           region: reg,
           regionKey: regMeta.key,
           userText: clean,
@@ -343,6 +452,93 @@
     }, 450);
   }
 
+  async function requestCharacterCreation(personId, opts) {
+    const force = Boolean(opts && opts.force);
+    if (!state || !personId || ui.charGenId) return;
+    const person = state.profiles.find((p) => p.id === personId);
+    if (!person || (person.characterProfile && !force)) return;
+    const canApi = Boolean(
+      hudCtxRef && hudCtxRef.bridge && typeof hudCtxRef.bridge.request === 'function' &&
+      P() && typeof P().buildCharacterCreationPrompt === 'function'
+    );
+    if (!canApi) {
+      person.charGenStatus = 'error';
+      await save();
+      toast('当前无法连接 API，暂未生成独立人物档案');
+      paint();
+      return;
+    }
+    ui.charGenId = personId;
+    person.charGenStatus = 'loading';
+    paint();
+    try {
+      const reg = currentRegion();
+      const regMeta = P().resolveRegionMeta(person.region || reg);
+      let ctx = null;
+      try {
+        ctx = await hudCtxRef.bridge.request('host:getForumContext', {
+          mode: 'pollen-character-create',
+          regionKey: regMeta.key
+        });
+      } catch (_) {}
+      const req = P().buildCharacterCreationPrompt({
+        partner: person,
+        region: reg,
+        regionKey: regMeta.key,
+        sourceApp: 'pollen',
+        worldBook: (ctx && ctx.worldBook) || '',
+        characterCreationGuide: (ctx && ctx.characterCreationGuide) || ''
+      });
+      const res = await hudCtxRef.bridge.request('api:call', { messages: req.messages, options: req.apiOptions });
+      const parsed = P().parseCharacterCreationResult(res && res.text, person);
+      if (parsed && parsed.archiveText && state) {
+        person.characterProfile = parsed.archiveText;
+        person.characterMeta = parsed.summary || {};
+        person.charGenStatus = 'ready';
+        person.charGenUpdatedAt = Date.now();
+        if (parsed.summary && parsed.summary.identity && !person.role) {
+          person.role = String(parsed.summary.identity).trim();
+        }
+        await save();
+        const archiveKey = String(
+          (parsed.summary && parsed.summary.realName) || person.realName || person.nickname || person.alias || person.id
+        ).trim();
+        const mvuRes = await hudCtxRef.bridge.request('mvu:upsertCharacterArchive', {
+          key: archiveKey,
+          archiveText: parsed.archiveText
+        }).catch(() => null);
+        if (mvuRes && mvuRes.mvuStatus && hudCtxRef?.snapshot) {
+          hudCtxRef.snapshot.mvuStatus = mvuRes.mvuStatus;
+        }
+        const ch = state.chats.find((c) => c.id === personId);
+        toast('已生成 ' + D().displayName(person, ch) + (mvuRes && mvuRes.ok ? ' 的独立人物档案并写入变量' : ' 的独立人物档案'));
+      } else if (state) {
+        person.charGenStatus = 'error';
+        await save();
+        toast('人物档案生成失败，可在私聊页点击重试');
+      }
+    } catch (_) {
+      if (state) {
+        person.charGenStatus = 'error';
+        await save();
+        toast('人物档案生成失败，可在私聊页点击重试');
+      }
+    } finally {
+      ui.charGenId = null;
+      paint();
+    }
+  }
+
+  function maybeTriggerActiveChatCharGen(targetId) {
+    if (!state || ui.charGenId) return;
+    const id = targetId || ui.chatId || (state.chats[0] && state.chats[0].id);
+    if (!id) return;
+    const person = state.profiles.find((p) => p.id === id);
+    if (person && !person.characterProfile && person.charGenStatus !== 'error') {
+      requestCharacterCreation(id);
+    }
+  }
+
   async function onWinClick(ev) {
     const node = ev.target.closest('[data-pd]');
     if (!node || !state) return;
@@ -350,7 +546,12 @@
     if (act === 'noop') return;
     const [cmd, a, b] = act.split(':');
 
-    if (cmd === 'tab') { ui.tab = a; ui.detailId = null; ui.shortlistOpen = false; ui.inviteForId = null; ui.signalOpen = false; ui.tavernPreview = ''; paint(); return; }
+    if (cmd === 'tab') {
+      ui.tab = a; ui.detailId = null; ui.shortlistOpen = false; ui.inviteForId = null; ui.signalOpen = false; ui.tavernPreview = '';
+      paint();
+      if (a === 'chat') maybeTriggerActiveChatCharGen();
+      return;
+    }
     if (cmd === 'sub') { ui.sub = a; ui.deckFlipped = false; paint(); return; }
     if (cmd === 'filter' && a === 'toggle') { ui.filterOpen = !ui.filterOpen; if (ui.filterOpen) ui.genCfgOpen = false; paint(); return; }
     if (cmd === 'gencfg') {
@@ -383,7 +584,11 @@
     if (cmd === 'flt') { ui.flt = a; paint(); return; }
     if (cmd === 'pace') { ui.paceFlt = (ui.paceFlt === a) ? 'all' : a; paint(); return; }
     if (cmd === 'venue') { ui.venueFlt = (ui.venueFlt === a) ? 'all' : a; paint(); return; }
-    if (cmd === 'deck' && a === 'flip') { ui.deckFlipped = !ui.deckFlipped; paint(); return; }
+    if (cmd === 'deck') {
+      if (a === 'flip') { ui.deckFlipped = !ui.deckFlipped; paint(); return; }
+      if (a === 'refresh') { refreshDeck({ append: false }); return; }
+      if (a === 'append') { refreshDeck({ append: true }); return; }
+    }
     if (cmd === 'ticker' && a === 'next') {
       const len = (D().LIVE_SIGNALS || []).length || 1;
       ui.tickerIdx = ((ui.tickerIdx || 0) + 1) % len;
@@ -424,7 +629,10 @@
       }
     }
     if (cmd === 'refresh') { refreshRecommend(); return; }
-    if (cmd === 'modal' && a === 'close') { ui.detailId = null; ui.shortlistOpen = false; ui.inviteForId = null; ui.signalOpen = false; ui.tavernPreview = ''; paint(); return; }
+    if (cmd === 'modal' && a === 'close') {
+      if (ui.busyModalText) { ui.busyModalText = ''; paint(); return; }
+      ui.detailId = null; ui.shortlistOpen = false; ui.inviteForId = null; ui.signalOpen = false; ui.tavernPreview = ''; paint(); return;
+    }
     if (cmd === 'detail' && a === 'open') { ui.detailId = b; ui.shortlistOpen = false; paint(); return; }
     if (cmd === 'swipe') {
       if (a === 'left') return commitSwipe('left');
@@ -435,7 +643,8 @@
         state.deckIds.unshift(last); await save(); toast('已撤回上一张卡片'); paint(); return;
       }
       if (a === 'reset') {
-        state.deckIds = state.profiles.map((p) => p.id).sort(() => Math.random() - 0.5);
+        const recSet = new Set(state.recommendIds);
+        state.deckIds = state.profiles.filter((p) => !recSet.has(p.id)).map((p) => p.id).sort(() => Math.random() - 0.5);
         await save(); toast('偶遇卡片堆已重新洗牌'); paint(); return;
       }
     }
@@ -445,23 +654,51 @@
       if (a === 'rm' && b) { state.shortlistIds = state.shortlistIds.filter((x) => x !== b); await save(); toast('已从备选栏移出'); paint(); return; }
     }
     if (cmd === 'friend' && a === 'add' && b) {
+      const alreadyInChat = state.chats.some((c) => c.id === b);
+      if (ui.charGenId && ui.charGenId !== b && !alreadyInChat) {
+        ui.busyModalText = BUSY_CHARGEN_MSG;
+        paint();
+        return;
+      }
       ensureFriendChat(b);
       ui.chatId = b; ui.tab = 'chat'; ui.detailId = null; ui.shortlistOpen = false;
-      await save(); toast('已加为好友并开启私聊'); paint(); return;
+      await save();
+      toast(alreadyInChat ? '已进入私聊' : '已加为好友并开启私聊');
+      paint();
+      const targetPerson = state.profiles.find((p) => p.id === b);
+      if (targetPerson && !targetPerson.characterProfile && !ui.charGenId) {
+        requestCharacterCreation(b);
+      }
+      return;
+    }
+    if (cmd === 'chargen' && a === 'retry' && b) {
+      if (ui.charGenId && ui.charGenId !== b) {
+        ui.busyModalText = BUSY_CHARGEN_MSG;
+        paint();
+        return;
+      }
+      requestCharacterCreation(b, { force: true });
+      return;
     }
     if (cmd === 'chat') {
-      if (a === 'open') { ui.chatId = b; const c = state.chats.find((x) => x.id === b); if (c) c.unread = 0; await save(); paint(); return; }
+      if (a === 'open') {
+        ui.chatId = b;
+        const c = state.chats.find((x) => x.id === b);
+        if (c) c.unread = 0;
+        await save();
+        paint();
+        maybeTriggerActiveChatCharGen(b);
+        return;
+      }
       if (a === 'reveal') {
         const c = state.chats.find((x) => x.id === b);
         const p = state.profiles.find((x) => x.id === b);
         if (c && p && !c.revealed) {
           c.revealed = true; p.revealed = true;
-          c.messages.push({ id: 'm-' + Date.now().toString(36), from: 'them', text: '互相揭面成功！真名是「' + p.realName + '」，请多关照呀~' });
-          await save(); toast('互相揭面成功：' + p.realName); paint();
+          await save(); toast('已互透真名：' + p.realName); paint();
         }
         return;
       }
-      if (a === 'ice') { return sendChatText(D().ICEBREAKERS[Number(b)] || D().ICEBREAKERS[0]); }
       if (a === 'send') { const inp = portalEl.querySelector('#pd-chat-input'); return sendChatText(inp ? inp.value : ''); }
     }
     if (cmd === 'invite') {

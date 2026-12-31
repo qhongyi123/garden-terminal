@@ -6,6 +6,17 @@
   const ico = (n, c) => D().ico(n, c);
   const typeCls = (t) => (t === '伊菈' ? 'is-ira' : 'is-eve');
 
+  function renderJoinChatBtn(state, ui, person, idleLabel, withIcon) {
+    const inChat = state.chats.some((c) => c.id === person.id);
+    const isThisGen = Boolean(ui && ui.charGenId === person.id);
+    const isLocked = Boolean(ui && ui.charGenId && ui.charGenId !== person.id && !inChat);
+    const label = isThisGen ? '档案生成中…' : (inChat ? '去私聊' : idleLabel);
+    const cls = 'pd-primary-btn' + (isThisGen ? ' is-loading' : (isLocked ? ' is-busy-locked' : ''));
+    const aria = isLocked ? ' aria-disabled="true"' : '';
+    const inner = withIcon ? (ico('chat') + '<span>' + esc(label) + '</span>') : esc(label);
+    return '<button type="button" class="' + cls + '" data-pd="friend:add:' + esc(person.id) + '"' + aria + '>' + inner + '</button>';
+  }
+
   function renderPollination(state, ui, region) {
     const shortlistCnt = state.shortlistIds.length;
     const myPrefs = Array.isArray(state.profile?.myPrefs) ? state.profile.myPrefs : [];
@@ -16,7 +27,12 @@
     '</div>';
 
     const isBusy = Boolean(ui.refreshing);
-    const refreshBtnHtml = '<button type="button" class="pd-primary-btn' + (isBusy ? ' is-loading' : '') + '" data-pd="refresh"' + (isBusy ? ' disabled aria-busy="true"' : '') + '>' + ico('refresh') + '<span>' + (isBusy ? '生成中…' : '换一批') + '</span></button>';
+    const isRecBusy = isBusy && ui.refreshMode === 'recommend';
+    const isDeckRefreshBusy = isBusy && ui.refreshMode === 'deck-refresh';
+    const isDeckAppendBusy = isBusy && ui.refreshMode === 'deck-append';
+    const refreshBtnHtml = '<button type="button" class="pd-primary-btn' + (isRecBusy ? ' is-loading' : '') + '" data-pd="refresh"' + (isBusy ? ' disabled aria-busy="true"' : '') + '>' + ico('refresh') + '<span>' + (isRecBusy ? '生成中…' : '换一批') + '</span></button>';
+    const deckRefreshBtnHtml = '<button type="button" class="pd-primary-btn' + (isDeckRefreshBusy ? ' is-loading' : '') + '" data-pd="deck:refresh"' + (isBusy ? ' disabled aria-busy="true"' : '') + '>' + ico('refresh') + '<span>' + (isDeckRefreshBusy ? '生成中…' : '换一批') + '</span></button>';
+    const deckAppendBtnHtml = '<button type="button" class="pd-pill-btn' + (isDeckAppendBusy ? ' is-loading' : '') + '" data-pd="deck:append"' + (isBusy ? ' disabled aria-busy="true"' : '') + '>' + ico('plus') + '<span>' + (isDeckAppendBusy ? '追加中…' : '加一批') + '</span></button>';
 
     if (ui.sub === 'encounter') {
       const deckProfiles = state.deckIds.map((id) => state.profiles.find((p) => p.id === id)).filter(Boolean);
@@ -25,8 +41,8 @@
         return topTabs + '<div class="pd-card" style="text-align:center;padding:34px 18px;margin-top:6px;display:flex;flex-direction:column;align-items:center;gap:10px">' +
           '<div style="width:48px;height:48px;border-radius:16px;background:var(--pd-rose-soft);color:var(--pd-rose-deep);display:grid;place-items:center">' + ico('cards') + '</div>' +
           '<strong style="font-size:15px">盲盒堆里暂时没有卡片啦</strong>' +
-          '<p style="font-size:12.5px;color:var(--pd-mid)">点击下方「换一批」即可生成新一轮随机人物盲盒~</p>' +
-          refreshBtnHtml +
+          '<p style="font-size:12.5px;color:var(--pd-mid)">盲盒全随机无分类限制，点击下方「换一批」即可随机生成 6~10 张人物盲盒~</p>' +
+          deckRefreshBtnHtml +
         '</div>';
       }
       const stackHtml = topCards.slice().reverse().map((p, rIdx) => {
@@ -69,7 +85,8 @@
         '<div class="pd-deck-hint"><span>← <b>左滑</b>心动入备选</span><span>·</span><span><b>轻点</b>翻转看关键部位照片</span><span>·</span><span><b>右滑</b>划走 →</span>' + (state.settings.leftSwipeAutoFriend ? '<span class="pd-badge is-gold">左滑自动加好友</span>' : '') + '</div>' +
         '<div class="pd-deck-stack">' + stackHtml + '</div>' +
         '<div class="pd-deck-ctrls">' +
-          refreshBtnHtml +
+          deckRefreshBtnHtml +
+          deckAppendBtnHtml +
         '</div>' +
       '</div>';
     }
@@ -128,7 +145,7 @@
 
     const genCfgBox = ui.genCfgOpen
       ? ('<div class="pd-gencfg-panel">' +
-          '<div class="pd-gencfg-hd"><strong>每次生成档案数量</strong><small>作用于传粉大厅与盲盒偶遇</small></div>' +
+          '<div class="pd-gencfg-hd"><strong>每次生成档案数量</strong><small>仅作用于传粉大厅（盲盒偶遇固定随机 6~10 张）</small></div>' +
           '<div class="pd-filter-row" style="flex-wrap:wrap">' +
             '<button type="button" class="pd-chip' + (isAutoGen ? ' is-on' : '') + '" data-pd="gencfg:auto">默认随机 (6~8个)</button>' +
             [2, 4, 6, 8, 10].map((n) => '<button type="button" class="pd-chip' + (!isAutoGen && genCountNum === n ? ' is-on' : '') + '" data-pd="gencfg:set:' + n + '">' + n + ' 个</button>').join('') +
@@ -181,7 +198,7 @@
               '<button type="button" class="pd-pill-btn" data-pd="detail:open:' + esc(p.id) + '">看详情</button>' +
               '<div style="display:flex;gap:5px">' +
                 '<button type="button" class="pd-pill-btn' + (inShort ? ' is-on' : '') + '" data-pd="' + (inShort ? 'shortlist:rm:' : 'shortlist:add:') + esc(p.id) + '">' + ico('heart') + '<span>' + (inShort ? '已备选' : '入备选') + '</span></button>' +
-                '<button type="button" class="pd-primary-btn" data-pd="friend:add:' + esc(p.id) + '">' + (inChat ? '去私聊' : '直接撩') + '</button>' +
+                renderJoinChatBtn(state, ui, p, '直接撩', false) +
               '</div>' +
             '</div>' +
           '</div>' +
@@ -207,12 +224,12 @@
         '<img class="pd-av" src="' + esc(D().makeAvatar(nm)) + '" alt="">' +
         '<div style="flex:1;min-width:0">' +
           '<div style="display:flex;align-items:center;gap:4px"><strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(nm) + '</strong>' + (c.unread ? '<span class="pd-badge" style="padding:0 5px">' + c.unread + '</span>' : '') + '</div>' +
-          '<small style="display:block;font-size:11px;color:var(--pd-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (lastMsg ? esc(lastMsg.invite ? '【乐园约见邀请】' : lastMsg.text) : '打个招呼吧') + '</small>' +
+          '<small style="display:block;font-size:11px;color:var(--pd-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (lastMsg ? esc(lastMsg.invite ? '【乐园约见邀请】' : lastMsg.text) : '已开启私聊') + '</small>' +
         '</div>' +
       '</button>';
     }).join('');
 
-    const msgsHtml = active.messages.map((m) => {
+    const msgsHtml = active.messages.length ? active.messages.map((m) => {
       if (m.invite) {
         const iv = m.invite;
         return '<div class="pd-invite-card">' +
@@ -224,7 +241,7 @@
         '</div>';
       }
       return '<div class="pd-msg' + (m.from === 'me' ? ' is-me' : '') + '">' + esc(m.text) + '</div>';
-    }).join('');
+    }).join('') : '<div style="margin:auto;text-align:center;font-size:12px;color:var(--pd-soft);padding:18px 12px">已开启私聊，发一条消息开始对话吧~</div>';
 
     return '<div class="pd-chat-shell">' +
       '<aside class="pd-thread-list" aria-label="花粉私聊列表">' + listHtml + '</aside>' +
@@ -234,16 +251,18 @@
             '<img class="pd-av" style="width:36px;height:36px" src="' + esc(D().makeAvatar(pName)) + '" alt="">' +
             '<div><div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap"><strong style="font-size:14px">' + esc(pName) + '</strong>' +
               (partner ? '<span class="pd-badge ' + typeCls(partner.sexType || partner.constitution) + '">' + esc(partner.sexType || partner.constitution) + '</span>' : '') +
-              '<span class="pd-badge' + (active.revealed ? ' is-green' : ' is-gold') + '">' + (active.revealed ? '已互相揭面' : '匿名保护中') + '</span>' +
+              '<span class="pd-badge' + (active.revealed ? ' is-green' : ' is-gold') + '">' + (active.revealed ? '已互透真名' : '匿名保护中') + '</span>' +
             '</div></div>' +
           '</div>' +
           '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' +
-            (!active.revealed ? '<button type="button" class="pd-pill-btn" data-pd="chat:reveal:' + esc(active.id) + '">' + ico('shield') + '<span>申请互相揭面</span></button>' : '') +
+            (partner && partner.characterProfile ? '<button type="button" class="pd-pill-btn" data-pd="detail:open:' + esc(active.id) + '">独立档案</button>' : '') +
+            (partner && partner.charGenStatus === 'error' && ui.charGenId !== active.id ? '<button type="button" class="pd-pill-btn" data-pd="chargen:retry:' + esc(active.id) + '">重试生成档案</button>' : '') +
+            (!active.revealed ? '<button type="button" class="pd-pill-btn" data-pd="chat:reveal:' + esc(active.id) + '">' + ico('shield') + '<span>互透真名</span></button>' : '') +
             '<button type="button" class="pd-gold-btn" data-pd="invite:open:' + esc(active.id) + '">' + ico('calendar') + '<span>发起约见</span></button>' +
           '</div>' +
         '</header>' +
+        (ui.charGenId === active.id ? '<div class="pd-chargen-banner" role="status">' + ico('refresh') + '<span>正在根据《人物创作指导》生成独立人物档案，请稍候…</span></div>' : '') +
         '<div class="pd-chat-msgs" id="pd-chat-msgs">' + msgsHtml + '</div>' +
-        '<div class="pd-ice-row">' + D().ICEBREAKERS.map((txt, idx) => '<button type="button" class="pd-pill-btn" style="font-size:11.5px" data-pd="chat:ice:' + idx + '">' + esc(txt.slice(0, 16)) + '…</button>').join('') + '</div>' +
         '<div class="pd-chat-in"><input id="pd-chat-input" placeholder="匿名私信聊几句，或直接邀约「永不凋谢的乐园」…"><button type="button" class="pd-primary-btn" data-pd="chat:send">' + ico('send') + '<span>发送</span></button></div>' +
       '</section>' +
     '</div>';
@@ -288,7 +307,7 @@
           const nm = x.revealed ? x.realName : x.alias;
           return '<div class="pd-row" style="flex-wrap:wrap">' +
             '<div style="display:flex;align-items:center;gap:9px;flex:1;min-width:180px"><img class="pd-av" src="' + esc(D().makeAvatar(nm)) + '" alt=""><div><strong>' + esc(nm) + '</strong> <span class="pd-badge ' + typeCls(x.constitution) + '">' + esc(x.constitution) + '</span><small style="display:block;font-size:11.5px;color:var(--pd-soft)">' + esc(x.role) + ' · ' + esc(x.dist) + '</small></div></div>' +
-            '<div style="display:flex;gap:6px"><button type="button" class="pd-pill-btn" data-pd="detail:open:' + esc(x.id) + '">资料</button><button type="button" class="pd-primary-btn" data-pd="friend:add:' + esc(x.id) + '">加好友私聊</button><button type="button" class="pd-pill-btn" data-pd="shortlist:rm:' + esc(x.id) + '">移出</button></div>' +
+            '<div style="display:flex;gap:6px"><button type="button" class="pd-pill-btn" data-pd="detail:open:' + esc(x.id) + '">资料</button>' + renderJoinChatBtn(state, ui, x, '加好友私聊', false) + '<button type="button" class="pd-pill-btn" data-pd="shortlist:rm:' + esc(x.id) + '">移出</button></div>' +
           '</div>';
         }).join('') : '<div style="text-align:center;padding:24px;color:var(--pd-soft)">备选栏还是空的，去「传粉 · 偶遇」左滑喜欢放几张心动卡片进来吧~</div>') +
       '</section>';
@@ -318,6 +337,13 @@
   }
 
   function renderOverlay(state, ui) {
+    if (ui.busyModalText) {
+      return '<div class="pd-modal-bg" data-pd="modal:close"><div class="pd-modal pd-alert-modal" data-pd="noop" role="alertdialog" aria-modal="true">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><strong style="font-size:15px;color:var(--pd-rose-deep)">人物生成中</strong><button type="button" class="pd-pill-btn" data-pd="modal:close">关闭</button></div>' +
+        '<p style="font-size:13px;line-height:1.6;color:var(--pd-ink)">' + esc(ui.busyModalText) + '</p>' +
+        '<div style="display:flex;justify-content:flex-end"><button type="button" class="pd-primary-btn" data-pd="modal:close">知道了</button></div>' +
+      '</div></div>';
+    }
     if (ui.signalOpen) {
       const sd = ui.signalDraft || {};
       const intents = D().INTENT_PRESETS || [];
@@ -341,18 +367,26 @@
         const sexType = p.sexType || p.constitution || '伊芙';
         const inShort = state.shortlistIds.includes(p.id);
         const bPhotos = Array.isArray(p.bodyPhotos) ? p.bodyPhotos : [];
+        const isRev = Boolean(p.revealed || (chat && chat.revealed));
+        let archivePreview = String(p.characterProfile || '').trim();
+        if (archivePreview && !isRev && p.realName && p.realName !== (p.nickname || p.alias)) {
+          archivePreview = archivePreview.split(p.realName).join('未透真名');
+        }
         return '<div class="pd-modal-bg" data-pd="modal:close"><div class="pd-modal" data-pd="noop">' +
           '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><strong style="font-size:15px;color:var(--pd-rose-deep)">人物档案详情</strong><button type="button" class="pd-pill-btn" data-pd="modal:close">关闭</button></div>' +
-          '<div class="pd-sensory-hdr"><img class="pd-av" src="' + esc(D().makeAvatar(nm)) + '" alt=""><div class="pd-sensory-id"><div class="pd-sensory-name"><strong>' + esc(nm) + '</strong><span class="pd-badge ' + typeCls(sexType) + '">' + esc(sexType) + '</span></div>' + (p.revealed && p.realName ? '<div class="pd-sensory-sub">实名：' + esc(p.realName) + '</div>' : '') + '</div></div>' +
+          '<div class="pd-sensory-hdr"><img class="pd-av" src="' + esc(D().makeAvatar(nm)) + '" alt=""><div class="pd-sensory-id"><div class="pd-sensory-name"><strong>' + esc(nm) + '</strong><span class="pd-badge ' + typeCls(sexType) + '">' + esc(sexType) + '</span></div>' + (isRev && p.realName ? '<div class="pd-sensory-sub">实名：' + esc(p.realName) + '</div>' : '') + '</div></div>' +
           '<div class="pd-sensory-box"><div class="pd-sensory-kv"><span>外形</span><p>' + esc(p.appearance || '暂无外形描述') + '</p></div></div>' +
           (bPhotos.length
             ? '<div class="pd-bphoto-list">' + bPhotos.map((bp) => '<div class="pd-bphoto-item"><span>' + esc(bp.part) + '</span><p>' + esc(bp.description) + '</p></div>').join('') + '</div>'
             : '') +
           '<p style="font-size:13px;line-height:1.6;color:var(--pd-ink)">“' + esc(p.personalRequest || p.quote || '') + '”</p>' +
           ((p.tags && p.tags.length) ? '<div class="pd-tag-row">' + p.tags.map((t) => '<span class="pd-badge">' + esc(t) + '</span>').join('') + '</div>' : '') +
+          (archivePreview
+            ? '<div class="pd-archive-box"><div class="pd-archive-hd"><strong>独立人物档案</strong>' + (!isRev ? '<small>互透真名后解锁实名</small>' : '') + '</div><div class="pd-archive-body">' + esc(archivePreview) + '</div></div>'
+            : '') +
           '<div style="display:flex;justify-content:flex-end;gap:7px;flex-wrap:wrap">' +
             '<button type="button" class="pd-pill-btn' + (inShort ? ' is-on' : '') + '" data-pd="' + (inShort ? 'shortlist:rm:' : 'shortlist:add:') + esc(p.id) + '">' + ico('heart') + '<span>' + (inShort ? '已在备选栏' : '收入备选栏') + '</span></button>' +
-            '<button type="button" class="pd-primary-btn" data-pd="friend:add:' + esc(p.id) + '">' + ico('chat') + '<span>直接加好友开聊</span></button>' +
+            renderJoinChatBtn(state, ui, p, '直接加好友开聊', true) +
           '</div>' +
         '</div></div>';
       }
@@ -365,7 +399,7 @@
           const nm = x.revealed ? x.realName : x.alias;
           return '<div class="pd-row" style="flex-wrap:wrap">' +
             '<div style="display:flex;align-items:center;gap:8px;flex:1;min-width:170px"><img class="pd-av" src="' + esc(D().makeAvatar(nm)) + '" alt=""><div><strong>' + esc(nm) + '</strong> <span class="pd-badge ' + typeCls(x.constitution) + '">' + esc(x.constitution) + '</span><small style="display:block;font-size:11px;color:var(--pd-soft)">' + esc(x.region) + ' · ' + esc(x.role) + '</small></div></div>' +
-            '<div style="display:flex;gap:5px"><button type="button" class="pd-primary-btn" data-pd="friend:add:' + esc(x.id) + '">加好友</button><button type="button" class="pd-pill-btn" data-pd="shortlist:rm:' + esc(x.id) + '">移除</button></div>' +
+            '<div style="display:flex;gap:5px">' + renderJoinChatBtn(state, ui, x, '加好友', false) + '<button type="button" class="pd-pill-btn" data-pd="shortlist:rm:' + esc(x.id) + '">移除</button></div>' +
           '</div>';
         }).join('') : '<div style="text-align:center;padding:24px;color:var(--pd-soft)">备选栏暂无对象，去偶遇左滑喜欢放几张进来吧~</div>') +
       '</div></div>';
@@ -398,7 +432,7 @@
     return '';
   }
 
-  function renderShortlist(state) {
+  function renderShortlist(state, ui) {
     const shortlist = state.shortlistIds.map((id) => state.profiles.find((x) => x.id === id)).filter(Boolean);
     return '<div style="display:flex;flex-direction:column;gap:12px">' +
       '<div class="pd-card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">' +
@@ -409,7 +443,6 @@
         ? '<div class="pd-shortlist-grid">' + shortlist.map((x) => {
             const nm = x.revealed ? x.realName : (x.nickname || x.alias);
             const sexType = x.sexType || x.constitution || '伊芙';
-            const inChat = state.chats.some((c) => c.id === x.id);
             const reqTxt = x.personalRequest || x.quote || '';
             return '<article class="pd-short-card">' +
               '<div class="pd-short-hdr">' +
@@ -424,7 +457,7 @@
               '<div class="pd-short-acts">' +
                 '<button type="button" class="pd-pill-btn" data-pd="detail:open:' + esc(x.id) + '">看详情</button>' +
                 '<button type="button" class="pd-pill-btn" data-pd="shortlist:rm:' + esc(x.id) + '">移出</button>' +
-                '<button type="button" class="pd-primary-btn" data-pd="friend:add:' + esc(x.id) + '">' + (inChat ? '去私聊' : '加私聊') + '</button>' +
+                renderJoinChatBtn(state, ui, x, '加私聊', false) +
               '</div>' +
             '</article>';
           }).join('') + '</div>'

@@ -157,7 +157,8 @@
     });
     merged.profiles = merged.profiles.filter((p) => p && !LEGACY_SAMPLE_IDS.has(p.id));
     merged.recommendIds = merged.recommendIds.filter((id) => !LEGACY_SAMPLE_IDS.has(id));
-    merged.deckIds = merged.deckIds.filter((id) => !LEGACY_SAMPLE_IDS.has(id));
+    const recSet = new Set(merged.recommendIds);
+    merged.deckIds = merged.deckIds.filter((id) => !LEGACY_SAMPLE_IDS.has(id) && !recSet.has(id));
     merged.shortlistIds = merged.shortlistIds.filter((id) => !LEGACY_SAMPLE_IDS.has(id));
     merged.passedIds = merged.passedIds.filter((id) => !LEGACY_SAMPLE_IDS.has(id));
     merged.chats = merged.chats.filter((c) => c && !LEGACY_SAMPLE_IDS.has(c.id));
@@ -185,8 +186,8 @@
     if (s.includes('累') || s.includes('班') || s.includes('辛苦')) {
       return '辛苦啦，下班后别紧绷着神经，过来靠在我怀里慢慢放松吧。';
     }
-    if (s.includes('揭面') || s.includes('名字') || s.includes('是谁')) {
-      return '想看我摘下匿名徽章吗？可以直接点右上角的「申请揭面」，我也很好奇你是哪位姐妹呀~';
+    if (s.includes('揭面') || s.includes('真名') || s.includes('名字') || s.includes('是谁')) {
+      return '想看我摘下匿名徽章吗？可以直接点右上角的「互透真名」，我也很好奇你是哪位姐妹呀~';
     }
     return nm + '：收到你的消息啦~ 换防后直接定好房间和暗号吧！';
   }
