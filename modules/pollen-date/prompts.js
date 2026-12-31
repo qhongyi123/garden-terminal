@@ -188,12 +188,14 @@
       '请给出你的相关需求，我会以该格式为您生成相关内容。'
     ].join('\n');
 
+    const customPref = String(o.customPreference || (o.settings && o.settings.customPreference) || '').trim();
     const user = [
       '圣母小助手，请你生成吧。',
       '请为「' + reg.name + '」花粉生成 ' + count + ' 位新的人物档案。',
       sexFlt !== 'all' ? ('性型筛选要求：本次生成的角色必须全部为「' + sexFlt + '」。') : '性型筛选要求：无要求（伊菈与伊芙自然搭配）。',
       paceFlt ? ('偏好筛选要求：本次生成的角色需接受或想要「' + paceFlt + '」，并在 tags 中包含该标签。') : '',
       venueFlt ? ('场地筛选要求：本次生成的角色需接受或偏好「' + venueFlt + '」，并在 tags 中包含该标签。') : '',
+      customPref ? ('玩家自定义偏好要求：' + customPref) : '',
       selectedParts.length ? ('当前选中的偏好部位：' + selectedParts.join('、') + '。') : '当前未选中偏好部位（bodyPhotos 留空）。',
       existingNames.length ? ('请避免与以下已有角色重名或雷同：' + existingNames.join('、')) : ''
     ].filter(Boolean).join('\n');

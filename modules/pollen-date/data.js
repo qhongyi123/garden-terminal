@@ -103,112 +103,6 @@
     const meName = ctx?.snapshot?.userName || '巡防官 · 林栖';
     const region = ctx?.globals?.get('worldRegion')?.flowerId || '雏菊区';
     const syncedAvatar = resolveSyncedUserAvatar(ctx);
-    const profiles = [
-      {
-        id: 'u2', alias: '绯色蔷薇 #19', realName: '赤芍', role: '东区快反小队长', constitution: '伊菈',
-        dominance: '强势主导', region: '雏菊区', dist: '180m · 同在花冠层', freeTonight: true, matchPct: 97, tone: 'rose',
-        intent: '🔥 今晚就约 · 已订乐园房', window: '仅空 21:30–01:30',
-        appearance: '174cm / 高马尾黑丝执勤服 / 锁骨有颗红痣 / 说话带点沙哑',
-        scent: '冷调雪松 + 微醺红酒香',
-        pace: '直球速约', venueKey: '永不凋谢的乐园',
-        tags: ['直球速约', '强势支配', '永不凋谢的乐园', '体力充沛'],
-        quote: '白班刚收队，手里已经刷开了「永不凋谢的乐园」夜樱温泉套间。洗完澡穿浴袍等你，30分钟内能到就直接敲我。',
-        pref: '偏好「永不凋谢的乐园 · 夜樱温泉套间」，喜欢直球推进不拖泥带水。',
-        boundary: '进门先确认安全词，不喜欢中途接工作电话。',
-        revealed: false
-      },
-      {
-        id: 'u1', alias: '夜露铃兰 #07', realName: '风铃草', role: '温室养护科首席', constitution: '伊芙',
-        dominance: '温柔配合', region: '雏菊区', dist: '240m · 刚从三号温室出来', freeTonight: true, matchPct: 95, tone: 'mint',
-        intent: '🛁 刚下夜班 · 求贴贴回能', window: '仅空 20:30–23:30',
-        appearance: '165cm / 浅亚麻微卷发 / 宽松针织衫露半边肩 / 指尖温软',
-        scent: '雨后铃兰 + 温热白茶',
-        pace: '温柔治愈', venueKey: '永不凋谢的乐园',
-        tags: ['温柔治愈', '永不凋谢的乐园', '嗅觉控', '慢慢熟悉'],
-        quote: '刚调完三号穹顶的雾化喷头，身上还带着水汽。想找个温暖的怀抱靠在一起慢慢亲吻，顺便把今晚的疲惫都揉散。',
-        pref: '偏好「永不凋谢的乐园 · 雾蓝玻璃花房」或安静的贴贴拥抱。',
-        boundary: '节奏温柔一点，喜欢多一点耳边低语和安抚。',
-        revealed: true
-      },
-      {
-        id: 'u8', alias: '绛红曼珠 #55', realName: '霜刃', role: '情报科外勤专员', constitution: '伊菈',
-        dominance: '强势主导', region: '玫瑰区', dist: '420m · 花萼层电梯口', freeTonight: true, matchPct: 94, tone: 'plum',
-        intent: '🎭 纯匿名盲约 · 门前揭面', window: '30分钟内可到乐园',
-        appearance: '176cm / 利落短发 / 黑色高领紧身衣配皮手套 / 眼神很有压迫感',
-        scent: '烟熏玫瑰 + 淡淡硝烟味',
-        pace: '强势支配', venueKey: '永不凋谢的乐园',
-        tags: ['强势支配', '直球速约', '永不凋谢的乐园', '蒙眼盲约'],
-        quote: '比起在花之网上被围观，更享受在花粉里匿名挑一位合拍的猎物。门关上之前别问我是谁，门关上之后听我指挥就行。',
-        pref: '穹顶星幕阁，欢迎愿意放心交付、或者想来场势均力敌拉扯的姐妹。',
-        boundary: '全程保密不拍不录，出房门各自归队互不打扰。',
-        revealed: false
-      },
-      {
-        id: 'u5', alias: '蜜琥珀茶 #23', realName: '琥珀茶', role: '补给站甜品主理人', constitution: '伊芙',
-        dominance: '粘人配合', region: '雏菊区', dist: '310m · 蜜露之馆二楼', freeTonight: true, matchPct: 92, tone: 'gold',
-        intent: '🍸 想先微醺再看', window: '22:00 后可过夜',
-        appearance: '162cm / 蜜糖棕丸子头 / 围裙下是蕾丝吊带裙 / 笑起来有梨涡',
-        scent: '温热蜜桃 + 焦糖朗姆酒',
-        pace: '慢热调情', venueKey: '蜜露三层包厢',
-        tags: ['慢热调情', '蜜露三层包厢', '温柔治愈', '甜品投喂'],
-        quote: '今晚调了两杯加了微醺原液的蜂蜜酒，一个人喝太寂寞啦。要不要来蜜露三层包厢陪我微醺一下，喝完回我那也可以~',
-        pref: '先在蜜露三层静谧包厢吃甜品微醺，看气氛回宿舍或去乐园。',
-        boundary: '不接受太粗暴的玩法，喜欢黏黏糊糊的亲密感。',
-        revealed: false
-      },
-      {
-        id: 'u3', alias: '晨曦向日葵 #42', realName: '炽阳', role: '外环重装突击手', constitution: '伊菈',
-        dominance: '互攻 / 看心情', region: '玫瑰区', dist: '680m · 花苞之巢东翼', freeTonight: true, matchPct: 91, tone: 'gold',
-        intent: '🔥 今晚就约 · 来我宿舍', window: '今晚 22:00–03:00',
-        appearance: '178cm / 阳光小麦肌 / 运动背心露马甲线 / 反差感超强',
-        scent: '青柠海盐 + 刚洗完澡的沐浴香',
-        pace: '多人/交换', venueKey: '来我宿舍',
-        tags: ['多人/交换', '直球速约', '来我宿舍', '反差萌'],
-        quote: '别看我执勤时拎着重盾凶巴巴的，下班私底下玩得很开！今晚宿舍隔音开满，1v1 或叫上你搭档一起开黑都行~',
-        pref: '来我宿舍（花苞之巢独立单间）或去乐园大套间，气氛到位什么都能聊。',
-        boundary: '所有参与者提前说清偏好与底线，拒绝强迫。',
-        revealed: false
-      },
-      {
-        id: 'u4', alias: '纸页紫罗兰 #88', realName: '白昼灯', role: '中心档案馆整理师', constitution: '伊芙',
-        dominance: '慢热引导', region: '玫瑰区', dist: '520m · 知海之庭', freeTonight: false, matchPct: 89, tone: 'plum',
-        intent: '🎭 纯匿名盲约 · 门前揭面', window: '明晚 20:00–00:00',
-        appearance: '169cm / 细框金丝眼镜 / 白衬衫解开两颗扣子 / 声线清冷爱吐槽',
-        scent: '旧书纸香 + 清冽白薄荷',
-        pace: '慢热调情', venueKey: '去你那',
-        tags: ['慢热调情', '去你那', '戴面赴约', '高默契'],
-        quote: '在档案馆守夜写了一整天报告，急需一场不谈工作的成年人解压。我可以自带薄荷酒敲你房门，先把灯调暗再聊天。',
-        pref: '去你那或雾蓝玻璃花房，喜欢先匿名文字调情热身再见面。',
-        boundary: '拒绝大声喧哗，喜欢克制又暗流涌动的氛围。',
-        revealed: false
-      },
-      {
-        id: 'u7', alias: '雪绒百合 #61', realName: '青瓷', role: '医疗站以太调理师', constitution: '伊芙',
-        dominance: '温柔主导', region: '百合区', dist: '390m · 滋养院旁', freeTonight: true, matchPct: 93, tone: 'mint',
-        intent: '🛁 刚下夜班 · 求贴贴回能', window: '21:00–01:00 可约',
-        appearance: '167cm / 乌黑长直发 / 医疗站浅蓝制服裙 / 手指修长微凉',
-        scent: '白麝香 + 淡淡草本精油',
-        pace: '温柔治愈', venueKey: '来我宿舍',
-        tags: ['温柔治愈', '来我宿舍', '精油推拿', '互换感温'],
-        quote: '精通肩颈与全身以太舒缓推拿，刚出完外勤浑身紧绷的巡防官，要不要来我这儿躺下，让我从头到脚帮你把力气松开？',
-        pref: '来我宿舍（备有恒温床与花香精油）或永不凋谢的乐园温泉套间。',
-        boundary: '注重卫生与事前沐浴，喜欢慢慢升温的触碰。',
-        revealed: false
-      },
-      {
-        id: 'u6', alias: '寒星铁兰 #04', realName: '铁砧', role: '西闸夜间门神', constitution: '伊菈',
-        dominance: '沉稳护短', region: '洋甘菊区', dist: '850m · 外环西闸换防', freeTonight: false, matchPct: 86, tone: 'night',
-        intent: '🍸 想先微醺再看', window: '周末全天可约',
-        appearance: '180cm / 银灰狼尾短发 / 黑色战术夹克 / 话少但臂力惊人',
-        scent: '冷杉松木 + 烈酒余韵',
-        pace: '直球速约', venueKey: '蜜露三层包厢',
-        tags: ['直球速约', '蜜露三层包厢', '强势支配', '护食系'],
-        quote: '不擅长在软件上打一堆废话，合眼缘就直接约蜜露三层喝两杯。你要是喝醉了走不动，我可以直接把你抱回房。',
-        pref: '蜜露三层包厢或去你那，偏好干脆直接的相处方式。',
-        boundary: '不喜欢同时约很多人，一旦约好就专心陪你一晚。',
-        revealed: false
-      }
-    ];
 
     return {
       schemaVersion: 2,
@@ -219,7 +113,7 @@
         seeking: '不限（伊芙 / 伊菈）',
         region,
         freeTonight: true,
-        myPrefs: ['直球速约', '永不凋谢的乐园', '温柔治愈', '强势支配'],
+        myPrefs: [],
         bio: '执勤认真可靠，下班只想找位同频的姐妹逛逛「永不凋谢的乐园」。',
         avatar: syncedAvatar || makeAvatar(meName)
       },
@@ -228,43 +122,23 @@
         sameRegionFirst: true,
         leftSwipeAutoFriend: false,
         generateCount: 'auto',
+        customPreference: '',
         bodyPartFoot: false,
         bodyPartArmpit: false,
         bodyPartMouth: false
       },
       mySignal: null,
-      profiles,
-      recommendIds: ['u2', 'u1', 'u8', 'u5', 'u3', 'u7'],
-      deckIds: ['u2', 'u8', 'u1', 'u5', 'u3', 'u7', 'u4', 'u6'],
-      shortlistIds: ['u5'],
+      profiles: [],
+      recommendIds: [],
+      deckIds: [],
+      shortlistIds: [],
       passedIds: [],
-      chats: [
-        {
-          id: 'u2',
-          revealed: false,
-          unread: 1,
-          messages: [
-            { id: 'm1', from: 'them', text: '刚才刷到你的花瓣代号啦，居然都在' + region + '值班！夜樱温泉套间我已经刷开了，今晚来不来？', time: '18:10' }
-          ]
-        },
-        {
-          id: 'u1',
-          revealed: true,
-          unread: 0,
-          messages: [
-            { id: 'm2', from: 'them', text: '我已经点好两壶蓝风铃花草茶了，你换班过来可以直接敲雾蓝花房的门~', time: '17:42' }
-          ]
-        }
-      ],
-      dates: [
-        {
-          id: 'd1', personId: 'u1', venue: '永不凋谢的乐园 · 雾蓝玻璃花房',
-          time: '今晚 20:30（夜班前小聚）', boundary: '先喝热茶聊聊不急着推进',
-          note: '换防后顺路带一盒蜜露杏仁酥过去', status: '已确认赴约'
-        }
-      ]
+      chats: [],
+      dates: []
     };
   }
+
+  const LEGACY_SAMPLE_IDS = new Set(['u1', 'u2', 'u3', 'u4', 'u5', 'u6', 'u7', 'u8']);
 
   function loadState(ctx) {
     const def = createDefaultState(ctx);
@@ -281,6 +155,13 @@
     ['profiles', 'recommendIds', 'deckIds', 'shortlistIds', 'passedIds', 'chats', 'dates'].forEach((k) => {
       if (!Array.isArray(merged[k])) merged[k] = def[k];
     });
+    merged.profiles = merged.profiles.filter((p) => p && !LEGACY_SAMPLE_IDS.has(p.id));
+    merged.recommendIds = merged.recommendIds.filter((id) => !LEGACY_SAMPLE_IDS.has(id));
+    merged.deckIds = merged.deckIds.filter((id) => !LEGACY_SAMPLE_IDS.has(id));
+    merged.shortlistIds = merged.shortlistIds.filter((id) => !LEGACY_SAMPLE_IDS.has(id));
+    merged.passedIds = merged.passedIds.filter((id) => !LEGACY_SAMPLE_IDS.has(id));
+    merged.chats = merged.chats.filter((c) => c && !LEGACY_SAMPLE_IDS.has(c.id));
+    merged.dates = merged.dates.filter((d) => d && d.id !== 'd1' && !LEGACY_SAMPLE_IDS.has(d.personId));
     return merged;
   }
 

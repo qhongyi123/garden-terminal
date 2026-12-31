@@ -21,12 +21,9 @@
       if (!topCards.length) {
         return topTabs + '<div class="pd-card" style="text-align:center;padding:34px 18px;margin-top:6px;display:flex;flex-direction:column;align-items:center;gap:10px">' +
           '<div style="width:48px;height:48px;border-radius:16px;background:var(--pd-rose-soft);color:var(--pd-rose-deep);display:grid;place-items:center">' + ico('cards') + '</div>' +
-          '<strong style="font-size:15px">本轮匿名盲盒已划完啦</strong>' +
-          '<p style="font-size:12.5px;color:var(--pd-mid)">已有 ' + shortlistCnt + ' 位心动对象留在备选栏，或点下面重新洗牌再抽一轮~</p>' +
-          '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">' +
-            '<button type="button" class="pd-pill-btn" data-pd="shortlist:open">查看备选栏 (' + shortlistCnt + ')</button>' +
-            '<button type="button" class="pd-primary-btn" data-pd="swipe:reset">' + ico('refresh') + '<span>重新洗牌</span></button>' +
-          '</div>' +
+          '<strong style="font-size:15px">盲盒堆里暂时没有卡片啦</strong>' +
+          '<p style="font-size:12.5px;color:var(--pd-mid)">点击下方「换一批」即可生成新一轮随机人物盲盒~</p>' +
+          '<button type="button" class="pd-primary-btn" data-pd="refresh">' + ico('refresh') + '<span>换一批</span></button>' +
         '</div>';
       }
       const topP = topCards[0];
@@ -70,14 +67,10 @@
       }).join('');
 
       return topTabs + '<div class="pd-deck-wrap">' +
-        '<div class="pd-deck-hint"><span>← <b>左滑</b>心动入备选</span><span>·</span><span><b>轻点</b>翻转看 XP/底线</span><span>·</span><span><b>右滑</b>划走 →</span>' + (state.settings.leftSwipeAutoFriend ? '<span class="pd-badge is-gold">左滑自动加好友</span>' : '') + '</div>' +
+        '<div class="pd-deck-hint"><span>← <b>左滑</b>心动入备选</span><span>·</span><span><b>轻点</b>翻转看详情</span><span>·</span><span><b>右滑</b>划走 →</span>' + (state.settings.leftSwipeAutoFriend ? '<span class="pd-badge is-gold">左滑自动加好友</span>' : '') + '</div>' +
         '<div class="pd-deck-stack">' + stackHtml + '</div>' +
         '<div class="pd-deck-ctrls">' +
-          '<button type="button" class="pd-circle-btn is-like" data-pd="swipe:left" title="左滑喜欢（放入备选栏）">' + ico('heart') + '</button>' +
-          '<button type="button" class="pd-circle-btn" data-pd="swipe:undo" title="撤回上一张">' + ico('undo') + '</button>' +
-          '<button type="button" class="pd-circle-btn" data-pd="deck:flip" title="翻转卡片正背面">' + ico('flip') + '</button>' +
-          '<button type="button" class="pd-circle-btn is-friend" data-pd="friend:add:' + esc(topP.id) + '" title="直接加好友开聊">' + ico('chat') + '</button>' +
-          '<button type="button" class="pd-circle-btn is-pass" data-pd="swipe:right" title="右滑划走">' + ico('close') + '</button>' +
+          '<button type="button" class="pd-primary-btn" data-pd="refresh">' + ico('refresh') + '<span>换一批</span></button>' +
         '</div>' +
       '</div>';
     }
@@ -115,12 +108,16 @@
       return true;
     });
 
+    const customPrefVal = String(state.settings?.customPreference || '');
     const actionBar = '<div class="pd-action-bar">' +
-      '<button type="button" class="pd-pill-btn pd-cat-toggle' + (ui.filterOpen || activeFltCount ? ' is-on' : '') + '" data-pd="filter:toggle" aria-expanded="' + (ui.filterOpen ? 'true' : 'false') + '">' +
-        ico('sliders') +
-        '<span>分类' + (activeFltCount ? (' (' + activeFltCount + ')') : '') + '</span>' +
-        '<span class="pd-cat-arrow">' + (ui.filterOpen ? '▴' : '▾') + '</span>' +
-      '</button>' +
+      '<div class="pd-action-left">' +
+        '<button type="button" class="pd-pill-btn pd-cat-toggle' + (ui.filterOpen || activeFltCount ? ' is-on' : '') + '" data-pd="filter:toggle" aria-expanded="' + (ui.filterOpen ? 'true' : 'false') + '">' +
+          ico('sliders') +
+          '<span>分类' + (activeFltCount ? (' (' + activeFltCount + ')') : '') + '</span>' +
+          '<span class="pd-cat-arrow">' + (ui.filterOpen ? '▴' : '▾') + '</span>' +
+        '</button>' +
+        '<input id="pd-custom-pref" class="pd-pref-input" type="text" value="' + esc(customPrefVal) + '" placeholder="输入自定义偏好（自动保留）…">' +
+      '</div>' +
       '<div class="pd-action-right">' +
         '<button type="button" class="pd-primary-btn" data-pd="refresh">' + ico('refresh') + '<span>换一批</span></button>' +
         '<button type="button" class="pd-pill-btn pd-gear-btn' + (ui.genCfgOpen ? ' is-on' : '') + '" data-pd="gencfg:toggle" title="设置每次生成的档案数量" aria-label="设置每次生成的档案数量">' +

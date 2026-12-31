@@ -33,7 +33,7 @@
     signalDraft: { intent: '', venue: '', text: '' },
     meTab: 'shortlist',
     editProfile: false,
-    chatId: 'u2',
+    chatId: null,
     detailId: null,
     shortlistOpen: false,
     inviteForId: null,
@@ -208,6 +208,7 @@
           sexFlt: ui.flt,
           paceFlt: ui.paceFlt,
           venueFlt: ui.venueFlt,
+          customPreference: state.settings.customPreference || '',
           selectedBodyParts: getActiveBodyParts(),
           settings: state.settings,
           existingNames: state.profiles.map((x) => x.realName || x.alias),
@@ -603,6 +604,11 @@
     const t = ev.target;
     if (t && t.id === 'pd-iv-note') ui.invite.note = t.value;
     if (t && t.id === 'pd-sig-text') ui.signalDraft.text = t.value;
+    if (t && t.id === 'pd-custom-pref' && state) {
+      if (!state.settings) state.settings = {};
+      state.settings.customPreference = t.value;
+      save();
+    }
   }
 
   function bindWinEvents(win) {
